@@ -263,6 +263,8 @@
     .then((ctx) => {
       if (!ctx) return;
       load();
+      const requested = new URLSearchParams(location.search).get("employeeId") || "";
+      if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested)) openEmployee(requested);
       // 契約書の受け口。落としても押しても同じ（js/dropzone.js）。
       // 1人ぶんずつ読ませるので1件だけ受ける
       KPDrop.attach(el("u-drop"), (files) => pickFile(files[0]), {

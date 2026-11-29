@@ -136,6 +136,11 @@
 
   <div id="banner"></div>
 
+  <section class="oh-sec" id="office-renewals-entry" hidden>
+    <a class="of-btn sec" href="/office/renewals.html">契約更新一覧 →</a>
+    <p class="of-muted" style="margin:6px 0 0;">在籍メンバーの契約満了日・更新の確認状況を見る</p>
+  </section>
+
   <section class="oh-sec" id="office-hiring-documents-entry" hidden>
     <a class="of-btn sec" href="/office/hiring-documents.html">内定者の契約・書類 <b id="office-hiring-pending" style="font-size:12px;">確認する</b></a>
     <p class="of-muted" style="margin:6px 0 0;">社内で締結した契約書類をPDFでアップロード・保管します。</p>
@@ -295,6 +300,7 @@
     };
     el("office-contract-queue-entry").hidden = !can.app;
     el("office-hiring-documents-entry").hidden = !can.hr;
+    el("office-renewals-entry").hidden = !can.hr;
     if(can.hr)API.api('/api/office/hiring-documents').then(r=>{
       const badge=el('office-hiring-pending');
       if(badge&&r.ready===true)badge.textContent=r.pending?('契約書未登録 '+r.pending+'名'):'未登録なし';
