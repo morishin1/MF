@@ -148,12 +148,12 @@
       "hash": "e215df761d7e21d2"
     },
     "js/layout.js": {
-      "version": "20261115menubadges1",
-      "hash": "2b77a00ed5b73f8d"
+      "version": "20261130reviews1",
+      "hash": "490024d26b658e56"
     },
     "js/layout-marketing.js": {
-      "version": "20261115menubadges1",
-      "hash": "4aecbeced3680a5e"
+      "version": "20261130reviews1",
+      "hash": "24ae1e0b71e9a697"
     },
     "js/enger-agent-users.js": {
       "version": "20261116modal1",
@@ -282,6 +282,10 @@
     "js/hr-applicant-compact.js": {
       "version": "20261126live2",
       "hash": "f1999cf215a343c8"
+    },
+    "js/hr-pdf-office-card.js": {
+      "version": "20261130reviews1",
+      "hash": "71462764f6c5dd2a"
     }
   }
 }

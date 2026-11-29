@@ -104,6 +104,11 @@ async function read(req, res, ctx, user, advisor) {
     .eq("tenant_id", ctx.tenantId)
     .order("requested_at", { ascending: false })
     .limit(300);
+  if (q.has("orderId")) {
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(q.get("orderId")))
+      return json(res, 400, { error: "invalid_id" });
+    query = query.eq("id", q.get("orderId"));
+  }
   if (q.get("employeeId")) query = query.eq("employee_id", q.get("employeeId"));
   // 社労士に見せるのは労働条件の依頼だけ。取り消したものも出さない
   if (advisor) query = query.eq("doc_kind", "employment").neq("status", "cancelled");

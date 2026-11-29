@@ -56,9 +56,9 @@ console.log("— 人事だけの人：Office は 人・組織（日報・勤怠�
   const page = await open("admin-nippo.html", "hr");
   check(/admin-nippo\.html/.test(page.url()), `日報・勤怠を開ける（以前は管理者・経営者だけ。いま ${page.url().replace(BASE, "")}）`);
   check((await otabs(page)).join("/") === "ダッシュボード/人・組織/契約・書類/端末・貸与品/専門家タスク", `Office のタブ（いま ${(await otabs(page)).join("/")}）`);
-  check((await ostabs(page)).join("/") === "日報・勤怠/メンバー/入退社/勤怠管理/評価・キャリア", `人・組織の中（いま ${(await ostabs(page)).join("/")}）`);
+  check((await ostabs(page)).join("/") === "勤怠・日報/メンバー/入退社/評価・キャリア", `人・組織の中（いま ${(await ostabs(page)).join("/")}）`);
   check((await page.locator("#kp-office-nav .kp-otab.on").innerText()).trim() === "人・組織", "人・組織が選ばれている");
-  check((await page.locator("#kp-office-nav .kp-ostab.on").innerText()).trim() === "日報・勤怠", "日報・勤怠が選ばれている");
+  check((await page.locator("#kp-office-nav .kp-ostab.on").innerText()).trim() === "勤怠・日報", "日報・勤怠が選ばれている");
   const href = await page.locator('#kp-office-nav .kp-otab:has-text("人・組織")').getAttribute("href");
   check(/admin-nippo\.html$/.test(href || ""), `人・組織を押すと、日報・勤怠（今週の提出・勤怠）を開く（いま ${href}）`);
   check(await page.locator("#kp-keiei-nav").count() === 0, "経営のタブは出さない（日報・勤怠は Office）");

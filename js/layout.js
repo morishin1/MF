@@ -214,8 +214,12 @@
     {
       key: "office-hr", label: "人・組織", icon: "group",
       items: [
-        // 初めに見るのは今週の日報・勤怠（提出状況・未提出・要確認）。経営は集計（チーム状況）を見る
-        { key: "nippo",     href: "admin-nippo.html",     label: "日報・勤怠",   icon: "edit_note",  ready: true, when: "officeHr" },
+        { key: "nippo", href: "admin-nippo.html", label: "勤怠・日報", icon: "schedule", ready: true, when: "officeHr",
+          tabs: [
+            { key: "nippo", href: "admin-nippo.html", label: "日報の提出" },
+            { key: "timecard", href: "admin-timecard.html", label: "勤怠" },
+            { key: "requests", href: "admin-requests.html", label: "休暇・稟議" },
+          ] },
         { key: "members",   href: "admin-members.html",   label: "メンバー",     icon: "badge",      ready: true, when: "officeHr",
           // 新規登録（本採用の実行・gw_employees作成）は、応募者管理ではない。
           // 採用HRの「本採用へ進める」から ?applicantId= 付きで開く先でもあるので、
@@ -223,11 +227,6 @@
           // なく match だけにする（帯を出すと、見出しをそろえる制約が働く）
           match: ["members", "onboard"] },
         { key: "hr_flow",   href: "admin-hr.html",        label: "入退社",       icon: "swap_horiz", ready: true, when: "officeHr" },
-        { key: "timecard",  href: "admin-timecard.html",  label: "勤怠管理",     icon: "schedule",   ready: true, when: "officeHr",
-          tabs: [
-            { key: "timecard", href: "admin-timecard.html", label: "勤怠" },
-            { key: "requests", href: "admin-requests.html", label: "休暇・稟議" },
-          ] },
         // 評価・キャリア。入口は「キャリア」（admin-career.html）。
         // 3か月育成・自走レベルは既存画面をそのままタブに並べる（作り直さない）。
         // 自走レベル（任せられる範囲）とキャリアLevel（役割・給与レンジ）は別物
@@ -267,15 +266,12 @@
     {
       key: "office-docs", label: "契約・書類", icon: "contract",
       items: [
-        { key: "contracts", href: "admin-contracts.html", label: "雇用契約",     icon: "contract",   ready: true, when: "officeHr",
-          // 業務順に並べる: ①契約・面談 → ②契約書作成依頼 → ③電子署名。
-          // 「作成依頼」はadmin-esign.html自身の中のタブ（PANES）の1つで、
-          // 新しい画面は作らない。?tab=order で開くと、そのタブが選ばれた
-          // 状態で開く（admin-esign.html:openFromUrl）
+        { key: "contract_reviews", href: "/office/contract-reviews.html", label: "雇用契約", icon: "contract", ready: true, when: "officeHr",
           tabs: [
-            { key: "contracts",   href: "admin-contracts.html",       label: "契約・面談" },
-            { key: "esign_order", href: "admin-esign.html?tab=order", label: "契約書作成依頼" },
-            { key: "esign",       href: "admin-esign.html",           label: "電子署名" },
+            { key: "contract_reviews", href: "/office/contract-reviews.html", label: "契約見直し" },
+            { key: "contracts", href: "admin-contracts.html", label: "社員の契約台帳" },
+            { key: "office_hiring", href: "/office/hiring-documents.html", label: "内定者の書類" },
+            { key: "esign", href: "admin-esign.html?tab=list", label: "作成依頼・電子署名" },
           ] },
         { key: "templates",  href: "admin-docs.html",     label: "社内文書",     icon: "folder_copy",     ready: true, when: "officeFinance" },
         // 定例業務マスター（Office の年間業務カレンダーの元。db/125）。見られるカテゴリは中で担当の分だけ。
@@ -810,7 +806,7 @@
       + groups.map((g) => cat(g.key, first(g.items.find(vis)).href, g.label, Boolean(here && here.key === g.key), g.icon)).join("");
 
     const items = here ? here.items.filter(vis).map(first) : [];
-    const row2 = items.map((n) => {
+    const row2 = (items.length > 1 ? items : []).map((n) => {
       const on = hit(n);
       return `<a class="kp-ostab${on ? " on" : ""}${n.external ? " ext" : ""}" href="${esc(rootHref(n.href))}"${on ? ' aria-current="page"' : ""}>`
         + `<span>${esc(n.label)}</span></a>`;

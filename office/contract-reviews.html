@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>契約見直し | EIGHT OFFICE</title>
+  <link rel="icon" href="/img/logo.svg">
+  <link rel="stylesheet" href="/css/app.css?v=20261114portal2">
+  <link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
+  <link rel="stylesheet" href="/css/office-contract-reviews.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded&display=block">
+</head>
+<body>
+<main class="wrap review-wrap">
+  <header class="review-heading">
+    <div><h1 class="kp-greet">契約見直し</h1></div>
+    <button type="button" class="btn btn-primary btn-sm" id="review-add" disabled>確認対象を追加</button>
+  </header>
+  <p class="review-intro">在籍中のメンバーの雇用契約について、確認が必要な人と次にすることを表示します。</p>
+  <div class="review-filters" id="review-filters" role="group" aria-label="確認状況で絞り込む"></div>
+  <p id="review-status" role="status" aria-live="polite">読み込み中…</p>
+  <div id="review-list"></div>
+  <details class="review-rule"><summary>人数の数え方</summary>
+    <p>「要対応」には、優先指定した人、確認日や契約満了日を迎えた人、書類作成・送付・署名の確認日を迎えた人を、1人1回表示します。作成・署名の期限が未設定なら依頼から7日、受領後の送付は受領から7日が目安です。</p>
+    <p>「原本照合」は、契約書で確認する人です。「30日以内」は、これから満了する契約です。確認事項を完了した後も、台帳や電子署名に対応が残っていれば「要対応」に表示されます。</p>
+  </details>
+</main>
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <form id="review-form">
+    <div class="review-heading"><h2 id="review-title">確認事項</h2><button type="button" id="review-close" class="review-close" aria-label="閉じる">×</button></div>
+    <label id="person-field">対象者<select id="review-person" required></select></label>
+    <div id="review-evidence"></div>
+    <label>確認区分<select id="review-queue"><option value="priority">優先確認</option><option value="verify">原本照合</option></select></label>
+    <label>確認できていること<textarea id="review-context" maxlength="300" rows="2"></textarea></label>
+    <label>次にすること <span class="review-required">必須</span><textarea id="review-next" maxlength="300" rows="2" required></textarea></label>
+    <label>次回確認日 <span class="review-optional">任意</span><input id="review-date" type="date"></label>
+    <p id="review-message" role="status" aria-live="polite"></p>
+    <div class="review-buttons">
+      <button type="submit" id="review-save" class="btn btn-primary">保存</button>
+      <button type="button" id="review-complete" class="btn btn-secondary" hidden>この確認事項を完了</button>
+    </div>
+  </form>
+</dialog>
+<script src="/js/api-client.js?v=20261114portal2"></script>
+<script src="/js/layout-marketing.js"></script>
+<script src="/js/office-contract-reviews.js"></script>
+</body>
+</html>

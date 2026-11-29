@@ -84,7 +84,7 @@ check(OFFICE_GROUPS.length === 5, `Officeは5グループ（人・組織／請�
   check(ops.some((i) => i.key === "office_monthly" && i.href === "/office/monthly.html"), "月次業務（/office/monthly.html）は請求・支払（Office）");
   check(ops.some((i) => i.key === "office_billing" && i.href === "/office/billing.html"), "請求・支払（/office/billing.html）は請求・支払（Office）");
   const hrItems = OFFICE_GROUPS.find((g) => g.label === "人・組織")?.items || [];
-  check(hrItems.map((i) => i.label).join("/") === "日報・勤怠/メンバー/入退社/勤怠管理/評価・キャリア", `人・組織は 日報・勤怠／メンバー／入退社／勤怠管理／評価・キャリア（いま ${hrItems.map((i) => i.label).join("/")}）`);
+  check(hrItems.map((i) => i.label).join("/") === "勤怠・日報/メンバー/入退社/評価・キャリア", `人・組織は 勤怠・日報／メンバー／入退社／評価・キャリア（いま ${hrItems.map((i) => i.label).join("/")}）`);
   check(hrItems[0]?.key === "nippo" && hrItems[0]?.href === "admin-nippo.html", "人・組織の初めは日報・勤怠（admin-nippo.html）");
   const docs = OFFICE_GROUPS.find((g) => g.label === "契約・書類")?.items || [];
   check(docs.map((i) => i.label).join("/") === "雇用契約/社内文書/定例業務/お知らせ配信", `契約・書類は 雇用契約／社内文書／定例業務／お知らせ配信（いま ${docs.map((i) => i.label).join("/")}）`);

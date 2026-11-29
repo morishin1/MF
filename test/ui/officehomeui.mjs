@@ -2,7 +2,7 @@
 //
 // ■ 何を守りたいのか（Office UI/UX 再設計 2026-10-03）
 //   ・Office ホームは全員同じ画面。違うのは、見える数字・行・左メニューだけ（担当＝/api/me の access）
-//   ・サマリーカード（勤怠要確認・経費承認待ち・月次残件・入社準備・契約期限・請求未完了）は担当の分だけ。押すと一覧へ
+//   ・サマリーカード（打刻修正の申請・経費承認待ち・月次残件・入社準備・案件契約の期限・請求未完了）は担当の分だけ。押すと一覧へ
 //   ・今日やることは 要確認 → 期限超過 → 今日期限 → 対応予定 の順。優先度は色だけでなく文字でも出す
 //   ・月次進捗（勤務表回収・稼働確認・売上請求・仕入請求・支払・月次完了）は、月末月初業務を使える人だけ
 //   ・担当でない API は呼ばない（403 の行を作らない）。1つ取れなくても、ほかは出す（「—」）
@@ -32,7 +32,7 @@ const raw = (i, extra = {}) => ({
   ...extra,
 });
 const ROWS = [
-  // 勤務表待ち・契約期限が近い（更新未確認）
+  // 勤務表待ち・案件契約の期限が近い（更新未確認）
   O.deriveRow(raw(1, { periodTo: addDays(10), renewalStatus: "pending" }), { today: TODAY, deadline }),
   // 稼働確認待ち
   O.deriveRow(raw(2, { marks: { timesheet_received: true, work_confirmed: false, board_created: false, sent: false, bp_invoice_received: false } }), { today: TODAY, deadline }),
@@ -119,12 +119,12 @@ console.log("— 経営者（owner）: 全部の数字・全部のメニュー �
   check(pathOf(p) === "/office/", `Office ホームを開ける（いま ${pathOf(p)}）`);
   check((await p.locator("h1").first().innerText()).trim() === "Office ダッシュボード", "見出しは Office ダッシュボード");
   const c = await cards(p);
-  check(c.map((x) => x.label).join("|") === "勤怠要確認|経費承認待ち|月次残件|入社準備|契約期限|請求未完了", `サマリーカード6つ（いま ${c.map((x) => x.label).join("|")}）`);
-  check(card(c, "勤怠要確認")?.v === "3" && card(c, "勤怠要確認").href === "/admin-timecard.html", "勤怠要確認 3 → 勤怠管理");
+  check(c.map((x) => x.label).join("|") === "打刻修正の申請|経費承認待ち|月次残件|入社準備|案件契約の期限|請求未完了", `サマリーカード6つ（いま ${c.map((x) => x.label).join("|")}）`);
+  check(card(c, "打刻修正の申請")?.v === "3" && card(c, "打刻修正の申請").href === "/admin-timecard.html", "打刻修正の申請 3 → 勤怠管理");
   check(card(c, "経費承認待ち")?.v === "4" && card(c, "経費承認待ち").href === "/admin-expenses.html", "経費承認待ち 4 → 経費精算");
   check(card(c, "月次残件")?.v === "3" && card(c, "月次残件").href === "/office/monthly.html", `月次残件 3（4件中、完了1件。BPは支払まで）→ 月次業務（いま ${card(c, "月次残件")?.v}）`);
   check(card(c, "入社準備")?.v === "2" && card(c, "入社準備").href === "/admin-hr.html", "入社準備 2 → 入退社");
-  check(card(c, "契約期限")?.v === "1" && card(c, "契約期限").href === "/office/monthly.html?tag=expiring", "契約期限 1（30日以内・更新未確認）→ 月次業務の絞り込み");
+  check(card(c, "案件契約の期限")?.v === "1" && card(c, "案件契約の期限").href === "/office/monthly.html?tag=expiring", "案件契約の期限 1（30日以内・更新未確認）→ 月次業務の絞り込み");
   check(card(c, "請求未完了")?.v === "3" && card(c, "請求未完了").href === "/office/billing.html", `請求未完了 3 → 請求・支払（いま ${card(c, "請求未完了")?.v}）`);
   check(await p.locator("#cards .oh-card").first().evaluate((n) => getComputedStyle(n).backgroundColor === "rgb(255, 255, 255)"),
     "件数のカードは白（色の面で埋めない。採用HR・Sales・経営と同じ）");
@@ -136,7 +136,7 @@ console.log("— 経営者（owner）: 全部の数字・全部のメニュー �
   check(t.some((x) => x.label === "経費精算の承認" && x.n === "4"), "経費精算の承認 4件");
   check(t.some((x) => x.label === "勤怠の修正申請" && x.pri === "要確認"), "勤怠の修正申請（要確認）");
   check(t.some((x) => x.label === "入社準備" && x.n === "2"), "入社準備 2件");
-  check(t.some((x) => x.label === "契約期限の確認" && x.n === "1"), "契約期限の確認 1件");
+  check(t.some((x) => x.label === "案件契約期限の確認" && x.n === "1"), "案件契約期限の確認 1件");
   check(t.some((x) => x.label === "支払の登録・確認" && x.n === "1"), "支払の登録・確認 1件（BP）");
   check(t.find((x) => x.label === "経費精算の承認")?.cta === "経費を承認" && t.find((x) => x.label === "勤怠の修正申請")?.cta === "勤怠を確認",
     "右の操作ボタン：経費精算の承認 →「経費を承認」、勤怠の修正申請 →「勤怠を確認」");
@@ -162,7 +162,7 @@ console.log("— 経営者（owner）: 全部の数字・全部のメニュー �
   check(c1.find((x) => x.label === "ダッシュボード")?.on && c1.find((x) => x.label === "ダッシュボード")?.href === "/office/", "ダッシュボード（/office/）が選ばれた状態");
   check(c1.find((x) => x.label === "人・組織")?.href === "/admin-nippo.html", "人・組織 → 日報・勤怠（下の階層の画面からも、ルートから開く）");
   check(c1.find((x) => x.label === "請求・支払")?.href === "/office/billing.html", "請求・支払 → 請求・支払");
-  check(c1.find((x) => x.label === "契約・書類")?.href === "/admin-contracts.html", "契約・書類 → 雇用契約");
+  check(c1.find((x) => x.label === "契約・書類")?.href === "/office/contract-reviews.html", "契約・書類 → 契約見直し");
   check(c1.find((x) => x.label === "端末・貸与品")?.href === "/admin-devices.html", "端末・貸与品 → 端末管理");
   check((await subs(p)).length === 0, "ホームでは2段目のタブは出ない");
   check(await p.locator(".kp-sidebar").count() === 0 && await p.locator(".kp-side-toggle, .kp-side-backdrop").count() === 0, "左サイドバー・ドロワーは無い");
@@ -177,7 +177,7 @@ console.log("\n— 人事（hr）: 人事・労務の数字・メニューだけ
   const p = await open("office/", { roles: ["hr"] });
   check(pathOf(p) === "/office/", `人事も Office ホームを開ける（いま ${pathOf(p)}）`);
   const c = await cards(p);
-  check(c.map((x) => x.label).join("|") === "勤怠要確認|入社準備", `カードは 勤怠要確認・入社準備 だけ（いま ${c.map((x) => x.label).join("|")}）`);
+  check(c.map((x) => x.label).join("|") === "打刻修正の申請|入社準備", `カードは 打刻修正の申請・入社準備 だけ（いま ${c.map((x) => x.label).join("|")}）`);
   const t = await todo(p);
   check(t.every((x) => !["経費精算の承認", "稼働確認待ち", "月次締め"].includes(x.label)), "経理・事務・月次業務の行は出ない");
   check(!(await p.locator("#progBox").isVisible()), "月次進捗は出ない（月末月初業務を使えない）");
@@ -191,7 +191,7 @@ console.log("\n— 経理（finance）: 経理・事務の数字・メニュー�
 {
   const p = await open("office/", { roles: ["finance"] });
   const c = await cards(p);
-  check(c.map((x) => x.label).join("|") === "経費承認待ち|月次残件|契約期限|請求未完了", `カードは 経費承認待ち・月次残件・契約期限・請求未完了（いま ${c.map((x) => x.label).join("|")}）`);
+  check(c.map((x) => x.label).join("|") === "経費承認待ち|月次残件|案件契約の期限|請求未完了", `カードは 経費承認待ち・月次残件・案件契約の期限・請求未完了（いま ${c.map((x) => x.label).join("|")}）`);
   check(!called(p, /\/api\/hr\b/), "人事・労務の API は呼ばない");
   check(await p.locator("#progBox").isVisible(), "月次進捗が出る");
   check((await groups(p)).join("|") === "請求・支払|契約・書類|専門家タスク", `タブは 請求・支払／契約・書類／専門家タスク（いま ${(await groups(p)).join("|")}）`);
@@ -208,7 +208,7 @@ console.log("\n— 責任者（manager）: 月末月初業務だけ —");
 {
   const p = await open("office/", { roles: ["manager"] });
   const c = await cards(p);
-  check(c.map((x) => x.label).join("|") === "月次残件|契約期限|請求未完了", `カードは 月次残件・契約期限・請求未完了（いま ${c.map((x) => x.label).join("|")}）`);
+  check(c.map((x) => x.label).join("|") === "月次残件|案件契約の期限|請求未完了", `カードは 月次残件・案件契約の期限・請求未完了（いま ${c.map((x) => x.label).join("|")}）`);
   check(!called(p, /\/api\/hr\b/) && !called(p, /\/api\/closing/), "人事・労務、経理・事務の API は呼ばない");
   check((await groups(p)).join("|") === "請求・支払|専門家タスク", `タブは 請求・支払／専門家タスク（いま ${(await groups(p)).join("|")}）`);
   check((await cats(p)).find((x) => x.label === "請求・支払")?.href === "/office/billing.html", "請求・支払 → 請求・支払（入れる先頭の画面）");
@@ -223,7 +223,7 @@ console.log("\n— 管理者（admin。月末月初業務の権限なし）: 月
 {
   const p = await open("office/", { isAdmin: true, roles: [] });
   const c = await cards(p);
-  check(c.map((x) => x.label).join("|") === "勤怠要確認|経費承認待ち|月次残件|入社準備", `カード（いま ${c.map((x) => x.label).join("|")}）`);
+  check(c.map((x) => x.label).join("|") === "打刻修正の申請|経費承認待ち|月次残件|入社準備", `カード（いま ${c.map((x) => x.label).join("|")}）`);
   check(card(c, "月次残件")?.href === "/admin-closing.html" && card(c, "月次残件")?.v === "1", "月次残件は 前月の月次締め → 月次締め");
   check(!called(p, /\/api\/office(\?|$)/) && called(p, /\/api\/closing/), "/api/office は呼ばない（入れない）。/api/closing を読む");
   await p.close();

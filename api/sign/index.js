@@ -67,12 +67,18 @@ async function list(req, res, ctx) {
   const q = new URL(req.url, "http://localhost").searchParams;
   const want = q.get("status");            // sent | signed | overdue | all
 
-  const query = (fields) => userClient(req)
-    .from("gw_sign_requests")
-    .select(`${fields}, employee:gw_employees!gw_sign_requests_employee_id_fkey(id, display_name, department, email)`)
-    .eq("tenant_id", ctx.tenantId)
-    .order("sent_at", { ascending: false })
-    .limit(400);
+  const employeeId = q.get("employeeId"), requestId = q.get("requestId");
+  const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  if ([employeeId, requestId].some(id => id !== null && !uuid.test(id)))
+    return json(res, 400, { error: "invalid_id" });
+  const query = (fields) => {
+    let rows = userClient(req).from("gw_sign_requests")
+      .select(`${fields}, employee:gw_employees!gw_sign_requests_employee_id_fkey(id, display_name, department, email)`)
+      .eq("tenant_id", ctx.tenantId);
+    if (employeeId) rows = rows.eq("employee_id", employeeId).eq("doc_kind", "employment");
+    if (requestId) rows = rows.eq("id", requestId);
+    return rows.order("sent_at", { ascending: false }).limit(400);
+  };
   // 会社印の列は 091 で足した。未適用でも一覧は今までどおり出す
   let { data, error } = await query(`${R_FIELDS}, seal_id, seal_name`);
   if (error && dbSetupHint(error, "db/091_seals.sql")) ({ data, error } = await query(R_FIELDS));
