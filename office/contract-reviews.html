@@ -24,7 +24,8 @@
   </header>
   <p class="review-intro">在籍中のメンバーの雇用契約について、確認が必要な人と次にすることを表示します。</p>
   <div class="review-filters" id="review-filters" role="group" aria-label="確認状況で絞り込む"></div>
-  <label id="signing-filter-label" hidden>締結状況で絞り込む <select id="signing-filter"><option value="all">すべて</option><option value="unverified">締結未確認</option><option value="sent">本人署名待ち</option><option value="signed">締結確認済み</option></select></label>
+  <div id="signing-controls" hidden><label>社員名で検索 <input id="signing-search" type="search" placeholder="在籍台帳も対象" autocomplete="off"></label>
+  <label id="signing-filter-label">締結状況で絞り込む <select id="signing-filter"><option value="all">すべて</option><option value="unverified">締結未確認</option><option value="sent">本人署名待ち</option><option value="signed">締結確認済み</option></select></label></div>
   <p id="review-status" role="status" aria-live="polite">読み込み中…</p>
   <div id="review-list"></div>
   <details class="review-rule"><summary>人数の数え方</summary>

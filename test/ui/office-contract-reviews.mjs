@@ -8,7 +8,7 @@ try {
     const errors = [];
     page.on("pageerror",e=>errors.push(e.message));
     const today="2026-11-30";
-    const members = ["priority","priority","priority","verify",null].map((queue,i) => ({
+    const members = ["priority","priority","priority","verify",null,null].map((queue,i) => ({
       employee_id:"00000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),
       display_name:"確認用社員"+(i+1),queue,bucket:queue==="priority"?"action":queue,context:"台帳を確認",
       next_action:queue?"更新書面を照合":null,follow_up_on:null,completed_at:null,revision:queue?1:0,today,
@@ -64,6 +64,10 @@ try {
     await page.locator(".review-row").first().click();
     assert.equal(await page.locator("#review-next").isDisabled(),true);
     assert.equal(await page.locator("#review-save").isVisible(),false);
+    await page.locator("#review-close").click();await filters.getByRole("button",{name:/締結状況/}).click();
+    await page.locator("#signing-search").fill("確認用 社員6");
+    assert.equal(await page.locator(".review-row").count(),1);await page.locator(".review-row").click();
+    await page.getByRole("button",{name:"LegalSignで本人に渡す"}).waitFor();await page.locator("#signing-close").click();
     assert.equal(await page.locator("#review-complete").isVisible(),false);
     assert.deepEqual(errors,[]);
     await page.close();

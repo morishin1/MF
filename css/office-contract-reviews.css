@@ -50,5 +50,6 @@ body{background:#f6f6f2;color:#1b2440}
 #signing-check-field{display:flex!important;gap:8px;align-items:flex-start}#signing-check-field[hidden]{display:none!important}#signing-check,#signing-complete-review{width:16px;height:16px;flex:none}
 #signing-example{margin-top:14px}#signing-example summary{cursor:pointer;font-weight:600}#signing-example .member-sign-card{margin-top:8px}
 #signing-summary,#signing-msg{color:#4c5669;font-size:14px}.review-sign-button{margin:6px 0 10px}
-#signing-filter-label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#495467}#signing-filter-label[hidden]{display:none}
-#signing-filter{border:1px solid #cdd2da;border-radius:6px;background:#fff;color:#28304a;padding:5px 8px;font:inherit}
+#signing-controls{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}#signing-controls[hidden]{display:none}
+#signing-controls label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#495467}
+#signing-search,#signing-filter{border:1px solid #cdd2da;border-radius:6px;background:#fff;color:#28304a;padding:5px 8px;font:inherit}

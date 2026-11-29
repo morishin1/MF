@@ -36,10 +36,12 @@
   const inBucket = (m,key) => key==="signing" ? Boolean(m.bucket || m.signing?.previousId || ["sent","gw_sent","signed","gw_signed"].includes(m.signing?.status)) : m.bucket===key;
   function render() {
     const signing = bucket==="signing";
-    el("signing-filter-label").hidden=!signing;
+    el("signing-controls").hidden=!signing;
     const selected=el("signing-filter").value;
     const group=m=>(m.signing?.status || "unverified").replace("gw_","");
-    const scope=members.filter(m=>inBucket(m,bucket));
+    const normalize=name=>String(name || "").normalize("NFKC").replace(/\s+/g,"").toLocaleLowerCase("ja");
+    const name=signing && normalize(el("signing-search").value);
+    const scope=members.filter(m=>name ? normalize(m.display_name).includes(name) : inBucket(m,bucket));
     for(const option of el("signing-filter").options) {
       const count=scope.filter(m=>option.value==="all" || group(m)===option.value).length;
       option.textContent=({all:"すべて",unverified:"締結未確認",sent:"本人署名待ち",signed:"締結確認済み"})[option.value]+"（"+count+"人）";
@@ -75,7 +77,7 @@
       if (run !== generation) return;
       members = [];
       el("review-add").disabled = true;
-      el("signing-filter-label").hidden=true;
+      el("signing-controls").hidden=true;
       el("review-filters").replaceChildren();
       el("review-list").innerHTML = '<button type="button" class="review-retry" data-retry>再読み込み</button>';
       el("review-status").textContent = error.hint || error.message;
@@ -155,6 +157,7 @@
       controls.forEach(c => c.disabled = false);
     }
   }
+  el("signing-search").oninput=render;
   el("signing-filter").onchange=render;
   el("review-add").onclick = () => open(null);
   el("review-close").onclick = () => dialog.close();
