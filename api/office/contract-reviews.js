@@ -71,7 +71,7 @@ export function createHandler(deps = {}) {
     const user = await D.requireUser(req, res);
     if (!user) return;
     const ctx = await D.gwContext(user.id);
-    if (!ctx.tenantId || !canOfficeHr(ctx)) return json(res, 403, { hint: "Office人事・労務の権限が必要です。" });
+    if (!ctx.tenantId || !canOfficeHr(ctx)) return json(res, 403, { error: "forbidden", hint: "Office人事・労務の権限が必要です。" });
     try {
       if (req.method === "GET") return await list(D.admin(), ctx.tenantId, new URL(req.url, "http://localhost").searchParams.get("summary") === "1", D.readOnly, res, D.signingByEmployee);
       if (req.method === "POST" && D.readOnly) return json(res, 403, { hint: "プレビューでは確認事項を閲覧できます。" });

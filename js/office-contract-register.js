@@ -19,7 +19,7 @@
   const dueToday=r=>!done(r) && r.due_on===data.today;
   const matches=(r,v)=>v==="all" || (v==="action" && r.priority && !done(r)) || (v==="overdue" && overdue(r)) || (v==="today" && dueToday(r)) ||
     (v==="sent" && r.state==="sent") || (v==="missing" && !done(r) && !r.due_on) || (v==="closed" && done(r));
-  const personCount=rs=>new Set(rs.map(r=>r.employee_id||r.party_id)).size;
+  const personCount=rs=>new Set(rs.map(r=>r.person_key||r.employee_id||r.party_id)).size;
   const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
   const notice=d=>d?new Date(Date.parse(d)-30*86400000).toISOString().slice(0,10):null;
   const rank=r=>overdue(r)?0:dueToday(r)?1:r.priority&&!done(r)?2:r.state==="sent"?3:done(r)?5:4;

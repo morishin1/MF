@@ -5,7 +5,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { gwLog } from "../../lib/gw-audit.js";
 import { ymd } from "../../lib/jst.js";
 import { validId, pages } from "../../lib/office-legalsign.js";
-import { resources,rowsOf,counts,ownerQuery,fileInfo,fileUrl,writeCase,handleError,problem } from "../../lib/office-contract-register.js";
+import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,writeCase,handleError,problem } from "../../lib/office-contract-register.js";
 
 export function createHandler(deps={}) {
   const D={requireUser,gwContext,admin,resources,gwLog,...deps};
@@ -14,7 +14,7 @@ export function createHandler(deps={}) {
     const user=await D.requireUser(req,res);
     if(!user) return;
     const ctx=await D.gwContext(user.id);
-    if(!ctx.tenantId || !canOfficeHr(ctx)) return json(res,403,{hint:"Office人事・労務の権限が必要です。"});
+    if(!ctx.tenantId || !canOfficeHr(ctx)) return json(res,403,{error:"forbidden",hint:"Office人事・労務の権限が必要です。"});
     const tenant=ctx.tenantId, canFiles=canSeeSalary(ctx), r=D.resources(), sb=D.admin();
     try {
       if(req.method==="POST") {
@@ -35,10 +35,11 @@ export function createHandler(deps={}) {
       }
       const rows=await rowsOf(sb,r,tenant), summary=counts(rows,today);
       if(q.get("summary")==="1") return json(res,200,{...summary,todayDate:today});
+      const personKey=personKeyOf(rows);
       const directory=await pages(()=>sb.from("gw_employees").select("id,display_name,email,user_id,status").eq("tenant_id",tenant).order("id"));
       return json(res,200,{summary,today,preview:r.preview,canFiles,
         people:directory.filter(p=>p.user_id).map(p=>({id:p.id,name:p.display_name,email:canFiles?p.email:null,status:p.status})),
-        rows:rows.map(row=>({id:row.id,party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
+        rows:rows.map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
           recipient_email:canFiles?row.recipient_email:null,title:row.title,category:row.category,reference:row.reference,period_from:row.period_from,period_to:row.period_to,
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
           note:row.note,revision:row.revision,files:canFiles?row.files.map(fileInfo):[],fileCount:row.files.length,

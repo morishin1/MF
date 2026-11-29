@@ -6,7 +6,7 @@ import { createHandler as member } from "../api/sign/contract-register.js";
 import { ymd } from "../lib/jst.js";
 
 const tenant=randomUUID(), employee=randomUUID(), actor=randomUUID(), other=randomUUID(), record=randomUUID();
-const r=resources(true), buckets=new Map(), rows=[], people=[{id:employee,tenant_id:tenant,user_id:actor,display_name:"テスト本人"}];
+const r=resources(true), buckets=new Map(), rows=[], people=[{id:employee,tenant_id:tenant,user_id:actor,display_name:"テスト本人",email:"recipient@example.invalid"}];
 function table(name){
   const records=name===r.table?rows:people;
   const filters={};let mode="read",input;
@@ -63,4 +63,6 @@ assert.equal(counts(sample,ymd("2026-11-30T14:59:59Z")).overdue,0);
 assert.equal(counts(sample,ymd("2026-11-30T15:00:00Z")).overdue,1);
 assert.equal(counts(sample,"2026-11-30").today,1);
 assert.equal(counts(sample,"2026-11-30").total,2);
+const group=randomUUID();
+assert.equal(counts([{party_id:group,employee_id:employee,state:"checking"},{party_id:group,state:"checking"}]).total,1);
 console.log("Contract register: file delivery, identity and tenant isolation, signing workflow, double-send protection, JST dates and counts PASS");
