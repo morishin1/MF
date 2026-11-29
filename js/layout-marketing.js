@@ -258,10 +258,10 @@
     {
       key: "office-docs", label: "契約・書類", icon: "contract",
       items: [
-        { key: "contract_reviews", href: "/office/contract-reviews.html", label: "雇用契約", icon: "contract", ready: true, when: "officeHr",
+        { key: "contract_reviews", href: "/office/contract-reviews.html", label: "契約管理", icon: "contract", ready: true, when: "officeHr",
           tabs: [
-            { key: "contract_reviews", href: "/office/contract-reviews.html", label: "契約見直し" },
-            { key: "contracts", href: "admin-contracts.html", label: "社員の契約台帳" },
+            { key: "contract_reviews", href: "/office/contract-reviews.html", label: "契約管理台帳" },
+            { key: "contracts", href: "admin-contracts.html", label: "社員の契約条件" },
             { key: "office_hiring", href: "/office/hiring-documents.html", label: "内定者の書類" },
             { key: "esign", href: "admin-esign.html?tab=list", label: "作成依頼・電子署名" },
           ] },

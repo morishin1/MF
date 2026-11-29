@@ -33,10 +33,8 @@ try {
       }
       return reply({});
     });
-    await page.goto(BASE+"/office/");
-    const alert=page.locator("#office-review-link");
-    await alert.getByText("3人",{exact:true}).waitFor();
-    await alert.click();await page.locator(".review-row").first().waitFor();
+    await page.goto(BASE+"/office/contract-review-notes.html?view=action");
+    await page.locator(".review-row").first().waitFor();
     assert.equal(await page.locator(".review-row").count(),3);
     assert.equal(await page.locator("#kp-office-nav .kp-otab.on").innerText(),"契約・書類");
     const filters=page.locator("#review-filters");

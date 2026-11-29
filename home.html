@@ -187,12 +187,14 @@
     } catch (e) { /* 読めなくても動く */ }
   </script>
   <link rel="stylesheet" href="/css/member-contract-handoffs.css">
+<link rel="stylesheet" href="/css/member-contract-register.css">
 </head>
 <body class="gw-member-ui">
 
 <div class="wrap home-wrap">
   <h1 id="greet" class="kp-greet">読み込み中…</h1>
   <p id="greet-sub" class="kp-greet-sub"></p>
+<section class="cr-member" id="cr-member-home" aria-label="Officeからの書類" aria-live="polite" hidden></section>
   <section id="home-contract-handoffs" class="member-sign-card" aria-label="契約書の確認・署名" aria-live="polite" hidden></section>
   <p id="marketing-shortcut" hidden style="margin:4px 0 14px"><a class="btn btn-secondary btn-sm" href="/marketing/"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>マーケティングを開く</a></p>
 
@@ -423,6 +425,7 @@
 <dialog id="home-notice-dialog" class="notice-dialog" aria-labelledby="notice-dialog-title"></dialog>
 
 <script src="js/api-client.js?v=20261114portal2"></script>
+<script src="/js/member-contract-register.js"></script>
 <script src="js/device.js?v=20261114portal2"></script>
 <script src="js/layout-marketing.js"></script>
 <script src="js/journey-bar.js?v=20261114portal2"></script>
@@ -445,6 +448,7 @@
     el("greet").textContent = "ホーム";
     el("greet-sub").textContent = (name ? name + "さん、" : "") + "今日の予定とタスクを確認しましょう。";
     window.HomeWeeklyFeedback?.load();
+    if (ctx.me?.gw?.employee?.id) window.MemberContractRegister.mount(document.getElementById("cr-member-home"));
     if (ctx.me?.gw?.employee?.id) window.MemberContractHandoffs.mount(el("home-contract-handoffs"));
 
     // 社員名簿にまだ登録されていない場合は、その旨を出す（管理者の作業待ち）

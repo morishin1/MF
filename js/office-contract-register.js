@@ -1,0 +1,191 @@
+(async function () {
+  "use strict";
+  const ctx=await KPLayout.init({active:"contract_reviews",access:"officeHr"});
+  if(!ctx) return;
+  const $=id=>document.getElementById("cr-"+id), endpoint="/api/office/contract-register";
+  const categories={renewal:"雇用更新・条件変更",promotion:"正社員登用",original:"現契約の原本照合",onboarding:"入社",parttime:"アルバイト",return:"復職",corporation:"法人委託",contractor:"業務委託",ses:"自社雇用SES",offboarding:"退職手続き"};
+  const renewals={unknown:"未定",yes:"更新あり",no:"更新なし",na:"対象外"};
+  const states={new:"未着手",checking:"確認中",sent:"署名待ち",signed:"締結済み",done:"確認完了"};
+  const views={all:"全員",action:"優先確認",overdue:"期限超過",today:"本日期日",sent:"署名待ち",missing:"期日未設定",closed:"完了"};
+  const initial=new URLSearchParams(location.search).get("view");
+  let view=Object.hasOwn(views,initial)?initial:"all", data, selected=null, busy=false, dirty=false, confirming=null, seq=0;
+  const option=(v,s)=>new Option(s,v);
+  for(const [v,s] of Object.entries(categories)){ $("category").add(option(v,s)); $("kind").add(option(v,s)); }
+  for(const [v,s] of Object.entries(renewals)) $("renew").add(option(v,s));
+  const norm=s=>String(s||"").normalize("NFKC").replace(/\s/g,"").toLowerCase();
+  const fmt=d=>d?d.replaceAll("-","/"):"—";
+  const done=r=>["signed","done"].includes(r.state);
+  const overdue=r=>!done(r) && r.due_on && r.due_on<data.today;
+  const dueToday=r=>!done(r) && r.due_on===data.today;
+  const matches=(r,v)=>v==="all" || (v==="action" && r.priority && !done(r)) || (v==="overdue" && overdue(r)) || (v==="today" && dueToday(r)) ||
+    (v==="sent" && r.state==="sent") || (v==="missing" && !done(r) && !r.due_on) || (v==="closed" && done(r));
+  const personCount=rs=>new Set(rs.map(r=>r.employee_id||r.party_id)).size;
+  const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
+  const notice=d=>d?new Date(Date.parse(d)-30*86400000).toISOString().slice(0,10):null;
+  const rank=r=>overdue(r)?0:dueToday(r)?1:r.priority&&!done(r)?2:r.state==="sent"?3:done(r)?5:4;
+  const byId=id=>data.rows.find(r=>r.id===id);
+  const message=s=>{$("message").textContent=s||"";};
+  function node(tag,txt,cls){const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;}
+  function btn(label,fn,cls){const n=node("button",label,cls);n.type="button";n.addEventListener("click",e=>{e.stopPropagation();fn();});return n;}
+  function td(tr,value,cls){const el=node("td",null,cls);if(value instanceof Node)el.append(value);else el.textContent=value;tr.append(el);return el;}
+  function render(){
+    $("filters").replaceChildren(...Object.entries(views).map(([v,label])=>{
+      const b=btn(label,()=>{view=v;const u=new URL(location.href);u.searchParams.set("view",v);history.replaceState(null,"",u);render();});
+      b.dataset.view=v;b.setAttribute("aria-pressed",String(v===view));b.append(node("strong",personCount(data.rows.filter(r=>matches(r,v)))+"人"));return b;
+    }));
+    const q=norm($("search").value), cat=$("category").value;
+    const rows=data.rows.filter(r=>matches(r,view) && (!cat||cat===r.category) &&
+      (!q || norm(r.party_name+" "+r.title+" "+r.reference).includes(q)))
+      .sort((a,b)=>rank(a)-rank(b) || (a.due_on||"9999").localeCompare(b.due_on||"9999") || a.party_name.localeCompare(b.party_name,"ja"));
+    $("result").textContent=personCount(rows)+"人・"+rows.length+"件";
+    $("body").replaceChildren(...rows.map(r=>{
+      const tr=node("tr");tr.addEventListener("click",()=>openRow(r.id));
+      const n=btn(r.party_name,()=>openRow(r.id),"cr-name");n.title=r.title;td(tr,n);td(tr,categories[r.category]);
+      const label=r.preparing?"送付準備中":states[r.state];td(tr,node("span",label,done(r)?"cr-signed":"cr-state"));
+      const date=td(tr,node("span",fmt(r.due_on),overdue(r)?"cr-alert":dueToday(r)?"cr-today":""),"cr-datecell");if(!r.due_on)date.textContent="未設定";
+      td(tr,btn(r.fileCount?r.fileCount+"件のPDF":(data.canFiles?"PDFを登録":"未登録"),()=>openRow(r.id,"documents"),"cr-docbtn"));
+      td(tr,fmt(r.period_from),"cr-datecell");td(tr,fmt(r.period_to),"cr-datecell");
+      td(tr,r.period_to?days(r.period_to,data.today)+"日":"—");td(tr,fmt(notice(r.period_to)),"cr-datecell");
+      td(tr,renewals[r.renewal]);td(tr,r.reference||"—");td(tr,r.note||"—","cr-note-cell").title=r.note;
+      return tr;
+    }));
+    if(!rows.length){const tr=node("tr");td(tr,"該当する契約はありません。").colSpan=12;$("body").append(tr);}
+    $("date").textContent=fmt(data.today)+" 時点"+(data.preview?"　プレビュー":"");
+    $("add").disabled=false;
+  }
+  async function load(){
+    const generation=++seq;
+    const next=await API.api(endpoint);
+    if(!Array.isArray(next.rows))throw Error("契約台帳を取得できません。");
+    if(generation!==seq)return;
+    data=next;render();$("retry").hidden=true;
+  }
+  async function refresh(){try{await load();}catch(e){$("result").textContent=e.hint||e.message||"取得できません。";$("retry").hidden=false;}}
+  const person=id=>data.people.find(p=>p.id===id);
+  function fillPeople(select,manual=false){
+    select.replaceChildren(option("",manual?"氏名・法人名で登録":"アカウントを選択"));
+    if(manual){
+      const seen=new Set();
+      for(const r of data.rows.filter(r=>!r.employee_id)){if(!seen.has(r.party_id)){select.add(option("case:"+r.id,r.party_name+"（台帳の対象者）"));seen.add(r.party_id);}}
+    }
+    for(const p of [...data.people].sort((a,b)=>a.name.localeCompare(b.name,"ja")))select.add(option(p.id,p.name+(p.email?"　"+p.email:"")));
+  }
+  function setForm(r){
+    $("kind").value=r.category;$("due").value=r.due_on||"";$("doc-title").value=r.title;
+    $("start").value=r.period_from||"";$("end").value=r.period_to||"";$("ref").value=r.reference||"";$("renew").value=r.renewal;
+    $("note").value=r.note||"";$("needs").checked=r.needs_signature;$("priority").checked=r.priority;$("email").value=r.recipient_email||"";
+    $("email").placeholder=person(r.employee_id)?.email||"本人・契約先のメールアドレス";const locked=r.preparing||r.state==="sent"||done(r);
+    $("kind").disabled=!!(locked || (r.employee_id&&r.fileCount));$("doc-title").disabled=!!locked;$("needs").disabled=!!locked;$("email").disabled=!!locked||!data.canFiles;$("email-label").hidden=!r.needs_signature||!data.canFiles;
+  }
+  function showConfirm(text,label,fn){
+    if(busy)return;
+    $("confirm-text").textContent=text;$("confirm-yes").textContent=label;confirming=fn;$("confirm").hidden=false;$("confirm-yes").focus();
+  }
+  function clearConfirm(){confirming=null;$("confirm").hidden=true;}
+  function guard(fn){if(dirty){message("変更した内容を先に保存してください。");$("save").focus();return;}fn();}
+  const apiPost=body=>API.api(endpoint,{method:"POST",body});
+  async function run(task,msg,section){
+    if(busy)return;busy=true;message("処理中…");$("dialog").setAttribute("aria-busy","true");
+    try{
+      const id=await task();
+      await load();openRow(id||selected?.id,section);message(msg);
+    }catch(e){message(e.hint||e.message||"処理に失敗しました。");if(e.status===409){await refresh();if(selected && byId(selected.id)){openRow(selected.id);message(e.hint||"最新の状態を確認してください。");}}}
+    finally{busy=false;$("dialog").removeAttribute("aria-busy");}
+  }
+  function action(command,extra,msg,section){
+    const {id,revision}=selected;
+    return run(async()=>{await apiPost({id,revision,action:command,...extra});return id;},msg,section);
+  }
+  function openFile(r,f,download=false){
+    const w=window.open("about:blank","_blank");if(w)w.opener=null;
+    API.api(endpoint+"?case="+encodeURIComponent(r.id)+"&file="+encodeURIComponent(f.id)+(download?"&download=1":""))
+      .then(x=>{if(w)w.location.replace(x.url);else location.assign(x.url);}).catch(e=>{w?.close();message(e.hint||"PDFを開けません。");});
+  }
+  function upload(kind){
+    const r=selected;
+    const input=node("input");input.type="file";input.accept="application/pdf,.pdf";
+    input.addEventListener("change",()=>{
+      const f=input.files[0];if(!f)return;
+      if(!/\.pdf$/i.test(f.name)||f.size<=0||f.size>10485760){message("10MB以内のPDFを選んでください。");return;}
+      const recipient=person(r.employee_id);
+      const txt=(kind==="signed"?"署名が完了したPDFとして「"+f.name+"」を登録し、この手続きを締結済みにします。":"「"+f.name+"」を登録します。")+
+        (recipient?" 公開先は "+recipient.name+" さんです。":" 本人のアカウントを紐付けるまでOfficeで保管します。");
+      showConfirm(txt,kind==="signed"?"締結済みPDFを登録":"PDFを登録",()=>run(async()=>{
+        const common={id:r.id,revision:r.revision,kind,filename:f.name,size:f.size,confirmSigned:kind==="signed"};
+        const ticket=await apiPost({...common,action:"prepareFile"});
+        const uploaded=await fetch(ticket.uploadUrl,{method:"PUT",headers:{"Content-Type":"application/pdf","x-upsert":"false"},body:f});
+        if(!uploaded.ok)throw Error("PDFを転送できませんでした。もう一度お試しください。");
+        await apiPost({...common,action:"attach",fileId:ticket.fileId});return r.id;
+      },kind==="signed"?"締結済みとして記録しました。":"PDFを登録しました。","documents"));
+    },{once:true});input.click();
+  }
+  function drawDocs(r){
+    const area=$("documents"),uploads=$("uploads");area.hidden=false;uploads.replaceChildren();
+    const linked=person(r.employee_id);
+    $("audience").textContent=linked?(linked.status==="left" && r.category!=="offboarding"?"退職後はOfficeで保管します。":"公開先　"+linked.name+" さんの"+(linked.status==="left"?"退職者ページ":linked.status==="invited"?"入社準備ページ":"本人ダッシュボード")):
+      "本人アカウント未連携。PDFはOfficeで保管します。";
+    $("files").replaceChildren(...r.files.map(f=>{const line=node("div",null,"cr-fileline");line.append(node("span",f.kind==="signed"?"締結済み":"PDF","cr-state"),btn(f.name,()=>openFile(r,f)));return line;}));
+    if(!data.canFiles){$("audience").textContent="ファイル操作には契約書類を扱う権限が必要です。";return;}
+    if(!done(r) && !r.preparing && (r.state!=="sent" || !r.fileCount))uploads.append(btn("PDFをアップロード",()=>guard(()=>upload("document"))));
+    if(!done(r) && r.needs_signature)uploads.append(btn("締結済みPDFを登録",()=>guard(()=>upload("signed"))));
+    if(!done(r) && !r.needs_signature && r.fileCount)uploads.append(btn("確認を完了",()=>guard(()=>showConfirm("登録した書類の確認を完了します。","完了する",()=>action("finish",{},"確認を完了しました。","documents")))));
+    $("link-area").hidden=!!r.employee_id || !data.canFiles;
+    if(!r.employee_id && data.canFiles)fillPeople($("link-person"));
+  }
+  async function copy(value){
+    try{await navigator.clipboard.writeText(value);message("コピーしました。");}catch{message(value);}
+  }
+  function drawSigning(r){
+    const box=$("sign-work");box.replaceChildren();$("sign").hidden=!r.needs_signature || !data.canFiles;
+    if($("sign").hidden)return;
+    if(r.state==="signed"){box.append(node("p","締結済みPDFを本人用の書類として保管しています。"));return;}
+    if(r.state==="sent"){box.append(node("p","署名依頼は送付済みです。LegalSignの完了を確認できたら、締結済みPDFを登録してください。"));return;}
+    if(!r.fileCount){box.append(node("p","送付するPDFを上の契約書欄に登録してください。"));return;}
+    if(!r.preparing){
+      box.append(btn("署名依頼を準備",()=>guard(()=>action("reserve",{},"送付する書面を固定しました。","sign"))));return;
+    }
+    if(!r.myPreparation){box.append(node("p","別の担当者が送付を準備しています。"));}
+    else{
+      const f=r.files.find(f=>f.id===r.sent_file_id), email=r.recipient_email||person(r.employee_id)?.email;
+      box.append(node("p","宛先　"+(email||"LegalSignで相手先のメールアドレスを確認してください。")));
+      const line=node("div",null,"cr-actions");if(email)line.append(btn("宛先をコピー",()=>copy(email)));
+      line.append(btn("書類名をコピー",()=>copy(r.title)));if(f)line.append(btn("送付用PDFを保存",()=>openFile(r,f,true)));
+      if(!data.preview){const a=node("a","LegalSignを開く");a.href="https://client.vwsbiz.com/login";a.target="_blank";a.rel="noopener noreferrer";line.append(a);}
+      box.append(line,node("p",data.preview?"プレビューでは署名依頼メールを送信せず、送付後の操作を試せます。":"LegalSignでPDFと宛先を確認して署名依頼を送信し、下のボタンで送付済みを記録してください。"));
+      box.append(btn(data.preview?"送付済みを試す":"送付済みを記録",()=>guard(()=>showConfirm(data.preview?"テストとして署名待ちに進めます。":"LegalSignで宛先とPDFを確認し、署名依頼を送信しましたか？","署名待ちにする",()=>action("sent",{confirmed:true},"署名待ちにしました。","sign"))),"cr-primary"));
+    }
+    box.append(btn("準備を解除",()=>guard(()=>showConfirm("LegalSignで未送付であることを確認してから準備を解除してください。","未送付を確認して解除",()=>action("release",{confirmed:true},"送付準備を解除しました。","sign")))));
+  }
+  function openRow(id,section){
+    selected=id?byId(id):null;if(id&&!selected)return;
+    clearConfirm();message("");dirty=false;
+    const r=selected||{category:"renewal",renewal:"unknown",title:"",state:"new",needs_signature:false,priority:false};
+    $("title").textContent=selected?r.party_name:"対象を追加";$("kicker").textContent=selected?categories[r.category]+"　"+r.title:"契約管理台帳";
+    $("party-fields").hidden=!!selected;$("documents").hidden=true;$("sign").hidden=true;$("link-area").hidden=true;setForm(r);
+    if(selected){drawDocs(r);drawSigning(r);}else{fillPeople($("person"),true);$("name").value="";$("manual-label").hidden=false;}
+    if(!$("dialog").open)$("dialog").showModal();
+    if(section&&!$(section).hidden)requestAnimationFrame(()=>$(section).scrollIntoView({block:"nearest"}));else $("dialog").scrollTop=0;
+  }
+  $("form").addEventListener("input",()=>{dirty=true;clearConfirm();$("email-label").hidden=!$("needs").checked||!data.canFiles;});
+  $("person").addEventListener("change",()=>{$("manual-label").hidden=!!$("person").value;});
+  $("form").addEventListener("submit",e=>{
+    e.preventDefault();const chosen=$("person").value;
+    const body={id:selected?.id||crypto.randomUUID(),revision:selected?.revision,action:selected?"save":"create",
+      category:$("kind").value,title:$("doc-title").value,due_on:$("due").value,period_from:$("start").value,period_to:$("end").value,
+      reference:$("ref").value,renewal:$("renew").value,note:$("note").value,priority:$("priority").checked,needs_signature:$("needs").checked,
+      recipient_email:$("email").value,party_name:$("name").value};
+    if(!selected && chosen){if(chosen.startsWith("case:"))body.sameParty=chosen.slice(5);else body.employee_id=chosen;}
+    run(async()=>(await apiPost(body)).id,"保存しました。");
+  });
+  $("link").addEventListener("click",()=>guard(()=>{const p=person($("link-person").value);
+    if(!p){message("アカウントを選択してください。");return;}
+    showConfirm(selected.party_name+" の書類の公開先を "+p.name+"（"+(p.email||p.status)+"）に確定します。", "本人を確認して紐付け",()=>action("link",{employee_id:p.id,confirmRecipient:true},"本人アカウントを紐付けました。","documents"));
+  }));
+  $("confirm-no").onclick=clearConfirm;$("confirm-yes").onclick=()=>{const fn=confirming;clearConfirm();if(fn)fn();};
+  $("add").onclick=()=>openRow(null);$("close").onclick=()=>{if(!busy)$("dialog").close();};
+  $("dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+  $("search").oninput=()=>{if(data)render();};$("category").onchange=()=>{if(data)render();};$("retry").onclick=refresh;
+  window.addEventListener("focus",()=>{if(data&&!$("dialog").open)refresh();});
+  setInterval(()=>{if(data&&!document.hidden&&!$("dialog").open && new Date(Date.now()+9*3600000).toISOString().slice(0,10)!==data.today)refresh();},30000);
+  await refresh();
+})();

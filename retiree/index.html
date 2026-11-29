@@ -50,6 +50,7 @@
     .rt-err { background:#fff5f4; border:1px solid #e2e2dc; border-left:3px solid #b3261e; border-radius:8px; padding:12px 14px; font-size:13px; line-height:1.8; }
     @media (max-width:480px) { .rt-btns { width:100%; } .rt-btn { flex:1 1 0; justify-content:center; } }
   </style>
+<link rel="stylesheet" href="/css/member-contract-register.css">
 </head>
 <body>
   <div class="rt-bar">
@@ -57,11 +58,13 @@
     <div class="sp"></div>
     <button class="rt-out" id="rt-logout" type="button"><span class="material-symbols-outlined">logout</span>ログアウト</button>
   </div>
+<div class="cr-member-shell"><section class="cr-member" id="cr-member-retiree" aria-label="Officeからの書類" aria-live="polite" hidden></section></div>
   <main class="rt-wrap" id="rt-main" aria-live="polite">
     <p class="rt-note">読み込み中…</p>
   </main>
 
   <script src="/js/api-client.js?v=20261114portal2"></script>
+<script src="/js/member-contract-register.js"></script>
   <script src="/js/cert-request.js?v=20261114portal2"></script>
   <script>
     (function () {
@@ -118,6 +121,7 @@
         try { me = await API.me(); } catch (e) { fail(e.hint || e.message || "読み込めませんでした"); return; }
         // 退職者ではない人は、ふだんの画面へ
         if (!me?.gw?.left) { location.replace("/home.html"); return; }
+        window.MemberContractRegister.mount(document.getElementById("cr-member-retiree"),true);
         let r;
         try { r = await API.api("/api/retiree"); } catch (e) { fail(e.hint || e.message || "読み込めませんでした"); return; }
         el("rt-main").innerHTML = `

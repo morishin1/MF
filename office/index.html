@@ -140,8 +140,8 @@
 
   <div id="banner"></div>
 
-  <a class="oh-review" id="office-review-link" href="/office/contract-reviews.html?view=action" hidden>
-    <span><b>社内の契約見直し</b><small>要対応のメンバーを確認</small></span>
+  <a class="oh-review" id="office-review-link" href="/office/contract-reviews.html" hidden>
+    <span><b>契約管理台帳</b><small>契約書・署名・対応期日を確認</small></span>
     <strong id="office-review-count" aria-live="polite">読み込み中…</strong>
     <span aria-hidden="true">›</span>
   </a>
@@ -297,6 +297,24 @@
 
   let loadGeneration = 0;
   window.addEventListener("pageshow", e => { if (e.persisted && CTX) load(CTX); });
+  let contractAlertDate = "", contractAlertRead = 0;
+  function refreshContractAlert(run) {
+    const read = ++contractAlertRead, badge = el("office-review-count"), link = el("office-review-link");
+    API.api("/api/office/contract-register?summary=1").then(result => {
+      if (run !== loadGeneration || read !== contractAlertRead) return;
+      if (![result.overdue, result.today, result.open].every(n => Number.isSafeInteger(n) && n >= 0)) throw Error();
+      contractAlertDate = result.todayDate || "";
+      badge.textContent = "期限超過 " + result.overdue + "人　 本日期日 " + result.today + "人";
+      link.href = "/office/contract-reviews.html" + (result.overdue ? "?view=overdue" : result.today ? "?view=today" : "");
+      link.classList.toggle("attention", result.overdue > 0);
+    }).catch(() => { if (run === loadGeneration && read === contractAlertRead) badge.textContent = "人数を取得できません"; });
+  }
+  function refreshContractDay() {
+    if (CTX && !document.hidden && !el("office-review-link").hidden && contractAlertDate &&
+        contractAlertDate !== new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10)) refreshContractAlert(loadGeneration);
+  }
+  setInterval(refreshContractDay, 30000);
+  document.addEventListener("visibilitychange", refreshContractDay);
   async function load(ctx) {
     const run = ++loadGeneration;
     const me = ctx.me;
@@ -308,17 +326,7 @@
     };
     el("office-contract-entries").hidden = !(can.hr || can.app);
     el("office-review-link").hidden = !can.hr;
-    if (can.hr) {
-      const badge = el("office-review-count"), link = el("office-review-link");
-      badge.textContent = "読み込み中…";
-      link.classList.remove("attention");
-      API.api("/api/office/contract-reviews?summary=1").then(result => {
-        if (run !== loadGeneration) return;
-        if (!Number.isSafeInteger(result.count) || result.count < 0) throw Error();
-        badge.textContent = result.count + "人";
-        link.classList.toggle("attention", result.count > 0);
-      }).catch(() => { if (run === loadGeneration) badge.textContent = "人数を取得できません"; });
-    }
+    if (can.hr) refreshContractAlert(run);
     el("office-contract-queue-entry").hidden = !can.app;
     el("office-hiring-documents-entry").hidden = !can.hr;
     if(can.hr)API.api('/api/office/hiring-documents').then(r=>{

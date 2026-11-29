@@ -31,7 +31,7 @@ try {
       return page;
     }
     const office=await openPage("owner","office"),own=await openPage("member",employee),another=await openPage("member",other);
-    await office.goto(BASE+"/office/contract-reviews.html");
+    await office.goto(BASE+"/office/contract-review-notes.html");
     await office.getByRole("button",{name:/確認用社員.*締結未確認/}).click();
     await office.getByRole("button",{name:"LegalSignで本人に渡す"}).click();
     await office.locator("#signing-document").fill("更新契約2026");
