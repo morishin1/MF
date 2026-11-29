@@ -19,6 +19,7 @@ const atRoot = (p) => _join(ROOT, p);
 // ---- 偽の DB ----------------------------------------------------------------
 const db = { rows: {} };
 let seq = 0;
+let mfaAllowed = true, currentCtx, failRead = null;
 const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 const copy = (r) => (r ? JSON.parse(JSON.stringify(r)) : null);
 
@@ -27,30 +28,33 @@ function matcher(f) {
     if (op === "eq") return r[k] === v;
     if (op === "in") return v.includes(r[k]);
     if (op === "neq") return r[k] !== v;
+    if (op === "is") return (r[k] ?? null) === v;
     return true;
   });
 }
 function table(name) {
   const f = [];
-  let order = null;
+  let order = null, range = null;
   const rows = () => {
     let out = (db.rows[name] || []).filter(matcher(f));
     if (order) {
       const [col, asc] = order;
       out = [...out].sort((a, b) => ((a[col] ?? "") < (b[col] ?? "") ? (asc ? -1 : 1) : (a[col] ?? "") > (b[col] ?? "") ? (asc ? 1 : -1) : 0));
     }
-    return out;
+    return range ? out.slice(range[0], range[1] + 1) : out;
   };
   const q = {
     select() { return q; },
     eq(k, v) { f.push(["eq", k, v]); return q; },
     in(k, v) { f.push(["in", k, v]); return q; },
+    is(k,v) { f.push(["is",k,v]); return q; },
+    range(a,b) { range=[a,b]; return q; },
     neq(k, v) { f.push(["neq", k, v]); return q; },
     order(col, opts) { if (!order) order = [col, opts?.ascending !== false]; return q; },
     limit() { return q; },
     maybeSingle: () => Promise.resolve({ data: copy(rows()[0]) || null, error: null }),
     single: () => Promise.resolve({ data: copy(rows()[0]) || null, error: null }),
-    then: (fn, rej) => Promise.resolve({ data: rows().map(copy), error: null }).then(fn, rej),
+    then: (fn, rej) => Promise.resolve({ data: rows().map(copy), error: name===failRead?{message:"synthetic error"}:null }).then(fn, rej),
     insert(row) {
       const made = [].concat(row).map((r) => ({ id: r.id || uuid(), created_at: new Date().toISOString(), ...r }));
       (db.rows[name] = db.rows[name] || []).push(...made);
@@ -83,10 +87,10 @@ mock.module(atRoot("lib/supabase.js"), {
 mock.module(atRoot("lib/auth.js"), {
   namedExports: { requireUser: async () => ({ id: "u-admin" }), getMemberships: async () => [] },
 });
-mock.module(atRoot("lib/mfa.js"), { namedExports: { requireMfa: async () => true } });
+mock.module(atRoot("lib/mfa.js"), { namedExports: { requireMfa: async (_req,res) => { if (!mfaAllowed) res.statusCode=403; return mfaAllowed; } } });
 const REAL_GW = await import(atRoot("lib/gw.js"));
 const ADMIN = { tenantId: "t1", isAdmin: true, isHr: false, roles: [], employee: { id: "e-admin" } };
-mock.module(atRoot("lib/gw.js"), { namedExports: { ...REAL_GW, gwContext: async () => ADMIN } });
+mock.module(atRoot("lib/gw.js"), { namedExports: { ...REAL_GW, gwContext: async () => currentCtx || ADMIN } });
 const logged = [];
 mock.module(atRoot("lib/gw-audit.js"), { namedExports: { gwLog: async (e) => { logged.push(e); } } });
 
@@ -94,7 +98,7 @@ const { default: contracts } = await import(atRoot("api/contracts/index.js"));
 
 const res = () => {
   const r = { statusCode: 0, body: null };
-  r.setHeader = () => {};
+  r.headers = {}; r.setHeader = (k,v) => { r.headers[k.toLowerCase()]=v; };
   r.end = (b) => { try { r.body = JSON.parse(b); } catch { r.body = b; } };
   return r;
 };
@@ -128,6 +132,33 @@ function setup(status, over = {}) {
     }],
   };
 }
+
+await ok("Office renewal view scopes tenant, returns minimal fields, and fails closed", async () => {
+  setup("active");
+  const callView = (method="GET") => call({method,url:"/api/contracts?view=renewals"});
+  db.rows.gw_employees = [
+    {id:"emp-1",tenant_id:"t1",display_name:"社員A",status:"active"},
+    {id:"emp-2",tenant_id:"other",display_name:"社員B",status:"active"},
+    {id:"emp-3",tenant_id:"t1",display_name:"退職手続き中",status:"leaving"},
+  ];
+  db.rows.gw_contract_milestones = [
+    {id:"m1",tenant_id:"t1",contract_id:"k1",employee_id:"emp-1",kind:"renewal_decision",due_on:"2026-11-30",decision:"renew"},
+  ];
+  try {
+    const r = await callView();
+    assert.equal(r.statusCode,200);
+    assert.equal(r.headers["cache-control"],"private, no-store");
+    assert.deepEqual(r.body.rows.map(x=>[x.name,x.group,x.decision]),[["社員A","recorded","renew"]]);
+    assert.ok(!JSON.stringify(r.body).includes("wage"));
+    assert.equal((await callView("POST")).statusCode,405);
+    currentCtx={...ADMIN,isAdmin:false,roles:["finance"]};
+    assert.equal((await callView()).statusCode,403);
+    currentCtx=undefined;mfaAllowed=false;
+    assert.equal((await callView()).statusCode,403);
+    mfaAllowed=true;failRead="gw_contracts";
+    assert.equal((await callView()).statusCode,503);
+  } finally { currentCtx=undefined;mfaAllowed=true;failRead=null; }
+});
 
 console.log("\n=== draft の契約は自由に直せる ===\n");
 

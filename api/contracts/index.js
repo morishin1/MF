@@ -1,4 +1,5 @@
 // GET  /api/contracts                    … 契約の一覧と、期日が近い予定
+// GET  /api/contracts?view=renewals        … Office の更新一覧（最小項目・読み取り専用）
 // GET  /api/contracts?employeeId=…       … その人の契約と、契約ごとの予定
 // POST /api/contracts {action}
 //        "upload"    … 契約書を置くための署名URLを発行する
@@ -17,6 +18,7 @@
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
+import { readRenewalBoard } from "../../lib/contract-renewal-board.js";
 import { requireMfa } from "../../lib/mfa.js";
 import { admin } from "../../lib/supabase.js";
 import { gwLog } from "../../lib/gw-audit.js";
@@ -46,6 +48,16 @@ export default async function handler(req, res) {
   if (!ctx.tenantId) return json(res, 403, { error: "no_membership" });
   if (!canManage(ctx)) return json(res, 403, { error: "forbidden" });
 
+  const renewalView = new URL(req.url || "/", "http://localhost").searchParams.get("view") === "renewals";
+  if (renewalView) {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
+    try {
+      return json(res, 200, await readRenewalBoard(admin(), ctx.tenantId, jstDate()));
+    } catch {
+      return json(res, 503, { error: "renewals_unavailable", hint: "契約台帳を確認できませんでした。時間をおいて再度お試しください。" });
+    }
+  }
   if (req.method === "GET") return read(req, res, ctx);
   if (req.method === "POST") return act(req, res, ctx, user);
   return methodNotAllowed(res, ["GET", "POST"]);

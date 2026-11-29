@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>契約更新一覧 | EIGHT OFFICE</title>
+<link rel="icon" type="image/svg+xml" href="../img/logo.svg">
+<link rel="stylesheet" href="../css/app.css?v=20261114portal2">
+<link rel="stylesheet" href="../css/layout.css?v=20261114portal2">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded&display=block" rel="stylesheet">
+<style>
+body{background:#f6f6f2;font-family:system-ui,sans-serif;color:#1b2440}
+.material-symbols-outlined{font-family:'Material Symbols Rounded'}
+.wrap{max-width:1210px;margin:auto;padding:20px 14px 48px}
+.ren-head,.ren-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.ren-head{justify-content:space-between}
+.ren-filters label{font-size:13px;font-weight:600}
+.ren-filters input,.ren-filters select{min-height:40px;max-width:100%}
+.ren-table table{width:100%;border-collapse:collapse;background:white;font-size:13px}
+.ren-table{border:1px solid #e2e2dc;border-radius:9px;overflow:auto}
+.ren-table th,.ren-table td{padding:11px 12px;text-align:left;border-bottom:1px solid #e2e2dc;vertical-align:top}
+.ren-table th{background:#f0f0ed;white-space:nowrap}.ren-date{white-space:nowrap}
+.ren-table small{display:block;color:#4a5068;margin-top:4px}
+.ren-meta{font-size:13px;color:#4a5068;margin:10px 0}
+.ren-table a{overflow-wrap:anywhere;font-weight:700}
+@media(max-width:680px){
+.ren-table table,.ren-table tbody,.ren-table tr,.ren-table td{display:block}
+.ren-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ren-table tr{padding:10px;border-bottom:1px solid #e2e2dc}
+.ren-table td{display:grid;grid-template-columns:7em 1fr;gap:8px;border:0;padding:4px 2px}
+.ren-table td::before{content:attr(data-label);color:#4a5068;font-weight:600}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="ren-head"><h1 class="of-title">契約更新一覧</h1><a class="btn btn-secondary" href="/office/">Officeへ戻る</a></div>
+  <p class="of-sub">在籍メンバーの契約を、確認が必要な順に表示します。確認目安は社内で確認する日です。契約上の通知期限は原本で確認してください。</p>
+  <div class="ren-filters">
+    <label>状態 <select id="ren-filter"><option value="attention">要対応</option><option value="overdue">期限超過</option><option value="soon">まもなく</option><option value="missing">記録要確認</option><option value="recorded">判断記録あり</option><option value="later">確認前</option><option value="all">すべて</option></select></label>
+    <label>氏名 <input id="ren-search" type="search" placeholder="氏名で絞り込み"></label>
+    <button id="ren-reload" class="btn btn-secondary" type="button">再読み込み</button>
+  </div>
+  <p id="ren-meta" class="ren-meta" aria-live="polite" role="status">読み込み中…</p>
+  <div class="ren-table" id="ren-table" hidden>
+    <table aria-label="契約更新一覧"><thead><tr><th>氏名</th><th>契約区分</th><th>満了日</th><th>確認目安</th><th>状態</th><th>次にすること</th></tr></thead><tbody id="ren-rows"></tbody></table>
+  </div>
+  <p class="of-sub">判断記録は締結・本人への通知を示しません。「記録要確認」は未契約という意味ではありません。案件・取引先との契約はこの一覧には含めません。</p>
+</main>
+<script src="../js/api-client.js?v=20261114portal2"></script>
+<script src="../js/layout-marketing.js"></script>
+<script src="../js/office-layout.js?v=20261114portal2"></script>
+<script>
+(async function(){
+  const el=id=>document.getElementById(id), O=OfficeLayout;
+  const ctx=await O.init({access:"officeHr",active:"home"});
+  if(!ctx)return;
+  const labels={overdue:["期限超過","danger"],soon:["まもなく","attention"],missing:["記録要確認","attention"],later:["確認前","neutral"],recorded:["判断記録あり","progress"]};
+  const decisions={renew:"更新する",end:"更新しない",change:"条件変更",done:"対応済の記録"};
+  const normalize=s=>String(s||"").normalize("NFKC").replace(/\s/g,"").toLowerCase();
+  function cell(tr,label){
+    const td=tr.insertCell();td.dataset.label=label;
+    const content=document.createElement("span");td.append(content);return content;
+  }
+  let model=null;
+  function render(){
+    if(!model)return;
+    const filter=el("ren-filter").value, q=normalize(el("ren-search").value);
+    const rows=model.rows.filter(r=>(filter==="all" || r.group===filter ||
+      (filter==="attention" && (["overdue","soon","missing"].includes(r.group) || (r.group==="recorded" && r.decision!=="done")))) && normalize(r.name).includes(q));
+    const body=el("ren-rows");body.replaceChildren();
+    for(const r of rows){
+      const tr=body.insertRow();
+      const name=cell(tr,"氏名"),link=document.createElement("a");
+      link.href="/admin-contracts.html?employeeId="+encodeURIComponent(r.employeeId);
+      link.textContent=r.name;name.append(link);
+      cell(tr,"契約区分").textContent=r.contractType;
+      const end=cell(tr,"満了日");end.className="ren-date";end.textContent=r.periodTo||"—";
+      if(r.daysLeft!==null){const remain=document.createElement("small");
+        remain.textContent=r.daysLeft<0?`満了から ${-r.daysLeft}日`:r.daysLeft===0?"本日満了":`残り ${r.daysLeft}日`;
+        end.append(remain);}
+      cell(tr,"確認目安").textContent=r.reviewOn||"—";
+      const status=cell(tr,"状態"), [label,tone]=labels[r.group]||["要確認","attention"];
+      status.innerHTML=O.pill(label,tone);
+      if(r.decision){const d=document.createElement("small");d.textContent=decisions[r.decision];status.append(d);}
+      const action=cell(tr,"次にすること");action.textContent=r.nextAction;
+      if(r.reason){const info=document.createElement("small");info.textContent=r.reason;action.append(info);}
+    }
+    el("ren-table").hidden=rows.length===0;
+    el("ren-meta").textContent=rows.length ? `${rows.length}件 ／ ${model.today}（日本時間）` : "この条件に該当する契約はありません。";
+  }
+  async function load(){
+    el("ren-reload").disabled=true;
+    try{
+      model=null;el("ren-table").hidden=true;el("ren-rows").replaceChildren();
+      el("ren-meta").textContent="読み込み中…";
+      const result=await API.api("/api/contracts?view=renewals");
+      if(!Array.isArray(result?.rows))throw Error("unavailable");
+      model=result;render();
+    }catch(e){el("ren-meta").textContent=e?.hint||"契約一覧を読み込めませんでした。再読み込みをお試しください。";}
+    finally{el("ren-reload").disabled=false;}
+  }
+  el("ren-filter").addEventListener("change",render);
+  el("ren-search").addEventListener("input",render);
+  el("ren-reload").addEventListener("click",load);
+  await load();
+})();
+</script>
+</body>
+</html>
