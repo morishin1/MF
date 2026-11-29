@@ -5,7 +5,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { gwLog } from "../../lib/gw-audit.js";
 import { ymd } from "../../lib/jst.js";
 import { validId, pages } from "../../lib/office-legalsign.js";
-import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,writeCase,handleError,problem } from "../../lib/office-contract-register.js";
+import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,officeDocumentLink,writeCase,handleError,problem } from "../../lib/office-contract-register.js";
 
 export function createHandler(deps={}) {
   const D={requireUser,gwContext,admin,resources,gwLog,...deps};
@@ -20,17 +20,19 @@ export function createHandler(deps={}) {
       if(req.method==="POST") {
         const body=await readJson(req);
         const result=await writeCase(sb,r,tenant,user.id,body,canFiles);
-        if(body.action!=="prepareFile" && !r.preview) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register."+body.action,target:"contract:"+result.id,detail:{fileId:body.fileId||null}});
+        if(body.action!=="prepareFile" && !r.preview) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register."+body.action,target:"contract:"+result.id,
+          detail:body.action==="state"?{state:body.state}:body.action==="legalLink"?{kind:body.kind,registered:!!body.url}:{fileId:body.fileId||null}});
         return json(res,200,result);
       }
       if(req.method!=="GET") return methodNotAllowed(res,["GET","POST"]);
       const q=new URL(req.url,"http://localhost").searchParams, today=ymd();
-      if(q.has("file")) {
+      if(q.has("file") || q.get("legal")==="office") {
         if(!canFiles) problem(403,"契約書類を閲覧する権限が必要です。");
-        if(!validId(q.get("file")) || !validId(q.get("case"))) problem(404,"PDFが見つかりません。");
+        if(!validId(q.get("case")) || (q.has("file") && !validId(q.get("file")))) problem(404,"書類が見つかりません。");
         const {data,error}=await ownerQuery(sb,r,tenant).eq("id",q.get("case")).maybeSingle();
         if(error) throw error;
         if(!data) problem(404,"PDFが見つかりません。");
+        if(q.get("legal")==="office") return json(res,200,officeDocumentLink(data));
         return json(res,200,await fileUrl(sb,r,data,q.get("file"),q.get("download")==="1"));
       }
       const rows=await rowsOf(sb,r,tenant), summary=counts(rows,today);
@@ -42,7 +44,8 @@ export function createHandler(deps={}) {
         rows:rows.map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
           recipient_email:canFiles?row.recipient_email:null,title:row.title,category:row.category,reference:row.reference,period_from:row.period_from,period_to:row.period_to,
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
-          note:row.note,revision:row.revision,files:canFiles?row.files.map(fileInfo):[],fileCount:row.files.length,
+          note:row.note,revision:row.revision,archived_at:row.archived_at,hasOfficeLink:canFiles && !!row.legalsign_office_url,
+          hasSigningLink:canFiles && !!row.legalsign_signer_url,files:canFiles?row.files.map(fileInfo):[],fileCount:row.files.length,
           preparing:!!row.prepared_by,myPreparation:row.prepared_by===user.id,sent_at:row.sent_at,sent_file_id:canFiles?row.sent_file_id:null}))});
     } catch(e) {return handleError(res,json,e);}
   };

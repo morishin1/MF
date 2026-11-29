@@ -9,17 +9,22 @@
 <link rel="stylesheet" href="/css/office-contract-register.css">
 </head><body>
 <main class="wrap cr-wrap">
-<header class="cr-head"><div><h1 class="kp-greet">契約管理台帳</h1><p id="cr-date"></p></div><button class="cr-primary" id="cr-add" type="button" disabled>＋ 対象を追加</button></header>
+<header class="cr-head"><div><h1 class="kp-greet">契約管理台帳</h1><p id="cr-date"></p></div><div class="cr-actions"><a id="cr-portal" class="cr-external" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">LegalSignを開く</a><button class="cr-primary" id="cr-add" type="button" disabled>＋ 対象を追加</button></div></header>
 <div class="cr-filters" id="cr-filters" role="group" aria-label="対応状況で絞り込む"></div>
 <div class="cr-tools"><label class="cr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="cr-search" type="search" aria-label="氏名・契約書名で検索" placeholder="氏名・契約書名で検索"></label>
 <label><select id="cr-category" aria-label="手続き区分で絞り込む"><option value="">すべての手続き</option></select></label>
 <span class="cr-muted" id="cr-result" role="status"></span></div>
+<p id="cr-feedback" role="status" aria-live="polite" hidden></p>
 <div class="cr-grid" tabindex="0" aria-label="契約管理台帳・横スクロール可">
 <table><thead><tr><th scope="col">契約相手</th><th scope="col">手続き区分</th><th scope="col">状況</th><th scope="col">対応期日</th><th scope="col">契約書・署名</th><th scope="col">契約開始日</th><th scope="col">契約終了日</th><th scope="col">残り日数</th><th scope="col">通知期限日</th><th scope="col">更新有無</th><th scope="col">管理番号</th><th scope="col">備考</th></tr></thead><tbody id="cr-body"></tbody></table>
 </div>
 <p class="cr-foot">通知期限日は契約終了日の30日前です。対応期日を過ぎた未完了の人が「期限超過」に表示されます。</p>
 <button id="cr-retry" type="button" hidden>再読み込み</button>
 </main>
+<dialog id="cr-quick" aria-labelledby="cr-quick-title">
+  <h2 id="cr-quick-title"></h2><p id="cr-quick-info"></p>
+  <div class="cr-actions"><button id="cr-quick-cancel" type="button">キャンセル</button><button id="cr-quick-ok" type="button" class="cr-primary"></button></div>
+</dialog>
 <dialog id="cr-dialog" aria-labelledby="cr-title">
 <header class="cr-dhead"><div><small id="cr-kicker"></small><h2 id="cr-title"></h2></div><button type="button" aria-label="閉じる" class="cr-x" id="cr-close">×</button></header>
 <div class="cr-dbody">
@@ -37,6 +42,7 @@
 </form>
 <section id="cr-documents" hidden><h3>契約書PDF</h3><p id="cr-audience"></p><div id="cr-files"></div><div id="cr-uploads" class="cr-actions"></div></section>
 <section id="cr-sign" hidden><h3>LegalSignへの受け渡し</h3><div id="cr-sign-work"></div></section>
+<details id="cr-legal-links" hidden><summary>LegalSignのURLを設定</summary><div id="cr-link-fields"></div></details>
 <section id="cr-link-area" hidden><h3>本人のアカウントを紐付け</h3><label>公開先<select id="cr-link-person"></select></label><p>紐付けると登録済みのPDFを本人が閲覧できます。</p><button type="button" id="cr-link">公開先を確認</button></section>
 <div id="cr-confirm" hidden><p id="cr-confirm-text"></p><div class="cr-actions"><button class="cr-primary" id="cr-confirm-yes" type="button"></button><button id="cr-confirm-no" type="button">戻る</button></div></div>
 <p id="cr-message" role="status" aria-live="polite"></p>

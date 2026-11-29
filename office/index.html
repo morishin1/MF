@@ -315,6 +315,10 @@
   }
   setInterval(refreshContractDay, 30000);
   document.addEventListener("visibilitychange", refreshContractDay);
+  window.addEventListener("storage", e => {
+    if (e.key==="gw_contract_register_updated" && CTX && !el("office-review-link").hidden) refreshContractAlert(loadGeneration);
+  });
+  window.addEventListener("focus", () => { if (CTX && !el("office-review-link").hidden) refreshContractAlert(loadGeneration); });
   async function load(ctx) {
     const run = ++loadGeneration;
     const me = ctx.me;
