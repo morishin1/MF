@@ -267,7 +267,6 @@
     {
       key: "office-docs", label: "契約・書類", icon: "contract",
       items: [
-        { key: "office_renewals", href: "/office/renewals.html", label: "契約更新一覧", icon: "event_repeat", ready: true, when: "officeHr" },
         { key: "contracts", href: "admin-contracts.html", label: "雇用契約",     icon: "contract",   ready: true, when: "officeHr",
           // 業務順に並べる: ①契約・面談 → ②契約書作成依頼 → ③電子署名。
           // 「作成依頼」はadmin-esign.html自身の中のタブ（PANES）の1つで、

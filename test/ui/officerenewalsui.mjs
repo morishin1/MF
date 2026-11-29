@@ -5,7 +5,7 @@ const id="11111111-1111-4111-8111-111111111111";
 const fixture=[
  {employeeId:id,name:'架空 甲',contractType:'契約社員',group:'overdue',daysLeft:1,periodTo:'2026-12-01',reviewOn:'2026-11-01',nextAction:'更新状況を確認'},
  {employeeId:id,name:'架空 乙',contractType:'業務委託',group:'missing',daysLeft:null,nextAction:'現契約書を照合'},
- {employeeId:id,name:'架空 丙',contractType:'契約社員',group:'recorded',daysLeft:10,decision:'renew',nextAction:'新契約書の締結状況を確認'},
+ {employeeId:id,name:'架空 丙',contractType:'契約社員',group:'recorded',daysLeft:0,periodTo:'2026-11-30',decision:'renew',nextAction:'新契約書の締結状況を確認'},
  {employeeId:id,name:'架空 丁',contractType:'契約社員',group:'later',daysLeft:70,nextAction:'面談を調整'},
 ];
 try{
@@ -42,6 +42,9 @@ try{
   fail=true;await page.locator('#ren-reload').click();
   await page.getByText('契約台帳を確認できませんでした。').waitFor();
   assert.equal(await page.locator('#ren-rows tr').count(),0,'do not retain misleading stale data');
+  fail=false; await page.locator('#ren-reload').click();
+  await page.locator('#ren-rows a').first().click();
+  await page.locator('#d-name').getByText('架空 甲').waitFor();
   // Remove the authenticated HR cache by creating a fresh tab context for negative access.
   await ctx.close();
   const restricted=await br.newContext();
@@ -61,7 +64,7 @@ try{
   await restrictedPage.waitForFunction(()=>!location.pathname.endsWith('/renewals.html'));
   assert.equal(deniedCalls,0);
   await restricted.close();
-  assert.equal(queries,2);
+  assert.equal(queries,3);
  }
  console.log('OK: Office entry, responsive table, filters, retry, and role gating');
 }finally{await br.close();}

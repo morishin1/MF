@@ -49,11 +49,11 @@ body{background:#f6f6f2;font-family:system-ui,sans-serif;color:#1b2440}
 </main>
 <script src="../js/api-client.js?v=20261114portal2"></script>
 <script src="../js/layout-marketing.js"></script>
-<script src="../js/office-layout.js?v=20261130renewals"></script>
+<script src="../js/office-layout.js?v=20261114portal2"></script>
 <script>
 (async function(){
   const el=id=>document.getElementById(id), O=OfficeLayout;
-  const ctx=await O.init({access:"officeHr",active:"renewals"});
+  const ctx=await O.init({access:"officeHr",active:"home"});
   if(!ctx)return;
   const labels={overdue:["期限超過","danger"],soon:["まもなく","attention"],missing:["記録要確認","attention"],later:["確認前","neutral"],recorded:["判断記録あり","progress"]};
   const decisions={renew:"更新する",end:"更新しない",change:"条件変更",done:"対応済の記録"};
