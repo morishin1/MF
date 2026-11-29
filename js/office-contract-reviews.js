@@ -5,20 +5,21 @@
   const el = id => document.getElementById(id);
   const esc = KPLayout.esc;
   const endpoint = "/api/office/contract-reviews";
-  const buckets = { action: "要対応", verify: "原本照合", upcoming: "30日以内", done: "確認済み" };
+  const buckets = { signing: "締結状況", action: "要対応", verify: "原本照合", upcoming: "30日以内", done: "確認済み" };
   const steps = {
     prepare: ["書類作成の確認日", "依頼した書面の作成状況を確認"],
     send: ["書類受領後の送付確認", "受領した書面の送付状況を確認"],
     signature: ["署名の確認日", "本人への送付・署名状況を確認"],
   };
   const dialog = el("review-dialog");
-  let members = [], bucket = "action", editing = null, saving = false, readOnly = false, generation = 0;
+  let members = [], bucket = new URLSearchParams(location.search).get("view") === "action" ? "action" : "signing", editing = null, saving = false, readOnly = false, generation = 0;
   const isOpen = m => Boolean(m.queue && !m.completed_at);
   const isPriority = m => isOpen(m) && m.queue === "priority";
   const hasExpiry = m => m.period_to && (m.period_to <= m.today || m.bucket === "upcoming");
   const nextDate = m => [isOpen(m) && m.follow_up_on, m.check_on, hasExpiry(m) && m.period_to].filter(Boolean).sort()[0];
   function reasons(m) {
     const reasons = [];
+    if (["sent","gw_sent"].includes(m.signing?.status)) reasons.push("本人に署名依頼中");
     if (isOpen(m)) reasons.push(isPriority(m) ? "優先確認" : "原本照合");
     if (m.step) reasons.push(steps[m.step][0]);
     if (hasExpiry(m)) reasons.push(m.period_to < m.today ? "満了日経過" : m.period_to === m.today ? "本日満了" : "満了予定");
@@ -26,24 +27,35 @@
     return reasons;
   }
   function actionText(m) {
-    if (isOpen(m) || m.bucket === "done") return m.next_action;
+    if (["sent","gw_sent"].includes(m.signing?.status)) return OfficeLegalSign.next(m);
+    if ((isOpen(m) || m.bucket === "done") && m.next_action) return m.next_action;
     if (m.step) return steps[m.step][1];
     return "更新後の雇用契約書と契約期間を確認";
   }
 
+  const inBucket = (m,key) => key==="signing" ? Boolean(m.bucket || m.signing?.previousId || ["sent","gw_sent","signed","gw_signed"].includes(m.signing?.status)) : m.bucket===key;
   function render() {
-    const list = members.filter(m => m.bucket === bucket).sort((a,b) =>
+    const signing = bucket==="signing";
+    el("signing-filter-label").hidden=!signing;
+    const selected=el("signing-filter").value;
+    const group=m=>(m.signing?.status || "unverified").replace("gw_","");
+    const scope=members.filter(m=>inBucket(m,bucket));
+    for(const option of el("signing-filter").options) {
+      const count=scope.filter(m=>option.value==="all" || group(m)===option.value).length;
+      option.textContent=({all:"すべて",unverified:"締結未確認",sent:"本人署名待ち",signed:"締結確認済み"})[option.value]+"（"+count+"人）";
+    }
+    const list = scope.filter(m=>!signing || selected==="all" || group(m)===selected).sort((a,b) =>
       Number(isPriority(b)) - Number(isPriority(a))
       || (nextDate(a) || "9999").localeCompare(nextDate(b) || "9999")
       || a.display_name.localeCompare(b.display_name,"ja") || a.employee_id.localeCompare(b.employee_id));
     el("review-filters").innerHTML = Object.entries(buckets).map(([key,label]) =>
       '<button type="button" data-bucket="'+key+'" aria-pressed="'+(bucket === key)+'">'+label
-      +'<strong>'+members.filter(m => m.bucket === key).length+'人</strong></button>').join("");
-    el("review-list").innerHTML = list.length ? '<div class="review-list"><div class="review-columns" aria-hidden="true"><span>氏名</span><span>対応理由</span><span>次にすること</span><span>確認日</span></div>'
+      +'<strong>'+members.filter(m => inBucket(m,key)).length+'人</strong></button>').join("");
+    el("review-list").innerHTML = list.length ? '<div class="review-list"><div class="review-columns" aria-hidden="true"><span>氏名</span><span>'+(signing?"締結状況":"対応理由")+'</span><span>次にすること</span><span>'+(signing?"期限・確認日":"確認日")+'</span></div>'
       + list.map(m => '<button type="button" class="review-row" data-employee="'+esc(m.employee_id)+'">'
         +'<strong>'+esc(m.display_name)+'</strong><span class="review-tag '+(m.bucket === "action" ? "urgent" : "")+'">'
-        + esc(reasons(m).join("・"))+'</span><span class="review-next">'+esc(actionText(m))+'</span>'
-        +'<span class="review-date">'+esc(nextDate(m) || (m.bucket === "done" ? "完了" : "未設定"))+'</span>'
+        + esc(signing ? OfficeLegalSign.label(m) : reasons(m).join("・"))+'</span><span class="review-next">'+esc(signing ? OfficeLegalSign.next(m,actionText(m)) : actionText(m))+'</span>'
+        +'<span class="review-date">'+esc((signing && m.signing?.dueOn) || nextDate(m) || (m.bucket === "done" ? "完了" : "未設定"))+'</span>'
         +'<span class="review-arrow" aria-hidden="true">›</span></button>').join("")+'</div>'
       : '<p class="review-empty">「'+buckets[bucket]+'」に該当する人はいません。</p>';
     el("review-add").disabled = !members.length;
@@ -63,6 +75,7 @@
       if (run !== generation) return;
       members = [];
       el("review-add").disabled = true;
+      el("signing-filter-label").hidden=true;
       el("review-filters").replaceChildren();
       el("review-list").innerHTML = '<button type="button" class="review-retry" data-retry>再読み込み</button>';
       el("review-status").textContent = error.hint || error.message;
@@ -95,6 +108,14 @@
       +(info.length ? '<p>'+esc(info.join(" ／ "))+'</p>' : "")
       +'<a href="/admin-contracts.html?employeeId='+id+'">この人の契約書類</a>'
       +'<a href="'+esc(signHref)+'">'+(m.step && m.step !== "signature" ? "作成依頼を開く" : "電子署名を確認")+'</a></div>';
+    const signingButton=document.createElement("button");
+    signingButton.type="button"; signingButton.className="btn btn-primary btn-sm review-sign-button";
+    signingButton.textContent="LegalSignの手続き"; signingButton.onclick=()=>openSigning(m);
+    el("review-evidence").append(signingButton);
+  }
+  function openSigning(m) {
+    if (dialog.open) dialog.close();
+    OfficeLegalSign.open(m,readOnly,async msg => { bucket="signing"; await refresh(msg); });
   }
   function open(m) {
     const adding = !m;
@@ -134,6 +155,7 @@
       controls.forEach(c => c.disabled = false);
     }
   }
+  el("signing-filter").onchange=render;
   el("review-add").onclick = () => open(null);
   el("review-close").onclick = () => dialog.close();
   dialog.addEventListener("cancel", e => { if (saving) e.preventDefault(); });
@@ -142,7 +164,7 @@
   el("review-complete").onclick = () => submit("complete");
   el("review-list").onclick = e => {
     const row = e.target.closest("[data-employee]");
-    if (row) open(members.find(m => m.employee_id === row.dataset.employee));
+    if (row) { const m=members.find(m => m.employee_id===row.dataset.employee); if (bucket==="signing") openSigning(m); else open(m); }
     if (e.target.closest("[data-retry]")) refresh();
   };
   el("review-filters").onclick = e => {

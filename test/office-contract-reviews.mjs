@@ -28,7 +28,7 @@ const from = table => {
   return query;
 };
 const deps = { requireUser:async()=>({id:emp}), gwContext:async()=>ctx,
-  admin:()=>({from}),readOnly:false };
+  signingByEmployee:async()=>({latest:new Map(),pending:new Map(),signed:new Map()}), admin:()=>({from}),readOnly:false };
 let handler = createHandler(deps);
 async function request(method="GET", query="", body) {
   const res={setHeader(k,v){this[k]=v;},end(value){this.body=JSON.parse(value);}};

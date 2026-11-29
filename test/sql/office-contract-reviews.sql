@@ -7,7 +7,7 @@ create role authenticated;
 create role service_role bypassrls;
 create table public.tenants(id uuid primary key);
 create table public.gw_employees(id uuid primary key, tenant_id uuid, display_name text, status text default 'active',
-  employee_kind text default 'proper', employment_type text default '正社員', joined_on date, left_on date);
+  user_id uuid, employee_kind text default 'proper', employment_type text default '正社員', joined_on date, left_on date);
 create table public.gw_contracts(id uuid primary key, tenant_id uuid, employee_id uuid, status text, contract_type text,
   period_from date, period_to date, fixed_term boolean, confirmed_at timestamptz, created_at timestamptz default now());
 create table public.gw_contract_milestones(tenant_id uuid, employee_id uuid, contract_id uuid, kind text, decision text, dismissed_at timestamptz);
@@ -82,5 +82,39 @@ begin
   assert not exists(select from gw_office_contract_review_roster), 'pending resignation excluded';
   assert not has_table_privilege('authenticated','gw_office_contract_review_roster','select')
     and not has_table_privilege('anon','gw_office_contract_reviews','select'), 'no direct client access';
+end $$;
+\ir ../../supabase/migrations/20261129213122_office_legalsign_handoffs.sql
+do $$
+declare
+  t uuid:=gen_random_uuid(); other_t uuid:=gen_random_uuid(); emp uuid:=gen_random_uuid(); actor uuid:=gen_random_uuid();
+  item uuid:=gen_random_uuid(); second_id uuid:=gen_random_uuid(); third_id uuid:=gen_random_uuid();
+  cmd text;
+begin
+  insert into tenants values(t),(other_t);
+  insert into auth.users values(actor);
+  insert into gw_employees(id,tenant_id,display_name) values(emp,t,'確認用');
+  insert into gw_office_contract_reviews(employee_id,tenant_id,queue,next_action) values(emp,t,'priority','書面を確認');
+  assert gw_office_legalsign_act(other_t,emp,actor,'share',item,null,1,'書面','https://sign.example.test/doc',null,null,null)='not_found','cross tenant';
+  assert gw_office_legalsign_act(t,emp,actor,'share',item,null,1,'書面','https://sign.example.test/doc',null,null,null)='no_account','no GW account';
+  update gw_employees set user_id=actor where id=emp;
+  for i in 1..2 loop
+    cmd:=gw_office_legalsign_act(t,emp,actor,'share',item,null,1,'書面','https://sign.example.test/doc',null,null,null);
+    assert cmd='ok','idempotent send';
+  end loop;
+  assert (select count(*)=1 from gw_office_legalsign_handoffs where employee_id=emp and status='sent'),'once';
+  assert gw_office_legalsign_act(t,emp,actor,'share',second_id,item,1,'別書面','https://sign.example.test/b',null,null,null)='conflict','no duplicate';
+  assert gw_office_legalsign_act(t,emp,actor,'confirm',item,item,1,null,null,null,'締結済みPDF','doc-1',true)='ok';
+  assert gw_office_legalsign_act(t,emp,actor,'confirm',item,item,1,null,null,null,'締結済みPDF','doc-1',true)='ok';
+  assert (select revision=2 and completed_at is not null from gw_office_contract_reviews where employee_id=emp),'complete follow-up once';
+  assert (select status='signed' and document_ref='doc-1' and closed_by=actor from gw_office_legalsign_handoffs where id=item);
+  update gw_office_contract_reviews set completed_at=null,revision=3 where employee_id=emp;
+  assert gw_office_legalsign_act(t,emp,actor,'share',second_id,item,3,'次の書面','https://sign.example.test/new',null,null,null)='ok';
+  assert gw_office_legalsign_act(t,emp,actor,'withdraw',second_id,second_id,3,null,null,null,null,null)='ok';
+  assert not exists(select 1 from gw_office_legalsign_handoffs where employee_id=emp and status='sent');
+  assert gw_office_legalsign_act(t,emp,actor,'file',third_id,second_id,3,'既存の原本',null,null,'署名済み原本を確認','doc-2')='ok';
+  assert (select count(*)=3 from gw_office_legalsign_handoffs where employee_id=emp),'keep all versions';
+  assert (select completed_at is null from gw_office_contract_reviews where employee_id=emp),'unrelated follow-up stays open';
+  assert not has_table_privilege('authenticated','public.gw_office_legalsign_handoffs','select');
+  assert not has_function_privilege('anon','public.gw_office_legalsign_act(uuid,uuid,uuid,text,uuid,uuid,integer,text,text,date,text,text,boolean)','execute');
 end $$;
 rollback;

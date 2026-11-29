@@ -41,3 +41,14 @@ body{background:#f6f6f2;color:#1b2440}
   .review-row:first-of-type{border-top:0}.review-next{grid-column:1/-1}.review-date{grid-column:1/-1;color:#596678;font-size:13px}
   .review-date::before{content:"確認日 "}.review-arrow{display:none}
 }
+#signing-dialog{width:min(550px,92vw);max-height:90vh;overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #d7dce4;border-radius:12px;color:#1b2440}
+#signing-dialog::backdrop{background:rgba(27,36,64,.42)}
+#signing-dialog [hidden]{display:none!important}.signing-actions{display:flex;gap:8px;flex-wrap:wrap}
+#signing-dialog fieldset{margin:15px 0 0;border:1px solid #d5dbe2;border-radius:8px}
+#signing-dialog label{display:block;font-size:14px;margin:8px 0;font-weight:600}
+#signing-dialog :is(textarea,input:not([type=checkbox])){box-sizing:border-box;display:block;width:100%;padding:8px;border:1px solid #abb4c1;border-radius:6px;color:#1b2440;background:white;font:inherit}
+#signing-check-field{display:flex!important;gap:8px;align-items:flex-start}#signing-check-field[hidden]{display:none!important}#signing-check,#signing-complete-review{width:16px;height:16px;flex:none}
+#signing-example{margin-top:14px}#signing-example summary{cursor:pointer;font-weight:600}#signing-example .member-sign-card{margin-top:8px}
+#signing-summary,#signing-msg{color:#4c5669;font-size:14px}.review-sign-button{margin:6px 0 10px}
+#signing-filter-label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#495467}#signing-filter-label[hidden]{display:none}
+#signing-filter{border:1px solid #cdd2da;border-radius:6px;background:#fff;color:#28304a;padding:5px 8px;font:inherit}
