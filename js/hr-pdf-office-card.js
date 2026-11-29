@@ -3,7 +3,7 @@
   const me = await API.me().catch(() => null);
   if (!me || !KPLayout.hasAccess(me, 'officeHr')) return;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const mount = document.getElementById('hr-agreement-entry') || document.querySelector('.wrap') || document.body;
+  const mount = document.querySelector('#hr-agreement-entry') || document.querySelector('.wrap') || document.body;
   const labels = {contract_preparing:'契約・労働条件の確認',terms_preparing:'労働条件通知書の準備',terms_waiting:'本人の確認待ち',onboarding:'入社手続き',ready:'入社準備完了'};
   try {
     const data = await API.api('/api/hr/pdf-flow?office=1');

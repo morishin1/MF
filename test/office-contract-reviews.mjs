@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHandler } from "../api/office/contract-reviews.js";
 
 const emp = "00000000-0000-4000-8000-000000000001", other = "00000000-0000-4000-8000-000000000002";
-let ctx = { isHr:true, tenantId:"a" }, mfa = true, fail = false, dbCalls = 0;
+let ctx = { isHr:true, tenantId:"a" }, fail = false, dbCalls = 0;
 const members = [
   { employee_id:emp, tenant_id:"a", bucket:"action", revision:1, completed_at:null },
   { employee_id:other, tenant_id:"b", bucket:"action", revision:0, completed_at:null },
@@ -28,7 +28,7 @@ const from = table => {
   return query;
 };
 const deps = { requireUser:async()=>({id:emp}), gwContext:async()=>ctx,
-  requireMfa:async(req,res)=>{ if (!mfa) { res.statusCode=403; res.end("{}"); } return mfa; }, admin:()=>({from}),readOnly:false };
+  admin:()=>({from}),readOnly:false };
 let handler = createHandler(deps);
 async function request(method="GET", query="", body) {
   const res={setHeader(k,v){this[k]=v;},end(value){this.body=JSON.parse(value);}};
@@ -49,8 +49,10 @@ handler=createHandler({...deps,readOnly:true});
 assert.equal((await request()).body.readOnly,true);
 assert.equal((await request("POST","",{action:"complete",employeeId:emp,revision:2})).statusCode,403);
 const before=dbCalls;
-mfa=false; assert.equal((await request()).statusCode,403); mfa=true;
+handler=createHandler({...deps,requireUser:async(req,res)=>{ res.statusCode=401; res.end("{}"); return null; }});
+assert.equal((await request()).statusCode,401);
+handler=createHandler(deps);
 ctx={tenantId:"a",roles:["finance"],apps:["office"]};
 assert.equal((await request()).statusCode,403);
 assert.equal(dbCalls,before);
-console.log("Office contract reviews: same-tenant list/count, MFA, permissions, validation, concurrency, failure PASS");
+console.log("Office contract reviews: same-tenant list/count, login, permissions, validation, concurrency, failure PASS");

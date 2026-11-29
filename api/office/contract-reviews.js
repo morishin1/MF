@@ -1,6 +1,5 @@
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canOfficeHr } from "../../lib/gw.js";
-import { requireMfa } from "../../lib/mfa.js";
 import { admin } from "../../lib/supabase.js";
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 
@@ -65,14 +64,13 @@ async function save(sb, tenant, actor, body, res) {
 }
 
 export function createHandler(deps = {}) {
-  const D = { requireUser, gwContext, requireMfa, admin, readOnly: process.env.VERCEL_ENV === "preview", ...deps };
+  const D = { requireUser, gwContext, admin, readOnly: process.env.VERCEL_ENV === "preview", ...deps };
   return async function handler(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
     const user = await D.requireUser(req, res);
     if (!user) return;
     const ctx = await D.gwContext(user.id);
     if (!ctx.tenantId || !canOfficeHr(ctx)) return json(res, 403, { hint: "Office人事・労務の権限が必要です。" });
-    if (!(await D.requireMfa(req, res, ctx, user))) return;
     try {
       if (req.method === "GET") return await list(D.admin(), ctx.tenantId, new URL(req.url, "http://localhost").searchParams.get("summary") === "1", D.readOnly, res);
       if (req.method === "POST" && D.readOnly) return json(res, 403, { hint: "プレビューでは確認事項を閲覧できます。" });
