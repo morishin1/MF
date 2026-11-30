@@ -53,6 +53,12 @@
     .nw-range { font-size:12.5px; font-weight:500; color:#6b7080; }
     .nw-nav { display:flex; gap:6px; }
     .nw-nav .btn[disabled] { opacity:.5; cursor:default; }
+    .nw-checklist .nw-head{margin-bottom:0}
+    .nw-check-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .nw-checklist details{margin-top:10px}
+    .nw-checklist summary{width:fit-content;cursor:pointer;color:var(--primary-dark);font-size:13px;font-weight:600}
+    .nw-checklist details .nw-check-actions{margin:8px 0 0}
+    .nw-checklist select{max-width:100%;width:auto;margin:0;font:inherit;font-size:13px}
     .nw-kpis { display:grid; grid-template-columns:repeat(var(--nw-n, 4), minmax(0,1fr)); gap:10px; margin:0 0 12px; }
     .nw-kpi { border:1px solid #e2e2dc; border-left:3px solid #c7cad4; border-radius:10px; padding:10px 12px; background:#fff; min-width:0; }
     .nw-kpi.warn { border-left-color:#e0a030; }
@@ -137,6 +143,28 @@
 <div class="wrap">
   <h1 class="kp-greet">勤怠・日報</h1>
   <p class="kp-greet-sub">今週の日報の提出と勤怠をまとめて見て、止まっている人をフォローします。日報を読む・返信するのは「今日の日報」から。</p>
+
+  <section id="join-leave-checklist" class="nw-sec nw-checklist hidden" aria-labelledby="join-leave-title">
+    <div class="nw-head">
+      <h2 id="join-leave-title" class="nw-h"><span class="material-symbols-outlined" aria-hidden="true">checklist</span>入退社チェックリスト</h2>
+      <nav class="nw-check-actions" aria-labelledby="join-leave-title">
+        <a class="btn btn-secondary btn-sm" href="/admin-hr.html?tab=onboarding#hr-list-card">入社チェックリスト</a>
+        <a class="btn btn-secondary btn-sm" href="/admin-hr.html?tab=offboarding#hr-list-card">退社チェックリスト</a>
+      </nav>
+    </div>
+    <details><summary>入社書類・リーガルサイン</summary>
+      <div class="nw-check-actions">
+        <select id="join-form" aria-label="ダウンロードする入社書類">
+          <option value="nda">入社時秘密保持誓約書</option><option value="privacy">個人情報取扱い同意書（社員用）</option>
+          <option value="guarantor">身元保証書</option><option value="number">マイナンバー提供確認同意書</option><option value="bank">給与振込口座情報登録用紙</option>
+        </select>
+        <button id="join-form-download" type="button" class="btn btn-secondary btn-sm">PDFをダウンロード</button>
+        <a class="btn btn-secondary btn-sm" href="/office/contract-reviews.html?view=onboarding">書類の進捗・署名準備</a>
+        <a class="btn btn-secondary btn-sm" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">リーガルサインを開く</a>
+      </div>
+      <span class="muted" id="join-form-status" role="status" aria-live="polite"></span>
+    </details>
+  </section>
 
   <section id="owner-feedback" class="nw-sec hidden" aria-label="代表向け日報フィードバック">
     <button type="button" class="btn btn-primary" id="owner-feedback-create" onclick="createOwnerFeedback(this)">日報フィードバック作成</button>
@@ -282,7 +310,7 @@
   </details>
 </div>
 
-<script src="js/api-client.js?v=20261114portal2"></script>
+<script src="js/api-client.js?v=20261130checklist"></script>
 <script src="js/device.js?v=20261114portal2"></script>
 <script src="js/layout.js?v=20261130register1"></script>
 <script>
@@ -341,6 +369,13 @@
       const owner = (ctx.me?.gw?.roles || []).includes("owner")
         && String(ctx.me?.email || "").toLowerCase() === "s_morita@gw.8grp.co.jp";
       el("owner-feedback").classList.toggle("hidden", !owner);
+      el("join-leave-checklist").classList.remove("hidden");
+      el("join-form-download").onclick=async function(){
+        const form=el("join-form"), status=el("join-form-status");this.disabled=true;status.textContent="取得中…";
+        try{await API.downloadOnboardingForm(form.value,form.selectedOptions[0].textContent);status.textContent="PDFのダウンロードを開始しました。";}
+        catch(e){status.textContent=e.message||"書式を保存できませんでした。";}
+        finally{this.disabled=false;}
+      };
       start();
     } });
 

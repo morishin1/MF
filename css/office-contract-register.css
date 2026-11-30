@@ -42,4 +42,13 @@ body{font-family:'Zen Kaku Gothic New',sans-serif}.material-symbols-outlined{fon
 .cr-pick-details ul{max-height:7.5em;overflow:auto;margin:5px 0;padding-left:22px}
 #cr-bulk-hint,#cr-bulk-sent-confirm{font-size:.875rem;margin:10px 0 0}
 #cr-feedback{white-space:pre-line}
+#cr-onboarding{border:1px solid #c4d7cd;border-radius:6px;padding:8px 12px;margin:0 0 12px}
+#cr-onboarding summary{font-weight:700;color:#245442;cursor:pointer}
+.cr-onboard-item{padding:9px 0;border-top:1px solid #e0e8e3}
+.cr-onboard-item:first-child{margin-top:6px}
+.cr-onboard-item p{font-size:.875rem;margin:3px 0 7px}
+.cr-onboard-item>button,.cr-onboard-item>.cr-external{margin:4px 8px 3px 0}
+#cr-onboarding .cr-onboard-check{display:flex;align-items:center;gap:8px;margin:2px 0}
+#cr-onboarding input[type=checkbox]{width:17px;height:17px;margin:0;flex:none;accent-color:#245442}
+.cr-onboard-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
 @media(max-width:600px){.cr-head .cr-actions{gap:5px}.cr-head .cr-external{font-size:.8rem}.cr-filters button[data-view=archived]{margin-inline-start:0}.cr-grid tr>:first-child{min-width:116px}.cr-grid .cr-name{max-width:89px}}

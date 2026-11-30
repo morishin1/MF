@@ -1259,6 +1259,19 @@
   const hrStart = (body) => api("/api/hr", { method: "POST", body });
   const hrCheck = (body) => api("/api/hr", { method: "PATCH", body });
   const hrUpdate = (body) => api("/api/hr", { method: "PATCH", body });
+  async function downloadOnboardingForm(key, name) {
+    const token = await getToken();
+    if (!token) throw new Error("再度ログインしてください。");
+    const response = await fetch("/api/office/contract-register?onboardingForm=" + encodeURIComponent(key), {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).hint || "書式を取得できませんでした。");
+    if (!response.headers.get("Content-Type")?.startsWith("application/pdf")) throw new Error("書式PDFを取得できませんでした。");
+    const url = URL.createObjectURL(await response.blob()), link = document.createElement("a");
+    link.href = url; link.download = name + ".pdf";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
 
   // ---- タスク一覧と、右の引き出し ----
   //
@@ -1945,7 +1958,7 @@
     focus, focusAct, focusAdd, focusSelect, focusUpdate, focusCoach, focusRemove, focusCheck, focusConfirm,
     focusComplete, focusReopen, focusCarryPlan, focusCarry, taskBoard,
     memos, memoAdd, memoRemove, memoReview, memoDecide,
-    hrList, hrOne, hrSoon, hrStart, hrCheck, hrUpdate,
+    hrList, hrOne, hrSoon, hrStart, hrCheck, hrUpdate, downloadOnboardingForm,
     browserCode,
     devices, devicePeople, patchDevice, deviceEnrollments, deviceAlerts, patchDeviceAlert,
     deviceExceptions, approveDeviceException, revokeDeviceException,

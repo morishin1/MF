@@ -436,6 +436,7 @@
     // 通知から直接この人を開く（api/hr が出すリンク）
     const q = new URLSearchParams(location.search);
     openId = q.get("id");
+    if (q.get("tab") === "offboarding") tabNow = "offboarding";
     load();
     loadOrientation();
     loadRetention();
@@ -749,7 +750,7 @@
             <label style="font-size:12px;">種別</label>
             <select id="n-kind" style="margin:0;width:auto;">
               <option value="onboarding">入社</option>
-              <option value="offboarding">退社</option>
+              <option value="offboarding" ${tabNow === "offboarding" ? "selected" : ""}>退社</option>
             </select>
           </div>
           <div>
@@ -1005,6 +1006,9 @@
     const tabs = hxTabsOf(p);
     if (!tabs.some(([k]) => k === hxState.tab)) hxState.tab = "basic";
     const next = items.find((i) => !i.done);
+    const contractQuery = new URLSearchParams({view:"onboarding"});
+    if (p.employeeId) contractQuery.set("employeeId",p.employeeId);
+    if (p.hire?.handoff?.applicantId) contractQuery.set("applicantId",p.hire.handoff.applicantId);
 
     el("hr-detail").innerHTML = `
       <div class="card hx ${off ? "off" : "on"}" data-kind="${esc(p.kind)}">
@@ -1020,6 +1024,7 @@
             </div>
           </div>
           <div class="ops">
+            ${!off && p.employmentType !== "業務委託" ? `<a class="btn btn-secondary btn-sm" href="/office/contract-reviews.html?${esc(contractQuery.toString())}">入社書類・署名準備</a>` : ""}
             ${!off ? `<a class="btn btn-secondary btn-sm" href="onboarding.html?employeeId=${esc(p.employeeId)}" target="_blank" rel="noopener">本人・社労士と同じ画面を開く</a>
             <button class="btn btn-secondary btn-sm" onclick="editDate('${esc(p.id)}','${esc(p.targetOn || "")}')">日付を変える</button>` : ""}
             <button class="btn btn-secondary btn-sm" onclick="remind('${esc(p.id)}', this)">もう一度知らせる</button>

@@ -4,11 +4,13 @@ import { counts,resources,memberResult,writeCase,writeBatch,editFields } from ".
 import { createHandler as office } from "../api/office/contract-register.js";
 import { createHandler as member } from "../api/sign/contract-register.js";
 import { ymd } from "../lib/jst.js";
+import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 
 const tenant=randomUUID(), employee=randomUUID(), actor=randomUUID(), other=randomUUID(), record=randomUUID();
 const r=resources(true), buckets=new Map(), rows=[], people=[{id:employee,tenant_id:tenant,user_id:actor,display_name:"テスト本人",email:"recipient@example.invalid"}];
+const onboardingTemplates=[];
 function table(name){
-  const records=name===r.table?rows:people;
+  const records=name===r.table?rows:name==="gw_office_onboarding_templates"?onboardingTemplates:people;
   const filters={};let mode="read",input;
   const q={select(){return q;},eq(k,v){filters[k]=v;return q;},order(){return q;},update(v){mode="update";input=v;return q;},
     in(k,values){return Promise.resolve({data:structuredClone(records.filter(row=>match(row)&&values.includes(row[k])))});},
@@ -30,6 +32,7 @@ const sb={from:table,async rpc(name,args){
   return {data:changed};
 },storage:{from(name){assert.equal(name,r.bucket);return {
   async createSignedUploadUrl(path){return {data:{signedUrl:path}};},async createSignedUrl(path){return {data:{signedUrl:"signed:"+path}};},
+  async upload(path,bytes){assert.ok(!buckets.has(path));buckets.set(path,new Blob([bytes]));return {error:null};},
   async download(path){return {data:buckets.get(path)};},async remove(paths){paths.forEach(p=>buckets.delete(p));return {};},
 };}}};
 const write=(action,extra={},person=actor)=>writeCase(sb,r,tenant,person,{id:record,revision:rows[0]?.revision,action,...extra},true);
@@ -148,4 +151,37 @@ assert.equal((await batch("edit",{due_on:null},[rows[1]])).changed,1);
 assert.deepEqual(rows.map(x=>x.due_on),["2026-12-09",null]);
 assert.equal((await batch("archive")).changed,2);assert.equal(counts(rows).total,0);
 assert.equal((await batch("restore")).changed,2);assert.equal(counts(rows).total,2);
+const newHire=randomUUID();
+await writeCase(sb,r,tenant,actor,{...fields,id:newHire,category:"onboarding",employee_id:employee,action:"create"},true);
+const hire=rows.find(row=>row.id===newHire);
+const hiring=(action,extra={})=>writeCase(sb,r,tenant,actor,{id:newHire,revision:hire.revision,action,...extra},true);
+for(const key of ["nda","privacy","orientation","requested","guarantor","number","bank"])
+  await hiring("onboardingCheck",{key,checked:true});
+await hiring("onboardingCheck",{key:"nda",checked:false});
+assert.equal(hire.onboarding_checks.nda,false);assert.equal(hire.onboarding_checks.requested,true);assert.equal(hire.state,"new");
+await assert.rejects(hiring("onboardingCheck",{key:"nda",checked:true,revision:1}),e=>e.status===409);
+await assert.rejects(hiring("onboardingCheck",{key:"accountNumber",checked:true}),e=>e.status===400);
+await assert.rejects(write("onboardingCheck",{key:"nda",checked:false}),e=>e.status===400);
+async function blankPdf(label){
+  const pdf=await PDFDocument.create();pdf.addPage().node.set(PDFName.of("TestPage"),PDFString.of(label));
+  return Buffer.from(await pdf.save());
+}
+const pledge=await blankPdf("pledge"), contract=await blankPdf("contract");
+onboardingTemplates.push({tenant_id:tenant,form_key:"nda",pdf:"\\x"+pledge.toString("hex")});
+const dl={headers:{},setHeader(k,v){this.headers[k]=v;},end(v){this.body=v;}};
+await officeApi({method:"GET",url:"/?onboardingForm=nda"},dl);
+assert.equal(dl.statusCode,200);assert.equal(dl.headers["Content-Type"],"application/pdf");assert.deepEqual(dl.body,pledge);
+await officeApi({method:"GET",url:"/?onboardingForm=missing"},dl);assert.equal(dl.statusCode,404);
+const info={filename:"contract.pdf",kind:"document",size:contract.length};
+const upload=await hiring("prepareFile",info);buckets.set(upload.uploadUrl,new Blob([contract]));
+await hiring("attach",{...info,fileId:upload.fileId});
+await assert.rejects(hiring("reserve",{contractFileId:ticket.fileId}),e=>e.status===400);
+await hiring("reserve",{contractFileId:upload.fileId});
+const packetId=hire.sent_file_id;
+assert.notEqual(packetId,upload.fileId);assert.equal(hire.files.at(-1).contractSourceId,upload.fileId);assert.equal(hire.onboarding_checks.nda,false);
+const output=await PDFDocument.load(await buckets.get([tenant,newHire,packetId+".pdf"].join("/")).arrayBuffer());
+assert.deepEqual(output.getPages().map(p=>p.node.get(PDFName.of("TestPage")).decodeText()),["contract","pledge"]);
+await hiring("release",{confirmed:true});await hiring("reserve",{contractFileId:upload.fileId});
+assert.equal(hire.files.length,2);assert.equal(hire.sent_file_id,packetId);
+await hiring("sent",{confirmed:true});assert.equal(hire.state,"sent");assert.equal(hire.onboarding_checks.nda,false);
 console.log("Contract register: archive/restore, status edits, private LegalSign links, retained signed copies, recipient and tenant isolation, JST counts PASS");

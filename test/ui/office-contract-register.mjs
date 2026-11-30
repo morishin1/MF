@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { launch, BASE } from "../_browser.mjs";
 import { accessOf } from "../../lib/gw.js";
+import { weekBody } from "../fixtures/nippo-week.mjs";
 
 const browser=await launch();
 try {
@@ -17,6 +18,7 @@ try {
         hr_applicant_id:ext,hr_agreed_at:"2026-11-29T15:10:00Z"}];
     const me={appRole:"owner",gw:{roles:["owner"],tenantId:"t",employee:{id:emp,status:"active"}},access:accessOf({roles:["owner"]})};
     const vendorOrigin="https://client.vwsbiz.com";
+    const sourceId=webcrypto.randomUUID(), packetId=webcrypto.randomUUID();
     const officeLink=vendorOrigin+"/contracts/test-office", signLink=vendorOrigin+"/sign/test-recipient";
     await page.context().route(vendorOrigin+"/**",route=>route.fulfill({status:200,contentType:"text/html",body:"<title>LegalSign fixture</title>"}));
     await page.addInitScript(()=>localStorage.setItem("kp_session",JSON.stringify({access_token:"fixture",email:"person@example.invalid"})));
@@ -24,11 +26,17 @@ try {
     await page.route("**/api/**",async route=>{
       const url=new URL(route.request().url());const reply=(data,status=200)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
       if(url.pathname==="/api/me")return reply(me);
+      if(url.pathname==="/api/hr")return reply({tabs:[{key:"onboarding",label:"入社予定"},{key:"offboarding",label:"退社予定"}],onboarding:[],offboarding:[],people:[]});
+      if(url.pathname==="/api/nippo/admin"){
+        if(url.searchParams.get("view")==="week")return reply(weekBody(today));
+        return reply({date:today,members:[],nippos:[],replies:[],notSubmitted:[],weekStart:today});
+      }
       if(url.pathname==="/api/sign/contract-register"){
         if(url.searchParams.get("legal")==="sign")return reply({url:signLink});
         return reply({today,preview:true,rows:[rows[0]]});
       }
       if(url.pathname==="/api/office/contract-register"){
+        if(url.searchParams.has("onboardingForm"))return route.fulfill({status:200,contentType:"application/pdf",body:"%PDF-1.7 blank form"});
         if(url.searchParams.has("summary"))return reply({overdue:1,today:0,open:2});
         if(url.searchParams.get("legal")==="office")return reply({url:officeLink});
         if(route.request().method()==="GET")return reply({today,rows,people,preview:true,canFiles:true});
@@ -49,7 +57,12 @@ try {
         if(b.action==="save"){Object.assign(row,b);row.revision++;}
         if(b.action==="prepareFile")return reply({fileId:file,uploadUrl:BASE+"/register-test-upload"});
         if(b.action==="attach"){assert.ok(uploadReceived);row.files.push({id:b.fileId,name:b.filename,kind:b.kind});row.fileCount++;row.revision++;}
-        if(b.action==="reserve"){row.preparing=true;row.myPreparation=true;row.sent_file_id=file;row.revision++;}
+        if(b.action==="onboardingCheck"){row.onboardingChecks={...row.onboardingChecks,[b.key]:b.checked};row.revision++;}
+        if(b.action==="reserve"){
+          row.preparing=true;row.myPreparation=true;row.sent_file_id=file;row.revision++;
+          if(b.contractFileId){assert.equal(b.contractFileId,sourceId);row.sent_file_id=packetId;
+            row.files.push({id:packetId,kind:"document",name:"労働契約書と誓約書.pdf",onboardingPacket:true});row.fileCount++;}
+        }
         if(b.action==="sent"){row.preparing=false;row.state="sent";row.revision++;}
         if(b.action==="state"){row.state=b.state;row.revision++;}
         if(b.action==="archive" || b.action==="restore"){row.archived_at=b.action==="archive"?today:null;row.hasSigningLink=false;row.revision++;}
@@ -132,6 +145,39 @@ try {
     newTab=page.waitForEvent("popup");await page.getByRole("button",{name:"LegalSignで署名する",exact:true}).click();
     destination=await newTab;await destination.waitForURL(signLink);await destination.close();
     assert.equal(await page.locator("#cr-member-contracts").getByText(/外部契約先/).count(),0);
+    Object.assign(rows[1],{category:"onboarding",state:"checking",needs_signature:true,
+      recipient_email:"new-hire@example.invalid",fileCount:1,files:[{id:sourceId,kind:"document",name:"確定した労働契約書.pdf"}]});
+    await page.goto(BASE+"/admin-nippo.html");
+    const entry=page.getByRole("region",{name:"入退社チェックリスト"});
+    await entry.getByRole("link",{name:"退社チェックリスト"}).click();
+    await page.locator("#hr-tabs .on").getByText(/退社予定/).waitFor();
+    await page.getByRole("button",{name:"入退社を登録する"}).click();assert.equal(await page.locator("#n-kind").inputValue(),"offboarding");
+    await page.goto(BASE+"/admin-nippo.html");
+    await entry.getByRole("link",{name:"入社チェックリスト"}).click();await page.locator("#hr-tabs .on").getByText(/入社予定/).waitFor();
+    await page.goto(BASE+"/admin-nippo.html");await entry.locator("summary").click();
+    assert.equal(await entry.locator("option").count(),5);
+    await entry.getByRole("combobox").selectOption("privacy");
+    const fromReport=page.waitForEvent("download");await entry.getByRole("button",{name:"PDFをダウンロード"}).click();
+    assert.equal((await fromReport).suggestedFilename(),"個人情報取扱い同意書（社員用）.pdf");
+    assert.equal(await entry.getByRole("link",{name:"リーガルサインを開く"}).getAttribute("href"),vendorOrigin+"/login");
+    await entry.getByRole("link",{name:"書類の進捗・署名準備"}).click();
+    await page.locator("[data-view=onboarding][aria-pressed=true]").waitFor();
+    assert.equal(await page.locator("#cr-body tr").count(),1);
+    await page.goto(BASE+"/office/contract-reviews.html?view=onboarding&employeeId="+emp+"&applicantId="+ext);
+    await page.locator("#cr-title").getByText("外部契約先").waitFor();
+    const panel=page.locator("#cr-onboarding");
+    const saving=page.waitForEvent("download");await panel.getByRole("button",{name:"身元保証書をダウンロード"}).click();
+    assert.equal((await saving).suggestedFilename(),"身元保証書.pdf");
+    for(const name of ["オリエンテーションで社内ルールと設備を説明した","3点を説明し、記入を依頼した","身元保証書 回収済み","マイナンバー提供確認同意書 回収済み","給与振込口座情報登録用紙 回収済み"]){
+      const checkbox=panel.getByRole("checkbox",{name,exact:true});
+      await checkbox.click();await page.waitForFunction(()=>document.querySelector("#cr-dialog").getAttribute("aria-busy")!=="true");
+      assert.ok(await checkbox.isChecked());
+    }
+    assert.match(await page.locator("#cr-onboarding-summary").innerText(),/2\/4/);
+    await panel.getByRole("button",{name:"契約書と誓約書の送付用PDFを準備"}).click();
+    await page.locator("#cr-confirm-yes").click();await page.locator("#cr-sign-work").getByRole("button",{name:"送付用PDFを保存"}).waitFor();
+    assert.match(await page.locator("#cr-sign-work").innerText(),/労働契約書と誓約書.pdf/);
+    assert.equal(rows[1].state,"checking");assert.equal(await page.locator("#cr-sign-work a").getAttribute("href"),vendorOrigin+"/login");
     assert.deepEqual(errors,[]);await page.close();
   }
   console.log("Contract register desktop/mobile: inline status, deletion/cancel/restore, file delivery, real navigation to mocked Office and recipient URLs PASS");
