@@ -6,6 +6,15 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="img/logo.svg">
   <title>日報・勤怠 - エイト</title>
+  <script>
+    {
+      const openMovedChecklist = () => {
+        if (location.hash === "#join-leave-checklist") location.replace("/office/contract-reviews.html#join-leave-checklist");
+      };
+      window.addEventListener("hashchange", openMovedChecklist);
+      openMovedChecklist();
+    }
+  </script>
   <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,8 +62,6 @@
     .nw-range { font-size:12.5px; font-weight:500; color:#6b7080; }
     .nw-nav { display:flex; gap:6px; }
     .nw-nav .btn[disabled] { opacity:.5; cursor:default; }
-    .nw-checklist .nw-head{margin-bottom:0}
-    .nw-check-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
     .nw-kpis { display:grid; grid-template-columns:repeat(var(--nw-n, 4), minmax(0,1fr)); gap:10px; margin:0 0 12px; }
     .nw-kpi { border:1px solid #e2e2dc; border-left:3px solid #c7cad4; border-radius:10px; padding:10px 12px; background:#fff; min-width:0; }
     .nw-kpi.warn { border-left-color:#e0a030; }
@@ -139,16 +146,6 @@
 <div class="wrap">
   <h1 class="kp-greet">勤怠・日報</h1>
   <p class="kp-greet-sub">今週の日報の提出と勤怠をまとめて見て、止まっている人をフォローします。日報を読む・返信するのは「今日の日報」から。</p>
-
-  <section id="join-leave-checklist" class="nw-sec nw-checklist hidden" aria-labelledby="join-leave-title">
-    <div class="nw-head">
-      <h2 id="join-leave-title" class="nw-h"><span class="material-symbols-outlined" aria-hidden="true">checklist</span>入退社チェックリスト</h2>
-      <nav class="nw-check-actions" aria-labelledby="join-leave-title">
-        <a class="btn btn-secondary btn-sm" href="/office/onboarding-checklist.html">入社チェックリスト</a>
-        <a class="btn btn-secondary btn-sm" href="/admin-hr.html?tab=offboarding#hr-list-card">退社チェックリスト</a>
-      </nav>
-    </div>
-  </section>
 
   <section id="owner-feedback" class="nw-sec hidden" aria-label="代表向け日報フィードバック">
     <button type="button" class="btn btn-primary" id="owner-feedback-create" onclick="createOwnerFeedback(this)">日報フィードバック作成</button>
@@ -353,7 +350,6 @@
       const owner = (ctx.me?.gw?.roles || []).includes("owner")
         && String(ctx.me?.email || "").toLowerCase() === "s_morita@gw.8grp.co.jp";
       el("owner-feedback").classList.toggle("hidden", !owner);
-      el("join-leave-checklist").classList.remove("hidden");
       start();
     } });
 

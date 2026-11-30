@@ -1,5 +1,5 @@
 body.sheet-ready { background: #eff3f2; padding-top: 0 !important; }
-body.sheet-ready > .topbar, body.sheet-ready > .kp-officenav { display: none; }
+body.sheet-ready > .topbar, body.sheet-ready > .kp-officenav, body.sheet-ready .onboarding-sheet .kp-subnav { display: none; }
 .sheet-back { color: inherit; text-decoration: none; }
 .sheet-back:hover { text-decoration: underline; }
 #sheet.onboarding-sheet.wrap {

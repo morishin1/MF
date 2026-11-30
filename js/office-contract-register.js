@@ -2,6 +2,7 @@
   "use strict";
   const ctx=await KPLayout.init({active:"contract_reviews",access:"officeHr"});
   if(!ctx) return;
+  document.getElementById("join-leave-checklist").hidden=false;
   const $=id=>document.getElementById("cr-"+id), endpoint="/api/office/contract-register";
   const categories={renewal:"雇用更新・条件変更",promotion:"正社員登用",original:"現契約の原本照合",onboarding:"入社",parttime:"アルバイト",return:"復職",corporation:"法人委託",contractor:"業務委託",ses:"自社雇用SES",offboarding:"退職手続き"};
   const renewals={unknown:"未定",yes:"更新あり",no:"更新なし",na:"対象外"};

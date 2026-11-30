@@ -54,6 +54,12 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
 <body>
 <main class="wrap o-wrap">
   <div class="o-head"><h1>契約・書類</h1><a href="/office/" class="btn btn-secondary">Officeへ戻る</a></div>
+  <section id="join-leave-checklist" aria-label="入退社チェックリスト" hidden>
+    <div class="inline-controls">
+      <a class="btn btn-secondary btn-sm" href="/office/onboarding-checklist.html">入社チェックリスト</a>
+      <a class="btn btn-secondary btn-sm" href="/admin-hr.html?tab=offboarding#hr-list-card">退社チェックリスト</a>
+    </div>
+  </section>
   <p class="o-note">社内で別途締結した契約書類をPDFでアップロードし、保管します。HRは内定通知まで、正式な契約書類はOfficeで管理します。</p>
   <div id="office-hiring-alert" role="status" aria-live="polite" class="o-alert"></div>
   <div class="o-grid">
@@ -85,6 +91,7 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
   const auth=await KPLayout.init({active:"office_hiring",access:"officeHr"});
   if(!auth)return;
   if(!auth.me?.access?.officeHr){el('office-hiring-alert').textContent='Office人事労務の権限が必要です。';return;}
+  el('join-leave-checklist').hidden=false;
   const labels={terms:'労働条件通知書',employment_contract:'雇用契約書',contractor_contract:'業務委託契約書'};
   let people=[],selected=null,activeKind=null,canManage=false,seq=0;
   const requested=new URLSearchParams(location.search).get('applicantId');

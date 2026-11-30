@@ -10,6 +10,12 @@
 </head><body>
 <main class="wrap cr-wrap">
 <header class="cr-head"><div><h1 class="kp-greet">契約管理台帳</h1><p id="cr-date"></p></div><div class="cr-actions"><a id="cr-portal" class="cr-external" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">LegalSignを開く</a><button class="cr-primary" id="cr-add" type="button" disabled>＋ 対象を追加</button></div></header>
+<section id="join-leave-checklist" aria-label="入退社チェックリスト" hidden>
+  <div class="inline-controls">
+    <a class="btn btn-secondary btn-sm" href="/office/onboarding-checklist.html">入社チェックリスト</a>
+    <a class="btn btn-secondary btn-sm" href="/admin-hr.html?tab=offboarding#hr-list-card">退社チェックリスト</a>
+  </div>
+</section>
 <div class="cr-filters" id="cr-filters" role="group" aria-label="対応状況で絞り込む"></div>
 <div class="cr-tools"><label class="cr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="cr-search" type="search" aria-label="氏名・契約書名で検索" placeholder="氏名・契約書名で検索"></label>
 <label><select id="cr-category" aria-label="手続き区分で絞り込む"><option value="">すべての手続き</option></select></label>
@@ -70,5 +76,5 @@
 <div id="cr-confirm" hidden><p id="cr-confirm-text"></p><div class="cr-actions"><button class="cr-primary" id="cr-confirm-yes" type="button"></button><button id="cr-confirm-no" type="button">戻る</button></div></div>
 <p id="cr-message" role="status" aria-live="polite"></p>
 </div></dialog>
-<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout-marketing.js"></script><script src="/js/office-contract-register.js?v=20261130sheet"></script>
+<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout-marketing.js"></script><script src="/js/office-contract-register.js?v=20261130docentry"></script>
 </body></html>
