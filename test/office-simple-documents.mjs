@@ -17,7 +17,8 @@ assert.doesNotMatch(html,/id="office-hiring-review"|id="office-hiring-publish"|i
 assert.match(uploader,/mode==='office-upload'/);
 assert.match(uploader,/data-action="preview"/,'登録したPDFを閲覧できる');
 assert.match(uploader,/data-action="upload"/,'登録または新しい版を保存できる');
-assert.doesNotMatch(html,/\/admin-onboard\.html|\/admin-hr\.html/,'この画面で署名・入社手続きを促さない');
+const personnelLinks=html.match(/\/admin-(?:onboard|hr)\.html[^"'\s<>]*/g)||[];
+assert.deepEqual(personnelLinks,['/admin-hr.html?tab=offboarding#hr-list-card'],'人事管理へのリンクは退社チェックリストだけ');
 const inline=html.match(/<script>\s*([\s\S]*?)<\/script>/);
 assert.ok(inline,'画面のイベント処理が存在');
 new Function(inline[1]); // JS構文の確認

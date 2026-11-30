@@ -194,7 +194,7 @@ async function openPrivate(query) {
   catch (error) { tab.close(); displayError(error); }
 }
 
-const ctx = await KPLayout.init({active:"hr_flow",access:"officeHr"});
+const ctx = await KPLayout.init({active:"contract_reviews",access:"officeHr"});
 if (ctx) {
   document.body.classList.add("sheet-ready");
   $("sheet").hidden = false;
