@@ -82,7 +82,7 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
 <script>
 (async function(){
   const esc=OfficeLayout.esc, el=id=>document.getElementById(id);
-  const auth=await OfficeLayout.init({access:'officeHr',active:'home'});
+  const auth=await KPLayout.init({active:"office_hiring",access:"officeHr"});
   if(!auth)return;
   if(!auth.me?.access?.officeHr){el('office-hiring-alert').textContent='Office人事労務の権限が必要です。';return;}
   const labels={terms:'労働条件通知書',employment_contract:'雇用契約書',contractor_contract:'業務委託契約書'};

@@ -26,6 +26,10 @@
     /* Office ホーム：いま、自分（の担当）が処理すべきものだけ。中身は権限で出し分け、画面は全員同じ。
        並べ方は採用HRのダッシュボード（hr/index.html）と同じ：見出し → 件数のカード → 今日やること（1件ずつのカード） → 月次進捗。
        見た目は共通（js/office-layout.js の .of-tile＝Sales の .db-sum a／.of-row＝採用HRの .hr-today-row）。ここは並べ方だけ */
+    .oh-review{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:10px;border:1px solid #d5d8df;border-radius:10px;background:#fff;color:#1b2440;text-decoration:none}
+    .oh-review[hidden]{display:none}.oh-review b,.oh-review small{display:block}.oh-review small{font-size:13px;color:#536075}
+    .oh-review strong{margin-left:auto;font-variant-numeric:tabular-nums}.oh-review.attention{border-left:4px solid #b65b28}.oh-review.attention strong{color:#9b3b1c;font-size:22px}
+    #office-contract-queue-entry:not([hidden]){margin:6px 0}
     .oh-cards { margin:0 0 22px; }
     .oh-card .val.zero { color:var(--of-faint); }
     .oh-sec { margin:0 0 22px; }
@@ -136,15 +140,23 @@
 
   <div id="banner"></div>
 
-  <section class="oh-sec" id="office-hiring-documents-entry" hidden>
-    <a class="of-btn sec" href="/office/hiring-documents.html">内定者の契約・書類 <b id="office-hiring-pending" style="font-size:12px;">確認する</b></a>
-    <p class="of-muted" style="margin:6px 0 0;">社内で締結した契約書類をPDFでアップロード・保管します。</p>
-  </section>
-
-  <section class="oh-sec" id="office-contract-queue-entry" hidden>
-    <a class="of-btn sec" href="/office/contract-requests.html">Sales合格後の契約書作成依頼 →</a>
-    <p class="of-muted" style="margin:6px 0 0;">担当・期限・作成状況を管理します。書類の送付・署名とは別の手続きです。</p>
-  </section>
+  <a class="oh-review" id="office-review-link" href="/office/contract-reviews.html" hidden>
+    <span><b>契約管理台帳</b><small>契約書・署名・対応期日を確認</small></span>
+    <strong id="office-review-count" aria-live="polite">読み込み中…</strong>
+    <span aria-hidden="true">›</span>
+  </a>
+  <details class="oh-sec oh-fold" id="office-contract-entries" hidden>
+    <summary>入社・案件の契約手続き</summary>
+    <div class="of-panel">
+      <div id="office-hiring-documents-entry" hidden>
+        <a class="of-btn sec" href="/office/hiring-documents.html">内定者の契約・書類 <b id="office-hiring-pending">確認する</b></a>
+        <div id="hr-agreement-entry"></div>
+      </div>
+      <div id="office-contract-queue-entry" hidden>
+        <a class="of-btn sec" href="/office/contract-requests.html">Salesからの契約書作成依頼</a>
+      </div>
+    </div>
+  </details>
 
   <section id="peoplePulse" aria-label="人・組織の対応状況" hidden>
     <div class="oh-sec-row"><h2 class="of-sec-h">人・組織｜申請・日報・勤怠</h2><a href="/admin-nippo.html">詳しい状況を見る →</a></div>
@@ -284,6 +296,29 @@
   }
 
   let loadGeneration = 0;
+  window.addEventListener("pageshow", e => { if (e.persisted && CTX) load(CTX); });
+  let contractAlertDate = "", contractAlertRead = 0;
+  function refreshContractAlert(run) {
+    const read = ++contractAlertRead, badge = el("office-review-count"), link = el("office-review-link");
+    API.api("/api/office/contract-register?summary=1").then(result => {
+      if (run !== loadGeneration || read !== contractAlertRead) return;
+      if (![result.overdue, result.today, result.open].every(n => Number.isSafeInteger(n) && n >= 0)) throw Error();
+      contractAlertDate = result.todayDate || "";
+      badge.textContent = "期限超過 " + result.overdue + "人　 本日期日 " + result.today + "人";
+      link.href = "/office/contract-reviews.html" + (result.overdue ? "?view=overdue" : result.today ? "?view=today" : "");
+      link.classList.toggle("attention", result.overdue > 0);
+    }).catch(() => { if (run === loadGeneration && read === contractAlertRead) badge.textContent = "人数を取得できません"; });
+  }
+  function refreshContractDay() {
+    if (CTX && !document.hidden && !el("office-review-link").hidden && contractAlertDate &&
+        contractAlertDate !== new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10)) refreshContractAlert(loadGeneration);
+  }
+  setInterval(refreshContractDay, 30000);
+  document.addEventListener("visibilitychange", refreshContractDay);
+  window.addEventListener("storage", e => {
+    if (e.key==="gw_contract_register_updated" && CTX && !el("office-review-link").hidden) refreshContractAlert(loadGeneration);
+  });
+  window.addEventListener("focus", () => { if (CTX && !el("office-review-link").hidden) refreshContractAlert(loadGeneration); });
   async function load(ctx) {
     const run = ++loadGeneration;
     const me = ctx.me;
@@ -293,6 +328,9 @@
       fin: KPLayout.hasAccess(me, "officeFinance"),
       app: O.allows(me),
     };
+    el("office-contract-entries").hidden = !(can.hr || can.app);
+    el("office-review-link").hidden = !can.hr;
+    if (can.hr) refreshContractAlert(run);
     el("office-contract-queue-entry").hidden = !can.app;
     el("office-hiring-documents-entry").hidden = !can.hr;
     if(can.hr)API.api('/api/office/hiring-documents').then(r=>{
@@ -346,12 +384,12 @@
 
     // ---- サマリーカード（押すと、その一覧へ） ----
     const cards = [
-      can.hr && { icon: "schedule", label: "勤怠要確認", v: b.ok ? (badges.timecard || 0) : undefined, href: "/admin-timecard.html" },
+      can.hr && { icon: "schedule", label: "打刻修正の申請", v: b.ok ? (badges.timecard || 0) : undefined, href: "/admin-timecard.html" },
       can.fin && { icon: "receipt", label: "経費承認待ち", v: b.ok ? (badges.expenses || 0) : undefined, href: "/admin-expenses.html" },
       can.app ? { icon: "event_available", label: "月次残件", v: left, of: summary?.total, href: "/office/monthly.html" }
         : can.fin && { icon: "event_available", label: "月次残件", v: closingOpen, hint: `${closingMonth} の月次締め`, href: "/admin-closing.html" },
       can.hr && { icon: "how_to_reg", label: "入社準備", v: onboarding, href: "/admin-hr.html" },
-      can.app && { icon: "event_busy", label: "契約期限", v: expiring == null ? expiring : expiring.length, href: "/office/monthly.html?tag=expiring" },
+      can.app && { icon: "event_busy", label: "案件契約の期限", v: expiring == null ? expiring : expiring.length, href: "/office/monthly.html?tag=expiring" },
       can.app && { icon: "request_quote", label: "請求未完了", v: billOpen, href: "/office/billing.html" },
     ].filter(Boolean);
     el("cards").innerHTML = cards.map((c) => `
@@ -385,9 +423,9 @@
       add(3, "請求・支払", "BP請求書の受領・確認", "", t.vendor?.count || 0, mq("vendor"), "請求書を確認");
       add(3, "請求・支払", "支払の登録・確認", "", t.payment?.count || 0, mq("payment"), "支払を登録");
       const exp = expiring || [];
-      add(1, "契約", "契約期限切れ（更新未確認）", "契約期間が終わっていて、更新の確認がまだ", exp.filter((r) => r.periodTo < today).length, "/office/monthly.html?tag=expiring", "契約を確認");
-      add(2, "契約", "契約期限（今日まで）", "今日で契約期間が終わり、更新の確認がまだ", exp.filter((r) => r.periodTo === today).length, "/office/monthly.html?tag=expiring", "契約を確認");
-      add(3, "契約", "契約期限の確認", "30日以内に契約期間が終わり、更新の確認がまだ", exp.filter((r) => r.periodTo > today).length, "/office/monthly.html?tag=expiring", "契約を確認");
+      add(1, "案件契約", "案件契約期限切れ（更新未確認）", "契約期間が終わっていて、更新の確認がまだ", exp.filter((r) => r.periodTo < today).length, "/office/monthly.html?tag=expiring", "契約を確認");
+      add(2, "案件契約", "案件契約期限（今日まで）", "今日で契約期間が終わり、更新の確認がまだ", exp.filter((r) => r.periodTo === today).length, "/office/monthly.html?tag=expiring", "契約を確認");
+      add(3, "案件契約", "案件契約期限の確認", "30日以内に契約期間が終わり、更新の確認がまだ", exp.filter((r) => r.periodTo > today).length, "/office/monthly.html?tag=expiring", "契約を確認");
     }
     for (const t of todo) if (t.label.startsWith("勤務表")) t.due = od?.deadline || null;
     if (can.hr) {
@@ -395,7 +433,7 @@
       // 休暇・稟議は同じ一覧の原本行へ集約。経営承認待ちをOffice承認に数えない。
       add(3, "人事・労務", "入社準備", "進行中の入社", onboarding || 0, "/admin-hr.html", "入社準備を開く");
       add(3, "人事・労務", "退社手続き", "進行中の退社", offboarding || 0, "/admin-hr.html", "退社手続きを開く");
-      add(3, "人事・労務", "契約書の署名待ち", "署名がまだ返ってきていない契約書", badges.esign || 0, "/admin-esign.html", "署名状況を確認");
+      add(3, "人事・労務", "電子署名の返送待ち", "署名依頼中の書類（誓約書等を含む）", badges.esign || 0, "/admin-esign.html", "署名状況を確認");
     }
     if (can.fin) {
       add(0, "経理・事務", "経費精算の承認", "承認待ちの経費精算", badges.expenses || 0, "/admin-expenses.html", "経費を承認");
@@ -649,6 +687,6 @@
   }
 </script>
 
-<script src="../js/hr-pdf-office-card.js?v=20261114portal2"></script>
+<script src="../js/hr-pdf-office-card.js?v=20261130reviews2"></script>
 </body>
 </html>

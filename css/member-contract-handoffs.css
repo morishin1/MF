@@ -1,0 +1,5 @@
+.member-sign-card{margin:0 0 14px;padding:14px 16px;border:1px solid #d7dce4;border-left:4px solid #a94d22;border-radius:10px;background:#fff;color:#1b2440}
+.member-sign-card[hidden]{display:none}.member-sign-card h2{font-size:16px;margin:0 0 8px}.member-sign-card h2 span{font-size:14px;color:#924521}
+.member-sign-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 0}
+.member-sign-row strong,.member-sign-row small{display:block;overflow-wrap:anywhere}.member-sign-row small{font-size:13px;color:#4f5969}
+.member-sign-row .btn{white-space:normal}.member-sign-row button:disabled{opacity:.7}

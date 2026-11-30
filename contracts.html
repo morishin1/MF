@@ -66,6 +66,7 @@
     .ct-hash { font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
                font-size:10.5px; color:var(--muted); word-break:break-all; }
   </style>
+<link rel="stylesheet" href="/css/member-contract-register.css">
 </head>
 <body class="gw-member-ui">
 
@@ -74,6 +75,7 @@
   <p class="kp-greet-sub" id="sub">会社から届いた契約書と署名の状況を確認できます。</p>
 
   <div id="gate"></div>
+<section class="cr-member" id="cr-member-contracts" aria-label="Officeからの書類" aria-live="polite" hidden></section>
   <div id="my-document-register" aria-live="polite"></div>
 
   <!-- 一覧 -->
@@ -176,8 +178,9 @@
 </div>
 
 <script src="js/api-client.js?v=20261114portal2"></script>
+<script src="/js/member-contract-register.js"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261115menubadges1"></script>
+<script src="js/layout.js?v=20261130register1"></script>
 <script src="js/hr-candidate-documents-ui.js?v=20261115office2"></script>
 <script src="js/my-documents-ui.js?v=20261114member3"></script>
 <script src="js/member-portal-nav.js?v=20261114member3"></script>
@@ -196,6 +199,7 @@
     .then((ctx) => { if (ctx) start(ctx); });
 
   async function start(ctx) {
+    if(ctx.me?.gw?.employee?.id) window.MemberContractRegister?.mount(document.getElementById("cr-member-contracts"));
     MemberPortalNav.mount('contracts');
     MyDocumentsUI.mount({element:el('my-document-register'),view:'contracts',showPdf:({title,url})=>KPLayout.viewer({title,src:url})});
     if (!ctx.me?.gw?.employee) {

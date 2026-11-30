@@ -230,6 +230,7 @@
 
     <div class="card">
       <h2><span class="material-symbols-outlined">inbox</span>依頼の状況</h2>
+      <p id="o-scope" hidden>選択した作成依頼　<a href="/admin-esign.html?tab=order">すべての依頼を見る</a></p>
       <div class="table-scroll">
         <table class="kp-items">
           <thead><tr>
@@ -354,6 +355,7 @@
 
   <!-- ===== 署名の状況 ===== -->
   <div id="pane-list" class="hidden">
+    <p id="r-scope" hidden><strong id="r-scope-text"></strong>　<a href="/admin-esign.html?tab=list">全員の署名状況を見る</a></p>
     <div class="card">
       <h2><span class="material-symbols-outlined">fact_check</span>署名の状況</h2>
       <div class="tabs">
@@ -450,7 +452,7 @@
 
 <script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261115menubadges1"></script>
+<script src="js/layout.js?v=20261130register1"></script>
 <script>
   const el = (id) => document.getElementById(id);
   const esc = KPLayout.esc;
@@ -491,10 +493,7 @@
   let sealFile = null;          // モーダルで選んだ画像（WebP は PNG に描き直したもの）
   let sealPreviewUrl = null;
 
-  // 上のメニューは「契約書作成依頼」と「電子署名」を別タブにしている
-  // （js/layout.js）。どちらで開いたかは ?tab=order の有無で分かる
-  const initialTab = new URLSearchParams(location.search).get("tab");
-  KPLayout.init({ active: initialTab === "order" ? "esign_order" : "esign", access: "officeHr" })
+  KPLayout.init({ active: "esign", access: "officeHr" })
     .then((ctx) => {
       if (!ctx) return;
       canOverride = Boolean(ctx.me?.gw?.isHr);
@@ -519,6 +518,14 @@
     const btn = el(`tab-${tab}`);
     if (btn) setTab(tab, btn);
     const emp = q.get("employeeId");
+    if (tab === "list" && q.has("requestId")) {
+      const request = requests.find(r => r.id === q.get("requestId"));
+      if (request) showDetail(request.id);
+    }
+    if (tab === "order" && q.has("orderId")) {
+      el("o-scope").hidden = false;
+      document.getElementById("order-row-" + q.get("orderId"))?.scrollIntoView({block:"center"});
+    }
     const templateId = q.get("templateId");
     if (tab === "send" && templateId && templates.some(t=>t.id===templateId)){
       el("s-template").value=templateId;
@@ -1168,7 +1175,18 @@
   // ---- 署名の状況 -------------------------------------------------------------
   async function loadRequests() {
     try {
-      const res = await API.signRequests();
+      const q = new URLSearchParams(location.search);
+      const emp = q.get("tab") === "list" ? q.get("employeeId") : null;
+      const requestId = q.get("tab") === "list" ? q.get("requestId") : null;
+      const scope = new URLSearchParams();
+      if (emp) scope.set("employeeId", emp);
+      if (requestId) scope.set("requestId", requestId);
+      const res = scope.size ? await API.api("/api/sign?" + scope) : await API.signRequests();
+      if (scope.size) {
+        const note = el("r-scope");
+        note.hidden = false;
+        el("r-scope-text").textContent = emp ? ((employees.find(e => e.id === emp)?.display_name || "対象者") + "の雇用契約") : "選択した署名依頼";
+      }
       requests = res.requests || [];
       for (const [k, v] of Object.entries(res.counts || {})) {
         const n = el(`c-${k}`);
@@ -1326,7 +1344,9 @@
 
   async function loadOrders() {
     try {
-      const res = await API.docOrders();
+      const params = new URLSearchParams(location.search);
+      const selectedOrder = params.get("tab") === "order" && params.get("orderId");
+      const res = selectedOrder ? await API.api("/api/sign/orders?orderId="+encodeURIComponent(selectedOrder)) : await API.docOrders();
       orders = res.orders || [];
       orderFields = res.fields || [];
       renderOrderKinds(res.kinds || []);
@@ -1677,7 +1697,7 @@
       return;
     }
     el("o-rows").innerHTML = orders.map((o) => `
-      <tr>
+      <tr id="order-row-${esc(o.id)}">
         <td><b>${esc(o.employee?.display_name || "—")}</b>
           ${o.employee?.department ? `<small class="muted">　${esc(o.employee.department)}</small>` : ""}</td>
         <td>${esc(o.title)}<small class="muted">　${esc(o.kindLabel)}</small>

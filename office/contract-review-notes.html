@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>契約見直し | EIGHT OFFICE</title>
+  <link rel="icon" href="/img/logo.svg">
+  <link rel="stylesheet" href="/css/app.css?v=20261114portal2">
+  <link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
+  <link rel="stylesheet" href="/css/office-contract-reviews.css">
+  <link rel="stylesheet" href="/css/member-contract-handoffs.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=block" rel="stylesheet">
+  <style>body { font-family:'Zen Kaku Gothic New', sans-serif; } .material-symbols-outlined { font-family:'Material Symbols Rounded'; }</style>
+</head>
+<body>
+<main class="wrap review-wrap">
+  <header class="review-heading">
+    <div><h1 class="kp-greet">契約見直し</h1></div>
+    <button type="button" class="btn btn-primary btn-sm" id="review-add" disabled>確認対象を追加</button>
+  </header>
+  <p class="review-intro">在籍中のメンバーの雇用契約について、確認が必要な人と次にすることを表示します。</p>
+  <div class="review-filters" id="review-filters" role="group" aria-label="確認状況で絞り込む"></div>
+  <div id="signing-controls" hidden><label>社員名で検索 <input id="signing-search" type="search" placeholder="在籍台帳も対象" autocomplete="off"></label>
+  <label id="signing-filter-label">締結状況で絞り込む <select id="signing-filter"><option value="all">すべて</option><option value="unverified">締結未確認</option><option value="sent">本人署名待ち</option><option value="signed">締結確認済み</option></select></label></div>
+  <p id="review-status" role="status" aria-live="polite">読み込み中…</p>
+  <div id="review-list"></div>
+  <details class="review-rule"><summary>人数の数え方</summary>
+    <p>「締結状況」は見直し対象と署名の記録がある人の一覧です。外部で締結した書面はOfficeが原本や完了通知を確認して登録します。</p>
+    <p>「要対応」には、本人への署名依頼がある人、優先指定した人、確認日や契約満了日を迎えた人、書類作成・送付・署名の確認日を迎えた人を、1人1回表示します。作成・署名の期限が未設定なら依頼から7日、受領後の送付は受領から7日が目安です。</p>
+    <p>「原本照合」は、契約書で確認する人です。「30日以内」は、これから満了する契約です。確認事項を完了した後も、台帳や電子署名に対応が残っていれば「要対応」に表示されます。</p>
+  </details>
+</main>
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <form id="review-form">
+    <div class="review-heading"><h2 id="review-title">確認事項</h2><button type="button" id="review-close" class="review-close" aria-label="閉じる">×</button></div>
+    <label id="person-field">対象者<select id="review-person" required></select></label>
+    <div id="review-evidence"></div>
+    <label>確認区分<select id="review-queue"><option value="priority">優先確認</option><option value="verify">原本照合</option></select></label>
+    <label>確認できていること<textarea id="review-context" maxlength="300" rows="2"></textarea></label>
+    <label>次にすること <span class="review-required">必須</span><textarea id="review-next" maxlength="300" rows="2" required></textarea></label>
+    <label>次回確認日 <span class="review-optional">任意</span><input id="review-date" type="date"></label>
+    <p id="review-message" role="status" aria-live="polite"></p>
+    <div class="review-buttons">
+      <button type="submit" id="review-save" class="btn btn-primary">保存</button>
+      <button type="button" id="review-complete" class="btn btn-secondary" hidden>この確認事項を完了</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="signing-dialog" aria-labelledby="signing-title">
+  <form id="signing-form">
+    <div class="review-heading"><h2 id="signing-title">契約の締結状況</h2><button type="button" class="review-close" id="signing-close" aria-label="閉じる">×</button></div>
+    <p id="signing-summary"></p>
+    <div id="signing-actions" class="signing-actions"></div>
+    <fieldset id="signing-fields" hidden><legend id="signing-legend"></legend>
+      <label id="signing-title-field">書類名<input id="signing-document" maxlength="120" placeholder="例：12月1日更新分の雇用契約書"></label>
+      <label id="signing-url-field">LegalSignで発行した本人専用の署名URL<input id="signing-url" type="url" maxlength="2000" autocomplete="off" placeholder="https://"></label>
+      <label id="signing-date-field">署名期限（任意）<input id="signing-date" type="date"></label>
+      <label id="signing-proof-field">締結を確認した記録<textarea id="signing-proof" rows="2" maxlength="1000" placeholder="締結完了通知または署名済みPDFで確認した内容"></textarea></label>
+      <label id="signing-ref-field">LegalSignの文書ID（任意）<input id="signing-ref" maxlength="200"></label>
+      <label id="signing-check-field"><input id="signing-check" type="checkbox"><span id="signing-check-label"></span></label>
+      <label id="signing-complete-field" hidden><input id="signing-complete-review" type="checkbox">この人の見直しメモの確認事項も完了する</label>
+      <button id="signing-submit" class="btn btn-primary" type="submit"></button>
+    </fieldset>
+    <details id="signing-example"><summary>本人のダッシュボードでの見え方</summary><div class="member-sign-card"><h2>契約書の確認・署名 <span>1件</span></h2><div id="signing-example-card"></div></div></details>
+    <p id="signing-msg" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
+<script src="/js/api-client.js?v=20261114portal2"></script>
+<script src="/js/layout-marketing.js"></script>
+<script src="/js/member-contract-handoffs.js"></script>
+<script src="/js/office-legalsign.js"></script>
+<script src="/js/office-contract-reviews.js"></script>
+</body>
+</html>

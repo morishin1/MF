@@ -1,0 +1,55 @@
+body{background:#f6f6f2;color:#1b2440}
+.material-symbols-outlined{font-family:'Material Symbols Rounded'}
+.review-wrap{max-width:1140px;margin:auto;padding-bottom:48px}
+.review-heading,.review-buttons,.review-filters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-heading h1,.review-heading h2{margin:0}
+.review-intro,.review-rule,#review-status{color:#515a6b;font-size:14px}
+.review-filters{justify-content:flex-start;gap:6px;margin:20px 0 12px}
+.review-filters button,.review-retry{font:inherit;font-size:14px;border:1px solid #d3d6dc;border-radius:18px;background:#fff;color:#28304a;padding:6px 12px;cursor:pointer}
+.review-filters button[aria-pressed=true]{background:#1b2440;border-color:#1b2440;color:white}
+.review-filters strong{margin-left:6px;font-variant-numeric:tabular-nums}
+.review-list{background:white;border:1px solid #dadde0;border-radius:10px;overflow:hidden}
+.review-row,.review-columns{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1.35fr) minmax(210px,2.4fr) 6.5em 1em;align-items:center;gap:14px;text-align:left;padding:12px 16px}
+.review-row{width:100%;margin:0;border:0;border-top:1px solid #e5e6e8;background:#fff;color:#1b2440;font:inherit;font-size:14px;line-height:1.6;cursor:pointer;overflow-wrap:anywhere}
+.review-row:hover,.review-row:focus-visible{background:#f1f5fb}
+.review-columns{font-size:12px;font-weight:700;color:#525b69;background:#f4f5f6}
+.review-tag{font-size:13px;font-weight:700;color:#435272}
+.review-tag.urgent{color:#9b3b1c}
+.review-next{white-space:pre-line}
+.review-arrow{color:#767e8b;font-size:19px}
+.review-date{font-variant-numeric:tabular-nums}
+.review-empty{border:1px solid #dce0e5;border-radius:10px;background:#fff;padding:20px;color:#515a6b}
+.review-rule{margin-top:18px;max-width:850px}
+.review-rule summary{cursor:pointer;font-weight:600}
+#review-dialog{width:min(520px,92vw);box-sizing:border-box;max-height:90vh;overflow:auto;border:1px solid #d7dce4;border-radius:12px;color:#1b2440;padding:20px}
+#review-dialog::backdrop{background:rgba(27,36,64,.42)}
+#review-dialog form>label{display:block;margin-top:13px;font-size:14px;font-weight:700}
+#review-dialog select,#review-dialog textarea,#review-dialog input{display:block;margin:4px 0 0;width:100%;box-sizing:border-box;padding:8px;border:1px solid #aeb7c4;border-radius:6px;background:#fff;color:inherit;font:inherit;font-weight:400}
+#review-dialog textarea{resize:vertical}
+#review-dialog [hidden],#review-add[hidden]{display:none}
+#review-dialog :is(select,textarea,input):disabled{color:#28304a;opacity:1;background:#f5f6f8;-webkit-text-fill-color:#28304a}
+.review-close{border:0;background:transparent;font-size:26px;cursor:pointer;color:#424d61}
+.review-buttons{justify-content:flex-start}
+.review-required,.review-optional,.review-evidence{font-size:12px;color:#596678}
+.review-evidence{padding:10px 12px;background:#f2f5f9;border-radius:7px;margin:12px 0;font-size:14px}
+.review-evidence p{margin:2px 0 7px}
+#review-evidence a{margin-right:12px;font-size:14px}
+#review-message{color:#8f411d;font-size:14px}
+@media(max-width:700px){
+  .review-heading{gap:8px}.review-filters{gap:4px}.review-filters button{padding:5px 9px}
+  .review-columns{display:none}.review-row{grid-template-columns:1fr auto;gap:3px 10px;padding:12px}
+  .review-row:first-of-type{border-top:0}.review-next{grid-column:1/-1}.review-date{grid-column:1/-1;color:#596678;font-size:13px}
+  .review-date::before{content:"確認日 "}.review-arrow{display:none}
+}
+#signing-dialog{width:min(550px,92vw);max-height:90vh;overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #d7dce4;border-radius:12px;color:#1b2440}
+#signing-dialog::backdrop{background:rgba(27,36,64,.42)}
+#signing-dialog [hidden]{display:none!important}.signing-actions{display:flex;gap:8px;flex-wrap:wrap}
+#signing-dialog fieldset{margin:15px 0 0;border:1px solid #d5dbe2;border-radius:8px}
+#signing-dialog label{display:block;font-size:14px;margin:8px 0;font-weight:600}
+#signing-dialog :is(textarea,input:not([type=checkbox])){box-sizing:border-box;display:block;width:100%;padding:8px;border:1px solid #abb4c1;border-radius:6px;color:#1b2440;background:white;font:inherit}
+#signing-check-field{display:flex!important;gap:8px;align-items:flex-start}#signing-check-field[hidden]{display:none!important}#signing-check,#signing-complete-review{width:16px;height:16px;flex:none}
+#signing-example{margin-top:14px}#signing-example summary{cursor:pointer;font-weight:600}#signing-example .member-sign-card{margin-top:8px}
+#signing-summary,#signing-msg{color:#4c5669;font-size:14px}.review-sign-button{margin:6px 0 10px}
+#signing-controls{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}#signing-controls[hidden]{display:none}
+#signing-controls label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#495467}
+#signing-search,#signing-filter{border:1px solid #cdd2da;border-radius:6px;background:#fff;color:#28304a;padding:5px 8px;font:inherit}

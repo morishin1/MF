@@ -231,7 +231,7 @@
 
 <script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261115menubadges1"></script>
+<script src="js/layout.js?v=20261130register1"></script>
 <script src="js/dropzone.js?v=20261114portal2"></script>
 <script src="js/member-documents.js?v=20261114portal2"></script>
 <script>
@@ -263,6 +263,8 @@
     .then((ctx) => {
       if (!ctx) return;
       load();
+      const employeeId = new URLSearchParams(location.search).get("employeeId");
+      if (employeeId) MemberDocs.open(employeeId, {onUpdated: reloadMemberOverview});
       // 契約書の受け口。落としても押しても同じ（js/dropzone.js）。
       // 1人ぶんずつ読ませるので1件だけ受ける
       KPDrop.attach(el("u-drop"), (files) => pickFile(files[0]), {

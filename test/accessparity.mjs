@@ -334,10 +334,10 @@ console.log("\n— /hr・/sales が呼ぶ API は、同じ判定で守られて�
   if (existsSync(join(ROOT, "api/office"))) {
     for (const f of walk("api/office")) {
       const src = read(f);
-      if (f === "api/office/hiring-documents.js") {
+      if (["api/office/hiring-documents.js","api/office/contract-register.js","api/office/contract-reviews.js"].includes(f)) {
         // 内定者の正式契約書類はOffice人事労務だけに限定する。
         check(/canOfficeHr\(ctx\)/.test(src), f+" は Office人事労務で判定");
-        check(/json\(res,403,\{error:'forbidden'/.test(src), f+" は403を返す");
+        check(/json\(res,\s*403,\s*\{\s*error:\s*["']forbidden["']/.test(src), f+" は403を返す");
         check(!/canRecruit|canSell|canAccessHr|canAccessSales|canManageHr/.test(src), f+" に別部署の判定を混ぜない");
         continue;
       }

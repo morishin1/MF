@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>契約管理台帳 | EIGHT OFFICE</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/office-contract-register.css">
+</head><body>
+<main class="wrap cr-wrap">
+<header class="cr-head"><div><h1 class="kp-greet">契約管理台帳</h1><p id="cr-date"></p></div><div class="cr-actions"><a id="cr-portal" class="cr-external" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">LegalSignを開く</a><button class="cr-primary" id="cr-add" type="button" disabled>＋ 対象を追加</button></div></header>
+<div class="cr-filters" id="cr-filters" role="group" aria-label="対応状況で絞り込む"></div>
+<div class="cr-tools"><label class="cr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="cr-search" type="search" aria-label="氏名・契約書名で検索" placeholder="氏名・契約書名で検索"></label>
+<label><select id="cr-category" aria-label="手続き区分で絞り込む"><option value="">すべての手続き</option></select></label>
+<span class="cr-muted" id="cr-result" role="status"></span></div>
+<div id="cr-bulk-tools" class="cr-bulk-tools" role="group" aria-label="選択した契約の操作" hidden>
+  <strong id="cr-picked" role="status"></strong>
+  <button id="cr-edit-picked" type="button" class="cr-primary">一括更新</button>
+  <button id="cr-archive-picked" type="button">一覧から削除</button>
+  <button id="cr-clear-picked" type="button">選択解除</button>
+</div>
+<p id="cr-feedback" role="status" aria-live="polite" hidden></p>
+<div class="cr-grid" tabindex="0" aria-label="契約管理台帳・横スクロール可">
+<table><thead><tr><th scope="col"><label class="cr-col-pick"><input id="cr-pick-all" type="checkbox" aria-label="表示中の契約をすべて選択" disabled> 契約相手</label></th><th scope="col">手続き区分</th><th scope="col">状況</th><th scope="col">対応期日</th><th scope="col">契約書・署名</th><th scope="col">契約開始日</th><th scope="col">契約終了日</th><th scope="col">残り日数</th><th scope="col">通知期限日</th><th scope="col">更新有無</th><th scope="col">管理番号</th><th scope="col">備考</th></tr></thead><tbody id="cr-body"></tbody></table>
+</div>
+<p class="cr-foot">通知期限日は契約終了日の30日前です。対応期日を過ぎた未完了の人が「期限超過」に表示されます。</p>
+<button id="cr-retry" type="button" hidden>再読み込み</button>
+</main>
+<dialog id="cr-bulk" aria-labelledby="cr-bulk-title">
+<form class="cr-dbody" id="cr-bulk-form">
+  <h2 id="cr-bulk-title"></h2>
+  <details class="cr-pick-details"><summary id="cr-bulk-count"></summary><ul id="cr-bulk-names"></ul></details>
+  <div class="cr-formgrid" id="cr-bulk-fields">
+    <label>更新有無<select id="cr-bulk-renew"><option value="">変更しない</option></select></label>
+    <label>ステータス<select id="cr-bulk-state"><option value="">変更しない</option></select></label>
+    <label>対応期日<select id="cr-bulk-due-mode"><option value="">変更しない</option><option value="set">日付を指定</option><option value="clear">期日を解除</option></select></label>
+    <label id="cr-bulk-date-label" hidden>新しい対応期日<input id="cr-bulk-date" type="date"></label>
+  </div>
+  <p id="cr-bulk-hint" hidden></p>
+  <div class="cr-checks" id="cr-bulk-sent-confirm" hidden><label><input id="cr-bulk-sent-check" type="checkbox"> 対象の署名依頼をLegalSignで送付済みです</label></div>
+  <div class="cr-actions"><button id="cr-bulk-cancel" type="button">キャンセル</button><button id="cr-bulk-apply" class="cr-primary" type="submit">更新する</button></div>
+</form>
+</dialog>
+<dialog id="cr-quick" aria-labelledby="cr-quick-title">
+  <h2 id="cr-quick-title"></h2><p id="cr-quick-info"></p>
+  <div class="cr-actions"><button id="cr-quick-cancel" type="button">キャンセル</button><button id="cr-quick-ok" type="button" class="cr-primary"></button></div>
+</dialog>
+<dialog id="cr-dialog" aria-labelledby="cr-title">
+<header class="cr-dhead"><div><small id="cr-kicker"></small><h2 id="cr-title"></h2></div><button type="button" aria-label="閉じる" class="cr-x" id="cr-close">×</button></header>
+<div class="cr-dbody">
+<p id="cr-origin" hidden></p>
+<form id="cr-form">
+<div id="cr-party-fields" hidden><label>対象者<select id="cr-person"></select></label><label id="cr-manual-label">氏名・法人名<input id="cr-name" maxlength="120" autocomplete="off"></label></div>
+<div class="cr-formgrid">
+<label>手続き区分<select id="cr-kind"></select></label><label>対応期日<input type="date" id="cr-due"></label>
+<label class="cr-wide">契約書・手続き名<input id="cr-doc-title" maxlength="150" required></label>
+<label>契約開始日<input type="date" id="cr-start"></label><label>契約終了日<input type="date" id="cr-end"></label>
+<label>管理番号<input id="cr-ref" maxlength="60"></label><label>更新有無<select id="cr-renew"></select></label>
+<label class="cr-wide">備考<textarea id="cr-note" maxlength="1500" rows="2"></textarea></label>
+<div class="cr-checks cr-wide"><label><input id="cr-needs" type="checkbox"> LegalSignで署名が必要</label><label><input id="cr-priority" type="checkbox"> 優先して確認</label></div>
+<label id="cr-email-label" class="cr-wide">署名依頼の宛先<input type="email" id="cr-email" placeholder="本人のアカウントに登録されたメールを使用" maxlength="254"></label>
+</div><div class="cr-actions"><button type="submit" class="cr-primary" id="cr-save">保存</button></div>
+</form>
+<section id="cr-documents" hidden><h3>契約書PDF</h3><p id="cr-audience"></p><div id="cr-files"></div><div id="cr-uploads" class="cr-actions"></div></section>
+<section id="cr-sign" hidden><h3>LegalSignへの受け渡し</h3><div id="cr-sign-work"></div></section>
+<details id="cr-legal-links" hidden><summary>LegalSignのURLを設定</summary><div id="cr-link-fields"></div></details>
+<section id="cr-link-area" hidden><h3>本人のアカウントを紐付け</h3><label>公開先<select id="cr-link-person"></select></label><p>紐付けると登録済みのPDFを本人が閲覧できます。</p><button type="button" id="cr-link">公開先を確認</button></section>
+<div id="cr-confirm" hidden><p id="cr-confirm-text"></p><div class="cr-actions"><button class="cr-primary" id="cr-confirm-yes" type="button"></button><button id="cr-confirm-no" type="button">戻る</button></div></div>
+<p id="cr-message" role="status" aria-live="polite"></p>
+</div></dialog>
+<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout-marketing.js"></script><script src="/js/office-contract-register.js"></script>
+</body></html>

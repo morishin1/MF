@@ -72,7 +72,7 @@ console.log("— 人事（hr）: 人事・労務だけ —");
   check(pathOf(p) === `/${HR_PAGE}`, `人事は 人事・労務の画面（${HR_PAGE}）を開ける（いま ${pathOf(p)}）`);
   check((await groups(p)).join("|") === "人・組織|契約・書類|端末・貸与品", `Office のタブは「人・組織」「契約・書類」「端末・貸与品」だけ（2026-10-07）（いま ${(await groups(p)).join("|")}）`);
   const items = await side(p);
-  check(items.includes("ダッシュボード") && items.includes("日報・勤怠") && items.includes("メンバー") && items.includes("勤怠管理"), `人・組織の項目が並ぶ（${items.join("|")}）`);
+  check(items.includes("ダッシュボード") && items.includes("勤怠・日報") && items.includes("メンバー") && !items.includes("勤怠管理"), `人・組織の項目が並ぶ（${items.join("|")}）`);
   check(!items.some((x) => ["経費精算", "月次業務", "請求・支払", "社内文書", "会計", "お知らせ配信"].includes(x)), "経理・事務・社内管理の項目は出ない");
   check((await p.locator(".topbar .kp-app").innerText()).includes("Office"), "ヘッダーに「/ Office」が出る（Office の中）");
   // 人事も Office（人事・労務）に入れる。行き先は Office ホーム（/office/）
@@ -93,7 +93,7 @@ console.log("— 人事（hr）: 人事・労務だけ —");
   const d = await open("office/", { roles: ["hr"] });
   check(pathOf(d) === "/office/", "人事は Office ホームを開ける");
   const c = await cardsOf(d);
-  check(c.join("|") === "勤怠要確認|入社準備", `Office ホームは人事・労務の数字だけ（いま ${c.join("|")}）`);
+  check(c.join("|") === "打刻修正の申請|入社準備", `Office ホームは人事・労務の数字だけ（いま ${c.join("|")}）`);
   check(called(d, /\/api\/hr\b/) && !called(d, /\/api\/closing/) && !called(d, /\/api\/office(\?|$)/), "担当でない API（月次・請求）は呼ばない");
   await d.close();
 }
@@ -121,7 +121,7 @@ console.log("\n— 経理（finance）: 経理・事務だけ —");
 
   const d = await open("office/", { roles: ["finance"] });
   const fc = await cardsOf(d);
-  check(fc.join("|") === "経費承認待ち|月次残件|契約期限|請求未完了", `Office ホームは経理・事務・月次の数字だけ（いま ${fc.join("|")}）`);
+  check(fc.join("|") === "経費承認待ち|月次残件|案件契約の期限|請求未完了", `Office ホームは経理・事務・月次の数字だけ（いま ${fc.join("|")}）`);
   check(!called(d, /\/api\/hr\b/) && called(d, /\/api\/office(\?|$)/), "担当でない API（人事）は呼ばない");
   await d.close();
 

@@ -96,13 +96,16 @@
     .ob-tag.wait { background:#fff2d6; color:#8a5a00; }
     .ob-req { font-size:10.5px; color:#9aa0b4; margin-left:6px; }
   </style>
+<link rel="stylesheet" href="/css/member-contract-register.css">
 </head>
 <body>
+<div class="cr-member-shell"><section class="cr-member" id="cr-member-onboarding" aria-label="Officeからの書類" aria-live="polite" hidden></section></div>
 <div class="wrap ob-wrap" id="main"><div class="ob-empty">読み込み中…</div></div>
 
 <script src="js/api-client.js?v=20261114portal2"></script>
+<script src="/js/member-contract-register.js"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261115menubadges1"></script>
+<script src="js/layout.js?v=20261130register1"></script>
 <script>
   // 本人の入社準備（ログイン直後に開く画面）。
   //   挨拶 → 現在 → NEXT ACTION（Primary CTA は1つ）→ あなたの契約条件 → 入社準備のステップ → 書類・オリエンテーション
@@ -366,6 +369,7 @@
   async function loggedIn() {
     // 共通メニュー（ホーム／入社準備／給与管理／設定・セキュリティ）と、ログイン・権限の確認
     const ctx = await KPLayout.init({ active: "onboarding", roles: ["member", "admin", "owner"] });
+    if (ctx) window.MemberContractRegister?.mount(document.getElementById("cr-member-onboarding"));
     if (!ctx) return;
     try {
       data = await API.api(`/api/onboarding/start${TOKEN ? `?t=${encodeURIComponent(TOKEN)}` : ""}`);
