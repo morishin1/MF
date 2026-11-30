@@ -37,6 +37,7 @@ import { computeStage, stageOf, progressPct, daysToStart, kpiOf, stuckLine }
   from "../../lib/onboard-stage.js";
 import { MYNUMBER_KEYS, mynumberLabel } from "../../lib/mynumber.js";
 import { requireMfa } from "../../lib/mfa.js";
+import { pages } from "../../lib/office-legalsign.js";
 import { isAdvanceClaimStale } from "../../lib/hr.js";
 import { hireFlowOf } from "../../lib/hire-flow.js";
 import { readHandoffOffers, handoffFactsOf, handoffActorNames } from "../../lib/hire-handoff.js";
@@ -83,6 +84,19 @@ async function read(req, res, ctx) {
   const q = new URL(req.url, "http://localhost").searchParams;
   const sb = admin();
   const today = jstDate();
+  if (q.get("onboardingSheet") === "1") {
+    res.setHeader("Cache-Control","private, no-store");
+    try {
+      const [procedures,people] = await Promise.all([
+        pages(() => sb.from("gw_procedures").select("id,employee_id,status,target_on").eq("tenant_id",ctx.tenantId).eq("kind","onboarding").order("id")),
+        employees(sb,ctx.tenantId),
+      ]);
+      const onboarding = procedures.filter(p => !["cancelled","done"].includes(p.status) && people.has(p.employee_id))
+        .map(p => ({id:p.id,employeeId:p.employee_id,name:people.get(p.employee_id).name,
+          targetOn:p.target_on,employmentType:people.get(p.employee_id).employmentType}));
+      return json(res,200,{onboarding:onboarding.filter(p => p.employmentType !== "業務委託")});
+    } catch { return json(res,503,{hint:"入社予定一覧を取得できませんでした。"}); }
+  }
 
   // 氏名は埋め込み（employee:gw_employees(...)）では取らない。
   // 埋め込みは、権限や RLS の都合で黙って null になることがある。
@@ -396,6 +410,15 @@ async function employees(sb, tenantId) {
 // ---- 登録する --------------------------------------------------------------------
 async function create(req, res, ctx, user) {
   const body = await readJson(req);
+  if (body?.action === "startOnboardingSheet") {
+    const {resources,startOnboardingSheet,handleError} = await import("../../lib/office-contract-register.js");
+    try {
+      const r = resources();
+      const result = await startOnboardingSheet(admin(),r,ctx.tenantId,user.id,body.id);
+      if (result.created && !r.preview) await gwLog({tenantId:ctx.tenantId,actorId:user.id,action:"office.contract_register.startOnboardingSheet",target:"contract:"+result.id});
+      return json(res,200,result);
+    } catch (error) { return handleError(res,json,error); }
+  }
   const employeeId = body?.employeeId;
   const kind = body?.kind === "offboarding" ? "offboarding" : "onboarding";
   const targetOn = /^\d{4}-\d{2}-\d{2}$/.test(String(body?.targetOn || "")) ? body.targetOn : null;

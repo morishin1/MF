@@ -199,7 +199,12 @@
       drop.setAttribute("aria-label",r.party_name+(r.archived_at?" を一覧に戻す":" を一覧から削除"));
       drop.disabled=(!data.canFiles && (r.fileCount>0 || r.state==="sent" || r.preparing)) || (r.preparing && !r.myPreparation);names.append(drop);
       td(tr,names);const kind=td(tr,categories[r.category]);
-      if(onboarding(r))kind.append(node("br"),btn("入社チェック "+onboardingCount(r)+"/4",()=>openRow(r.id,"onboarding"),"cr-docbtn"));
+      if(onboarding(r) && !r.archived_at){
+        const sheet=node("a","入社チェック "+onboardingCount(r)+"/4","cr-docbtn");
+        sheet.href="/office/onboarding-checklist.html?"+new URLSearchParams({case:r.id});
+        sheet.addEventListener("click",e=>e.stopPropagation());
+        kind.append(node("br"),sheet);
+      }
       if(r.hr_agreed_at)kind.append(node("span","HR同意 "+agreementDate.format(new Date(r.hr_agreed_at)),"cr-hr-origin"));
       td(tr,stateCell(r));
       const date=td(tr,node("span",fmt(r.due_on),!r.archived_at&&overdue(r)?"cr-alert":!r.archived_at&&dueToday(r)?"cr-today":""),"cr-datecell");if(!r.due_on)date.textContent="未設定";

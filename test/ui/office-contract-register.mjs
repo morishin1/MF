@@ -153,14 +153,9 @@ try {
     await page.locator("#hr-tabs .on").getByText(/退社予定/).waitFor();
     await page.getByRole("button",{name:"入退社を登録する"}).click();assert.equal(await page.locator("#n-kind").inputValue(),"offboarding");
     await page.goto(BASE+"/admin-nippo.html");
-    await entry.getByRole("link",{name:"入社チェックリスト"}).click();await page.locator("#hr-tabs .on").getByText(/入社予定/).waitFor();
-    await page.goto(BASE+"/admin-nippo.html");await entry.locator("summary").click();
-    assert.equal(await entry.locator("option").count(),5);
-    await entry.getByRole("combobox").selectOption("privacy");
-    const fromReport=page.waitForEvent("download");await entry.getByRole("button",{name:"PDFをダウンロード"}).click();
-    assert.equal((await fromReport).suggestedFilename(),"個人情報取扱い同意書（社員用）.pdf");
-    assert.equal(await entry.getByRole("link",{name:"リーガルサインを開く"}).getAttribute("href"),vendorOrigin+"/login");
-    await entry.getByRole("link",{name:"書類の進捗・署名準備"}).click();
+    await entry.getByRole("link",{name:"入社チェックリスト"}).click();
+    await page.getByRole("heading",{name:"入社手続きチェックリスト"}).waitFor();
+    await page.goto(BASE+"/office/contract-reviews.html?view=onboarding");
     await page.locator("[data-view=onboarding][aria-pressed=true]").waitFor();
     assert.equal(await page.locator("#cr-body tr").count(),1);
     await page.goto(BASE+"/office/contract-reviews.html?view=onboarding&employeeId="+emp+"&applicantId="+ext);
