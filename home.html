@@ -448,8 +448,8 @@
     el("greet").textContent = "ホーム";
     el("greet-sub").textContent = (name ? name + "さん、" : "") + "今日の予定とタスクを確認しましょう。";
     window.HomeWeeklyFeedback?.load();
-    if (ctx.me?.gw?.employee?.id) window.MemberContractRegister.mount(document.getElementById("cr-member-home"));
-    if (ctx.me?.gw?.employee?.id) window.MemberContractHandoffs.mount(el("home-contract-handoffs"));
+    if (ctx.me?.gw?.employee?.id) window.MemberContractRegister?.mount(document.getElementById("cr-member-home"));
+    if (ctx.me?.gw?.employee?.id) window.MemberContractHandoffs?.mount(el("home-contract-handoffs"));
 
     // 社員名簿にまだ登録されていない場合は、その旨を出す（管理者の作業待ち）
     if (ctx.me?.gw?.available && !ctx.me?.gw?.employee) {

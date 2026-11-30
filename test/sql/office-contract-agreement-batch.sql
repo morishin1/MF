@@ -13,8 +13,8 @@ create table public.gw_hr_pdf_flows(id uuid primary key,tenant_id uuid,applicant
 create table public.gw_hr_pdf_docs(id uuid primary key,tenant_id uuid,flow_id uuid,kind text,response_mode text,response_action text,responded_at timestamptz,delivery_state text,superseded_at timestamptz,revoked_at timestamptz);
 create table public.gw_hr_offers(id uuid primary key,tenant_id uuid,applicant_id uuid,offer_type text,accepted_at timestamptz,accept_text text,sent_at timestamptz,declined_at timestamptz,revoked_at timestamptz,join_date date,contract_end_date date,formal_contract_required boolean);
 grant select on public.gw_hr_applicants,public.gw_hr_offers,public.gw_hr_pdf_docs,public.gw_hr_pdf_flows,public.gw_employees to service_role;
-\ir ../../supabase/migrations/20261129215750_office_contract_register.sql
-\ir ../../supabase/migrations/20261129225352_office_contract_case_controls.sql
+\ir ../../supabase/migrations/20261130010128_office_contract_register.sql
+\ir ../../supabase/migrations/20261130010129_office_contract_case_controls.sql
 
 -- An applicant with real consent before the migration, and one prepared Office row.
 insert into public.tenants values ('00000000-0000-4000-8000-000000000001');
@@ -24,8 +24,8 @@ insert into public.gw_hr_offers(id,tenant_id,applicant_id,offer_type,accepted_at
   select gen_random_uuid(),tenant_id,id,'part_time',now(),'上記の条件通知書の内容を確認し、この条件に同意します',now() from public.gw_hr_applicants;
 insert into public.gw_office_contract_cases(tenant_id,employee_id,party_name,category,title,note,due_on)
   select tenant_id,employee_id,name,'parttime','手入力の入社書類','担当者の記録','2026-12-05' from public.gw_hr_applicants;
-\ir ../../supabase/migrations/20261130000027_office_contract_hr_agreement.sql
-\ir ../../supabase/migrations/20261130000135_office_contract_bulk_edit.sql
+\ir ../../supabase/migrations/20261130010220_office_contract_hr_agreement.sql
+\ir ../../supabase/migrations/20261130010221_office_contract_bulk_edit.sql
 
 do $$
 declare

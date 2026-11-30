@@ -199,7 +199,7 @@
     .then((ctx) => { if (ctx) start(ctx); });
 
   async function start(ctx) {
-    if(ctx.me?.gw?.employee?.id) window.MemberContractRegister.mount(document.getElementById("cr-member-contracts"));
+    if(ctx.me?.gw?.employee?.id) window.MemberContractRegister?.mount(document.getElementById("cr-member-contracts"));
     MemberPortalNav.mount('contracts');
     MyDocumentsUI.mount({element:el('my-document-register'),view:'contracts',showPdf:({title,url})=>KPLayout.viewer({title,src:url})});
     if (!ctx.me?.gw?.employee) {

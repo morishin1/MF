@@ -369,7 +369,7 @@
   async function loggedIn() {
     // 共通メニュー（ホーム／入社準備／給与管理／設定・セキュリティ）と、ログイン・権限の確認
     const ctx = await KPLayout.init({ active: "onboarding", roles: ["member", "admin", "owner"] });
-    if (ctx) window.MemberContractRegister.mount(document.getElementById("cr-member-onboarding"));
+    if (ctx) window.MemberContractRegister?.mount(document.getElementById("cr-member-onboarding"));
     if (!ctx) return;
     try {
       data = await API.api(`/api/onboarding/start${TOKEN ? `?t=${encodeURIComponent(TOKEN)}` : ""}`);

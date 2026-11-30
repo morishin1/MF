@@ -83,7 +83,7 @@ begin
   assert not has_table_privilege('authenticated','gw_office_contract_review_roster','select')
     and not has_table_privilege('anon','gw_office_contract_reviews','select'), 'no direct client access';
 end $$;
-\ir ../../supabase/migrations/20261129213122_office_legalsign_handoffs.sql
+\ir ../../supabase/migrations/20261130010126_office_legalsign_handoffs.sql
 do $$
 declare
   t uuid:=gen_random_uuid(); other_t uuid:=gen_random_uuid(); emp uuid:=gen_random_uuid(); actor uuid:=gen_random_uuid();

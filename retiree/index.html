@@ -121,7 +121,7 @@
         try { me = await API.me(); } catch (e) { fail(e.hint || e.message || "読み込めませんでした"); return; }
         // 退職者ではない人は、ふだんの画面へ
         if (!me?.gw?.left) { location.replace("/home.html"); return; }
-        window.MemberContractRegister.mount(document.getElementById("cr-member-retiree"),true);
+        window.MemberContractRegister?.mount(document.getElementById("cr-member-retiree"),true);
         let r;
         try { r = await API.api("/api/retiree"); } catch (e) { fail(e.hint || e.message || "読み込めませんでした"); return; }
         el("rt-main").innerHTML = `
