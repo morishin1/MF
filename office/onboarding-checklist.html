@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+  <title>入社手続きチェックリスト | EIGHT OFFICE</title>
+  <link rel="icon" href="/img/logo.svg">
+  <link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap">
+  <link rel="stylesheet" href="/css/office-onboarding-checklist.css">
+</head>
+<body>
+<main id="sheet" class="wrap onboarding-sheet" hidden>
+  <header class="sheet-head">
+    <div><p><a class="sheet-back" href="/admin-nippo.html#join-leave-checklist" aria-label="株式会社エイト Office　勤怠・日報に戻る" title="勤怠・日報に戻る">株式会社エイト　Office</a></p><h1>入社手続きチェックリスト</h1></div>
+    <strong id="progress" aria-live="polite">完了 0 / 4</strong>
+  </header>
+  <div class="sheet-person">
+    <label>入社者<select id="person" aria-label="入社者" disabled><option value="">読み込み中…</option></select></label>
+    <label>入社日<input type="date" id="startDate" data-field="startDate" disabled></label>
+    <label>Office担当<input type="text" id="staff" data-field="staff" maxlength="80" autocomplete="off" disabled></label>
+  </div>
+  <p id="sheet-notice" role="status"></p>
+  <a id="roster-link" class="sheet-button screen" href="/admin-hr.html?tab=onboarding#hr-list-card" hidden>入社予定一覧を開く</a>
+  <button id="retry" class="screen" type="button" hidden>最新の内容を読み込む</button>
+  <section class="sheet-task">
+    <h2><label><input type="checkbox" data-field="nda" disabled>入社時秘密保持誓約書を説明し、締結を確認する</label></h2>
+    <p>本人用に確定した労働契約書と誓約書を、リーガルサインで同時に締結します。</p>
+    <div class="sheet-actions">
+      <button type="button" data-pdf="nda">誓約書をダウンロード</button>
+      <a id="legal" class="sheet-button primary" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">リーガルサインを開く ↗</a>
+    </div>
+    <details id="packet"><summary>労働契約書と誓約書を1つの送付用PDFにまとめる</summary>
+      <p id="packet-info"></p>
+      <div id="packet-editor" hidden>
+        <label id="source-label" hidden>登録済みの労働契約書<select id="source" aria-label="登録済みの労働契約書"></select></label>
+        <label>署名前の労働契約書（PDF）<input type="file" accept="application/pdf,.pdf" id="contract"></label>
+        <label>署名依頼の宛先<input type="email" id="recipient" maxlength="254" autocomplete="off"></label>
+        <button id="prepare" type="button">送付用PDFを準備</button>
+      </div>
+      <div class="packet-actions">
+        <button id="download-packet" type="button" hidden>送付用PDFをダウンロード</button>
+        <button id="record-sent" type="button" hidden>送付済みを記録</button>
+        <button id="release" type="button" hidden>送付準備を解除</button>
+      </div>
+      <p id="packet-status" role="status"></p>
+    </details>
+  </section>
+  <section class="sheet-task">
+    <h2><label><input type="checkbox" data-field="privacy" disabled>個人情報取扱い同意書の署名を確認する</label></h2>
+    <p>社員用の同意書を本人に渡し、署名済みの書類を確認します。</p>
+    <div class="sheet-actions"><button type="button" data-pdf="privacy">同意書をダウンロード</button></div>
+  </section>
+  <section class="sheet-task">
+    <h2><label><input type="checkbox" data-field="orientation" disabled>社内ルールと設備の使い方を説明する</label></h2>
+    <p>入社オリエンテーションで説明し、本人からの質問に答えたらチェックします。</p>
+  </section>
+  <section class="sheet-task">
+    <h2><label><input type="checkbox" id="collected" disabled>提出書類3点の記入を依頼し、回収を確認する</label></h2>
+    <p>keieiアカウントで本人専用のGoogleドライブフォルダを作り、共有を本人・社長・社労士に限定します。記入済みの3点は、本人にそのフォルダへ格納してもらいます。</p>
+    <label class="sheet-request"><input type="checkbox" data-field="requested" disabled>3点を説明し、記入を依頼した</label>
+    <div class="sheet-collection"><span>身元保証書</span><button type="button" data-pdf="guarantor" aria-label="身元保証書をダウンロード">用紙をダウンロード</button><label><input type="checkbox" data-field="guarantor" aria-label="身元保証書 回収済み" disabled>回収済み</label></div>
+    <div class="sheet-collection"><span>マイナンバー提供確認同意書</span><button type="button" data-pdf="number" aria-label="マイナンバー提供確認同意書をダウンロード">用紙をダウンロード</button><label><input type="checkbox" data-field="number" aria-label="マイナンバー提供確認同意書 回収済み" disabled>回収済み</label></div>
+    <div class="sheet-collection"><span>給与振込口座情報登録用紙</span><button type="button" data-pdf="bank" aria-label="給与振込口座情報登録用紙をダウンロード">用紙をダウンロード</button><label><input type="checkbox" data-field="bank" aria-label="給与振込口座情報登録用紙 回収済み" disabled>回収済み</label></div>
+  </section>
+  <footer class="sheet-foot"><span id="save-status" role="status" aria-live="polite"></span><div><button type="button" id="save" disabled>チェック状況を保存</button><button type="button" id="print" disabled>印刷・PDF保存</button></div></footer>
+</main>
+<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout.js?v=20261130register1"></script>
+<script type="module" src="/js/office-onboarding-checklist.js"></script>
+</body></html>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { counts,resources,memberResult,writeCase,writeBatch,editFields } from "../lib/office-contract-register.js";
+import { counts,resources,memberResult,writeCase,writeBatch,editFields,startOnboardingSheet } from "../lib/office-contract-register.js";
 import { createHandler as office } from "../api/office/contract-register.js";
 import { createHandler as member } from "../api/sign/contract-register.js";
 import { ymd } from "../lib/jst.js";
@@ -8,9 +8,9 @@ import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 
 const tenant=randomUUID(), employee=randomUUID(), actor=randomUUID(), other=randomUUID(), record=randomUUID();
 const r=resources(true), buckets=new Map(), rows=[], people=[{id:employee,tenant_id:tenant,user_id:actor,display_name:"テスト本人",email:"recipient@example.invalid"}];
-const onboardingTemplates=[];
+const onboardingTemplates=[], procedures=[];
 function table(name){
-  const records=name===r.table?rows:name==="gw_office_onboarding_templates"?onboardingTemplates:people;
+  const records=name===r.table?rows:name==="gw_office_onboarding_templates"?onboardingTemplates:name==="gw_procedures"?procedures:people;
   const filters={};let mode="read",input;
   const q={select(){return q;},eq(k,v){filters[k]=v;return q;},order(){return q;},update(v){mode="update";input=v;return q;},
     in(k,values){return Promise.resolve({data:structuredClone(records.filter(row=>match(row)&&values.includes(row[k])))});},
@@ -184,4 +184,25 @@ assert.deepEqual(output.getPages().map(p=>p.node.get(PDFName.of("TestPage")).dec
 await hiring("release",{confirmed:true});await hiring("reserve",{contractFileId:upload.fileId});
 assert.equal(hire.files.length,2);assert.equal(hire.sent_file_id,packetId);
 await hiring("sent",{confirmed:true});assert.equal(hire.state,"sent");assert.equal(hire.onboarding_checks.nda,false);
+// The dedicated sheet uses the same row and revision as the contract register.
+await hiring("onboardingSheet",{fields:{staff:"テスト担当",startDate:"2026-12-01",privacy:true}});
+assert.equal(hire.onboarding_checks.nda,false);assert.equal(hire.onboarding_checks.staff,"テスト担当");
+await assert.rejects(hiring("onboardingSheet",{fields:{startDate:"2026-02-30"}}),e=>e.status===400);
+await assert.rejects(hiring("onboardingSheet",{fields:{salary:123}}),e=>e.status===400);
+await assert.rejects(hiring("onboardingSheet",{fields:{privacy:false},revision:1}),e=>e.status===409);
+await assert.rejects(write("onboardingSheet",{fields:{orientation:true}}),e=>e.status===400);
+const withoutAccount=randomUUID(),procedureId=randomUUID();
+people.push({id:withoutAccount,tenant_id:tenant,display_name:"入社前テスト",employment_type:"アルバイト"});
+procedures.push({id:procedureId,tenant_id:tenant,employee_id:withoutAccount,kind:"onboarding",target_on:"2026-12-03",status:"not_started"});
+const start=()=>startOnboardingSheet(sb,r,tenant,actor,procedureId);
+const [firstSheet,repeatSheet]=await Promise.all([start(),start()]);
+assert.equal(firstSheet.id,repeatSheet.id);assert.equal(Number(firstSheet.created)+Number(repeatSheet.created),1);
+const secondHire=rows.find(row=>row.id===procedureId);assert.equal(secondHire.category,"parttime");assert.equal(secondHire.onboarding_checks.startDate,"2026-12-03");
+await assert.rejects(startOnboardingSheet(sb,r,randomUUID(),actor,procedureId),e=>e.status===404);
+const secondWrite=(action,fields)=>writeCase(sb,r,tenant,actor,{id:procedureId,revision:secondHire.revision,action,...fields},true);
+const secondFile=await secondWrite("prepareFile",info);buckets.set(secondFile.uploadUrl,new Blob([contract]));
+await secondWrite("attach",{...info,fileId:secondFile.fileId});secondHire.needs_signature=false;
+await assert.rejects(secondWrite("reserve",{contractFileId:secondFile.fileId}),e=>e.status===409);
+await secondWrite("reserve",{contractFileId:secondFile.fileId,confirmOnboardingSignature:true,recipient_email:"hire@example.invalid"});
+assert.equal(secondHire.needs_signature,true);assert.equal(secondHire.recipient_email,"hire@example.invalid");assert.equal(secondHire.state,"checking");
 console.log("Contract register: archive/restore, status edits, private LegalSign links, retained signed copies, recipient and tenant isolation, JST counts PASS");

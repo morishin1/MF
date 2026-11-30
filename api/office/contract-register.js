@@ -61,7 +61,7 @@ export function createHandler(deps={}) {
       const directory=await pages(()=>sb.from("gw_employees").select("id,display_name,email,user_id,status").eq("tenant_id",tenant).order("id"));
       return json(res,200,{summary,today,preview:r.preview,canFiles,
         people:directory.filter(p=>p.user_id).map(p=>({id:p.id,name:p.display_name,email:canFiles?p.email:null,status:p.status})),
-        rows:rows.map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
+        rows:(q.has("onboardingSheet")?rows.filter(row=>isOnboardingCase(row) && !row.archived_at):rows).map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
           recipient_email:canFiles?row.recipient_email:null,title:row.title,category:row.category,reference:row.reference,period_from:row.period_from,period_to:row.period_to,
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
           hr_agreed_at:row.hr_agreed_at||null,hr_applicant_id:row.hr_applicant_id||null,

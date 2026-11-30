@@ -1006,7 +1006,7 @@
     const tabs = hxTabsOf(p);
     if (!tabs.some(([k]) => k === hxState.tab)) hxState.tab = "basic";
     const next = items.find((i) => !i.done);
-    const contractQuery = new URLSearchParams({view:"onboarding"});
+    const contractQuery = new URLSearchParams({procedure:p.id});
     if (p.employeeId) contractQuery.set("employeeId",p.employeeId);
     if (p.hire?.handoff?.applicantId) contractQuery.set("applicantId",p.hire.handoff.applicantId);
 
@@ -1024,7 +1024,7 @@
             </div>
           </div>
           <div class="ops">
-            ${!off && p.employmentType !== "業務委託" ? `<a class="btn btn-secondary btn-sm" href="/office/contract-reviews.html?${esc(contractQuery.toString())}">入社書類・署名準備</a>` : ""}
+            ${!off && p.employmentType !== "業務委託" ? `<a class="btn btn-secondary btn-sm" href="/office/onboarding-checklist.html?${esc(contractQuery.toString())}">入社チェックリスト</a>` : ""}
             ${!off ? `<a class="btn btn-secondary btn-sm" href="onboarding.html?employeeId=${esc(p.employeeId)}" target="_blank" rel="noopener">本人・社労士と同じ画面を開く</a>
             <button class="btn btn-secondary btn-sm" onclick="editDate('${esc(p.id)}','${esc(p.targetOn || "")}')">日付を変える</button>` : ""}
             <button class="btn btn-secondary btn-sm" onclick="remind('${esc(p.id)}', this)">もう一度知らせる</button>
