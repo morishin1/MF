@@ -5,6 +5,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { gwLog } from "../../lib/gw-audit.js";
 import { ymd } from "../../lib/jst.js";
 import { validId, pages } from "../../lib/office-legalsign.js";
+import { isOnboardingCase, onboardingTemplate } from "../../lib/office-onboarding-forms.js";
 import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,officeDocumentLink,writeCase,writeBatch,handleError,problem } from "../../lib/office-contract-register.js";
 
 export function createHandler(deps={}) {
@@ -27,11 +28,18 @@ export function createHandler(deps={}) {
         }
         const result=await writeCase(sb,r,tenant,user.id,body,canFiles);
         if(body.action!=="prepareFile" && !r.preview) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register."+body.action,target:"contract:"+result.id,
-          detail:body.action==="state"?{state:body.state}:body.action==="legalLink"?{kind:body.kind,registered:!!body.url}:{fileId:body.fileId||null}});
+          detail:body.action==="onboardingCheck"?{key:body.key,checked:body.checked}:body.action==="state"?{state:body.state}:body.action==="legalLink"?{kind:body.kind,registered:!!body.url}:{fileId:body.fileId||null}});
         return json(res,200,result);
       }
       if(req.method!=="GET") return methodNotAllowed(res,["GET","POST"]);
       const q=new URL(req.url,"http://localhost").searchParams, today=ymd();
+      if(q.has("onboardingForm")) {
+        const form=await onboardingTemplate(sb,tenant,q.get("onboardingForm"));
+        res.statusCode=200;
+        res.setHeader("Content-Type","application/pdf");
+        res.setHeader("Content-Disposition","attachment; filename*=UTF-8''"+encodeURIComponent(form.filename));
+        return res.end(form.bytes);
+      }
       if(q.has("file") || q.get("legal")==="office") {
         if(!canFiles) problem(403,"契約書類を閲覧する権限が必要です。");
         if(!validId(q.get("case")) || (q.has("file") && !validId(q.get("file")))) problem(404,"書類が見つかりません。");
@@ -58,7 +66,8 @@ export function createHandler(deps={}) {
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
           hr_agreed_at:row.hr_agreed_at||null,hr_applicant_id:row.hr_applicant_id||null,
           note:row.note,revision:row.revision,archived_at:row.archived_at,hasOfficeLink:canFiles && !!row.legalsign_office_url,
-          hasSigningLink:canFiles && !!row.legalsign_signer_url,files:canFiles?row.files.map(fileInfo):[],fileCount:row.files.length,
+          hasSigningLink:canFiles && !!row.legalsign_signer_url,files:canFiles?row.files.map(f=>({...fileInfo(f),onboardingPacket:!!f.contractSourceId})):[],fileCount:row.files.length,
+          ...(isOnboardingCase(row)?{onboardingChecks:row.onboarding_checks||{}}:{}),
           preparing:!!row.prepared_by,myPreparation:row.prepared_by===user.id,sent_at:row.sent_at,sent_file_id:canFiles?row.sent_file_id:null}))});
     } catch(e) {return handleError(res,json,e);}
   };

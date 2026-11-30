@@ -6,14 +6,14 @@
 <link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/office-contract-register.css">
+<link rel="stylesheet" href="/css/office-contract-register.css?v=20261130checklist">
 </head><body>
 <main class="wrap cr-wrap">
 <header class="cr-head"><div><h1 class="kp-greet">契約管理台帳</h1><p id="cr-date"></p></div><div class="cr-actions"><a id="cr-portal" class="cr-external" href="https://client.vwsbiz.com/login" target="_blank" rel="noopener noreferrer">LegalSignを開く</a><button class="cr-primary" id="cr-add" type="button" disabled>＋ 対象を追加</button></div></header>
 <div class="cr-filters" id="cr-filters" role="group" aria-label="対応状況で絞り込む"></div>
 <div class="cr-tools"><label class="cr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="cr-search" type="search" aria-label="氏名・契約書名で検索" placeholder="氏名・契約書名で検索"></label>
 <label><select id="cr-category" aria-label="手続き区分で絞り込む"><option value="">すべての手続き</option></select></label>
-<span class="cr-muted" id="cr-result" role="status"></span></div>
+<span class="cr-muted" id="cr-result" role="status"></span><a id="cr-all-hires" href="?view=onboarding" hidden>入社対象を全員表示</a></div>
 <div id="cr-bulk-tools" class="cr-bulk-tools" role="group" aria-label="選択した契約の操作" hidden>
   <strong id="cr-picked" role="status"></strong>
   <button id="cr-edit-picked" type="button" class="cr-primary">一括更新</button>
@@ -50,6 +50,7 @@
 <header class="cr-dhead"><div><small id="cr-kicker"></small><h2 id="cr-title"></h2></div><button type="button" aria-label="閉じる" class="cr-x" id="cr-close">×</button></header>
 <div class="cr-dbody">
 <p id="cr-origin" hidden></p>
+<details id="cr-onboarding" hidden><summary id="cr-onboarding-summary">入社チェックリスト</summary><div id="cr-onboarding-work"></div></details>
 <form id="cr-form">
 <div id="cr-party-fields" hidden><label>対象者<select id="cr-person"></select></label><label id="cr-manual-label">氏名・法人名<input id="cr-name" maxlength="120" autocomplete="off"></label></div>
 <div class="cr-formgrid">
@@ -69,5 +70,5 @@
 <div id="cr-confirm" hidden><p id="cr-confirm-text"></p><div class="cr-actions"><button class="cr-primary" id="cr-confirm-yes" type="button"></button><button id="cr-confirm-no" type="button">戻る</button></div></div>
 <p id="cr-message" role="status" aria-live="polite"></p>
 </div></dialog>
-<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout-marketing.js"></script><script src="/js/office-contract-register.js"></script>
+<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout-marketing.js"></script><script src="/js/office-contract-register.js?v=20261130checklist"></script>
 </body></html>

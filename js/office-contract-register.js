@@ -6,8 +6,10 @@
   const categories={renewal:"雇用更新・条件変更",promotion:"正社員登用",original:"現契約の原本照合",onboarding:"入社",parttime:"アルバイト",return:"復職",corporation:"法人委託",contractor:"業務委託",ses:"自社雇用SES",offboarding:"退職手続き"};
   const renewals={unknown:"未定",yes:"更新あり",no:"更新なし",na:"対象外"};
   const states={new:"未着手",checking:"確認中",sent:"署名待ち",signed:"締結済み",done:"確認完了"};
-  const views={all:"全員",action:"優先確認",overdue:"期限超過",today:"本日期日",sent:"署名待ち",missing:"期日未設定",hr:"HR同意済み",closed:"完了",archived:"削除済み"};
-  const initial=new URLSearchParams(location.search).get("view");
+  const views={all:"全員",action:"優先確認",overdue:"期限超過",today:"本日期日",sent:"署名待ち",missing:"期日未設定",hr:"HR同意済み",onboarding:"入社チェック",closed:"完了",archived:"削除済み"};
+  const params=new URLSearchParams(location.search),initial=params.get("view");
+  const employeeId=params.get("employeeId"),applicantId=params.get("applicantId");
+  let scopedHire=initial==="onboarding" && Boolean(employeeId||applicantId), openHire=scopedHire;
   let view=Object.hasOwn(views,initial)?initial:"all", data, selected=null, busy=false, dirty=false, confirming=null, seq=0;
   const picked=new Map();
   let visibleRows=[], bulk=null;
@@ -20,10 +22,17 @@
   const norm=s=>String(s||"").normalize("NFKC").replace(/\s/g,"").toLowerCase();
   const fmt=d=>d?d.replaceAll("-","/"):"—";
   const done=r=>["signed","done"].includes(r.state);
+  const onboarding=r=>r && ["onboarding","parttime"].includes(r.category);
+  const collected=c=>["requested","guarantor","number","bank"].every(key=>c[key]===true);
+  function onboardingCount(r){
+    const c=r.onboardingChecks||{};
+    return [c.nda,c.privacy,c.orientation,collected(c)].filter(Boolean).length;
+  }
   const overdue=r=>!done(r) && r.due_on && r.due_on<data.today;
   const dueToday=r=>!done(r) && r.due_on===data.today;
   function matches(r,v) {
     if(r.archived_at || v==="archived") return !!r.archived_at && v==="archived";
+    if(v==="onboarding") return onboarding(r) && (!scopedHire || (r.employee_id ? r.employee_id===employeeId : !!applicantId && r.hr_applicant_id===applicantId));
     return v==="all" || (v==="action" && r.priority && !done(r)) || (v==="overdue" && overdue(r)) || (v==="today" && dueToday(r)) ||
       (v==="sent" && r.state==="sent") || (v==="missing" && !done(r) && !r.due_on) || (v==="hr" && !!r.hr_agreed_at) || (v==="closed" && done(r));
   }
@@ -166,7 +175,9 @@
   }
   function render(){
     $("filters").replaceChildren(...Object.entries(views).map(([v,label])=>{
-      const b=btn(label,()=>{view=v;const u=new URL(location.href);u.searchParams.set("view",v);history.replaceState(null,"",u);render();});
+      const b=btn(label,()=>{view=v;const u=new URL(location.href);u.searchParams.set("view",v);
+        if(v!=="onboarding"){scopedHire=false;u.searchParams.delete("employeeId");u.searchParams.delete("applicantId");}
+        history.replaceState(null,"",u);render();});
       b.dataset.view=v;b.setAttribute("aria-pressed",String(v===view));b.append(node("strong",personCount(data.rows.filter(r=>matches(r,v)))+"人"));return b;
     }));
     const q=norm($("search").value), cat=$("category").value;
@@ -179,7 +190,7 @@
       if(shown.get(id)!==revision){if(shown.has(id))changedSelection=true;picked.delete(id);}
     }
     if(changedSelection)feedback("別の担当者が更新した行の選択を解除しました。内容を確認して選び直してください。");
-    $("result").textContent=personCount(rows)+"人・"+rows.length+"件";
+    $("result").textContent=(scopedHire?"選択した対象者　":"")+personCount(rows)+"人・"+rows.length+"件";$("all-hires").hidden=!scopedHire;
     $("body").replaceChildren(...rows.map(r=>{
       const tr=node("tr");tr.addEventListener("click",()=>openRow(r.id));
       const n=btn(r.party_name,()=>openRow(r.id),"cr-name");n.title=r.title;
@@ -188,6 +199,7 @@
       drop.setAttribute("aria-label",r.party_name+(r.archived_at?" を一覧に戻す":" を一覧から削除"));
       drop.disabled=(!data.canFiles && (r.fileCount>0 || r.state==="sent" || r.preparing)) || (r.preparing && !r.myPreparation);names.append(drop);
       td(tr,names);const kind=td(tr,categories[r.category]);
+      if(onboarding(r))kind.append(node("br"),btn("入社チェック "+onboardingCount(r)+"/4",()=>openRow(r.id,"onboarding"),"cr-docbtn"));
       if(r.hr_agreed_at)kind.append(node("span","HR同意 "+agreementDate.format(new Date(r.hr_agreed_at)),"cr-hr-origin"));
       td(tr,stateCell(r));
       const date=td(tr,node("span",fmt(r.due_on),!r.archived_at&&overdue(r)?"cr-alert":!r.archived_at&&dueToday(r)?"cr-today":""),"cr-datecell");if(!r.due_on)date.textContent="未設定";
@@ -200,7 +212,7 @@
     }));
     if(!rows.length){
       const tr=node("tr"),emptyHr=view==="hr"&&!q&&!cat;
-      td(tr,emptyHr?"HRで本人の労働条件への同意が記録されると、ここに表示されます。":"該当する契約はありません。").colSpan=12;$("body").append(tr);
+      td(tr,scopedHire && !q && !cat?"この対象者の入社書類は未登録です。「＋ 対象を追加」から登録できます。":emptyHr?"HRで本人の労働条件への同意が記録されると、ここに表示されます。":"該当する契約はありません。").colSpan=12;$("body").append(tr);
     }
     renderPicked();
     $("date").textContent=fmt(data.today)+" 時点"+(data.preview?"　プレビュー":"");
@@ -212,6 +224,7 @@
     if(!Array.isArray(next.rows))throw Error("契約台帳を取得できません。");
     if(generation!==seq)return;
     data=next;render();$("retry").hidden=true;
+    if(openHire){openHire=false;if(visibleRows.length===1)openRow(visibleRows[0].id,"onboarding");}
   }
   async function refresh(){try{await load();}catch(e){$("result").textContent=e.hint||e.message||"取得できません。";$("retry").hidden=false;}}
   const person=id=>data.people.find(p=>p.id===id);
@@ -258,6 +271,62 @@
     openResource("case="+encodeURIComponent(r.id)+"&file="+encodeURIComponent(f.id)+(download?"&download=1":""));
   }
   const openOfficeLink=r=>openResource("case="+encodeURIComponent(r.id)+"&legal=office");
+  function drawOnboarding(r,expanded) {
+    const panel=$("onboarding"),work=$("onboarding-work");
+    panel.hidden=!onboarding(r);panel.open=expanded && !panel.hidden;work.replaceChildren();
+    if(panel.hidden)return;
+    $("onboarding-summary").textContent="入社手続きチェックリスト　"+onboardingCount(r)+"/4";
+    const checks=r.onboardingChecks||{};
+    function check(key,title){
+      const label=node("label",null,"cr-onboard-check"),input=node("input");input.type="checkbox";
+      input.checked=checks[key]===true;input.disabled=!!r.archived_at;
+      input.onchange=()=>{
+        const checked=input.checked;input.checked=!checked;
+        guard(()=>action("onboardingCheck",{key,checked},"チェック状況を保存しました。","onboarding"));
+      };
+      label.append(input,node("span",title));return label;
+    }
+    const form=(key,name)=>btn(name+"をダウンロード",async()=>{
+      try {
+        const { downloadOnboardingForm } = await import("/js/office-onboarding-download.js");
+        await downloadOnboardingForm(key,name);
+      } catch (error) { message(error.message); }
+    },"cr-docbtn");
+    function section(title){
+      const item=node("div",null,"cr-onboard-item");item.append(title);work.append(item);return item;
+    }
+    const nda=section(check("nda","入社時秘密保持誓約書を説明し、締結を確認した"));
+    nda.append(form("nda","入社時秘密保持誓約書"));
+    nda.append(node("p","本人用の労働契約書と誓約書をリーガルサインで同時に締結します。"));
+    if(data.canFiles && !r.archived_at){
+      if(r.preparing && r.myPreparation){
+        const f=r.files.find(f=>f.id===r.sent_file_id);
+        if(f)nda.append(btn("送付用PDFをダウンロード",()=>openFile(r,f,true)));
+      }else if(!done(r) && r.state!=="sent" && !r.preparing){
+        const contracts=r.files.filter(f=>f.kind==="document" && !f.onboardingPacket);
+        if(!contracts.length)nda.append(btn("労働契約書PDFを登録",()=>guard(()=>upload("document"))));
+        else if(r.needs_signature){
+          const select=node("select"),label=node("label","署名前の労働契約書");select.setAttribute("aria-label","誓約書と一緒に送る労働契約書");
+          if(contracts.length>1)select.append(option("","労働契約書を選択"));
+          for(const f of contracts)select.append(option(f.id,f.name));
+          label.append(select);nda.append(label,btn("契約書と誓約書の送付用PDFを準備",()=>guard(()=>{
+            if(!select.value){message("労働契約書を選んでください。");select.focus();return;}
+            const source=select.value;
+            showConfirm(r.party_name+" さんの「"+select.selectedOptions[0].textContent+"」に誓約書を追加して、送付する版を確定します。","送付用PDFを準備",()=>action("reserve",{contractFileId:source},"送付用PDFを準備しました。","sign"));
+          })));
+        }else nda.append(node("p","契約の「LegalSignで署名が必要」を選んで保存すると、送付用PDFを準備できます。"));
+      }
+      nda.append(r.hasOfficeLink?btn("LegalSignの書類を開く",()=>openOfficeLink(r)):portalLink("リーガルサインを開く"));
+    }
+    section(check("privacy","個人情報取扱い同意書の署名を確認した")).append(form("privacy","個人情報取扱い同意書_社員用"));
+    section(check("orientation","オリエンテーションで社内ルールと設備を説明した"));
+    const fourth=section(node("strong","提出書類3点の記入依頼・回収　"+(collected(checks)?"完了":"未完了")));
+    fourth.append(node("p","keieiアカウントで本人専用のGoogleドライブフォルダを作り、共有を本人・社長・社労士に限定します。本人に記入後の3点を格納してもらいます。"),
+      check("requested","3点を説明し、記入を依頼した"));
+    for(const [key,name] of [["guarantor","身元保証書"],["number","マイナンバー提供確認同意書"],["bank","給与振込口座情報登録用紙"]]){
+      const line=node("div",null,"cr-onboard-line");line.append(form(key,name),check(key,"回収済み"));line.querySelector("input").setAttribute("aria-label",name+" 回収済み");fourth.append(line);
+    }
+  }
   function upload(kind){
     const r=selected;
     const input=node("input");input.type="file";input.accept="application/pdf,.pdf";
@@ -333,6 +402,7 @@
     else{
       const f=r.files.find(f=>f.id===r.sent_file_id), email=r.recipient_email||person(r.employee_id)?.email;
       box.append(node("p","宛先　"+(email||"LegalSignで相手先のメールアドレスを確認してください。")));
+      if(f?.onboardingPacket)box.append(node("p","送付書類　"+f.name+"。LegalSignで労働契約書と誓約書の署名位置を設定してください。"));
       const line=node("div",null,"cr-actions");if(email)line.append(btn("宛先をコピー",()=>copy(email)));
       line.append(btn("書類名をコピー",()=>copy(r.title)));if(f)line.append(btn("送付用PDFを保存",()=>openFile(r,f,true)));
       line.append(r.hasOfficeLink?btn("LegalSignの書類を開く",()=>openOfficeLink(r)):portalLink("LegalSignを開く"));
@@ -344,7 +414,8 @@
   function openRow(id,section){
     selected=id?byId(id):null;if(id&&!selected)return;
     clearConfirm();message("");dirty=false;
-    const r=selected||{category:"renewal",renewal:"unknown",title:"",state:"new",needs_signature:false,priority:false};
+    const newHire=view==="onboarding";
+    const r=selected||{category:newHire?"onboarding":"renewal",renewal:"unknown",title:"",state:"new",needs_signature:newHire,priority:false};
     $("title").textContent=selected?r.party_name:"対象を追加";$("kicker").textContent=selected?categories[r.category]+"　"+r.title:"契約管理台帳";
     $("origin").hidden=!r.hr_agreed_at;
     if(r.hr_agreed_at){
@@ -352,9 +423,12 @@
       if(r.hr_applicant_id && ctx.me?.access?.recruit){const a=node("a","HRの応募記録");a.href="/hr/applicants.html?workspace=office&id="+encodeURIComponent(r.hr_applicant_id);$("origin").append(a);}
     }
     $("form").hidden=!!r.archived_at;$("party-fields").hidden=!!selected;$("documents").hidden=true;$("sign").hidden=true;$("link-area").hidden=true;$("legal-links").hidden=true;setForm(r);
+    drawOnboarding(selected,section==="onboarding" || (!section && newHire));
     if(selected){
       drawDocs(r,section==="proof");if(!r.archived_at)drawSigning(r);drawLinks(r,section==="legal-links");
-    }else{fillPeople($("person"),true);$("name").value="";$("manual-label").hidden=false;}
+    }else{fillPeople($("person"),true);$("name").value="";
+      if(scopedHire && person(employeeId))$("person").value=employeeId;
+      $("manual-label").hidden=!!$("person").value;}
     if(!$("dialog").open)$("dialog").showModal();
     if(section==="proof")section="documents";
     if(section&&!$(section).hidden)requestAnimationFrame(()=>$(section).scrollIntoView({block:"nearest"}));else $("dialog").scrollTop=0;
