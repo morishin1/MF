@@ -6,12 +6,17 @@
   const categories={renewal:"雇用更新・条件変更",promotion:"正社員登用",original:"現契約の原本照合",onboarding:"入社",parttime:"アルバイト",return:"復職",corporation:"法人委託",contractor:"業務委託",ses:"自社雇用SES",offboarding:"退職手続き"};
   const renewals={unknown:"未定",yes:"更新あり",no:"更新なし",na:"対象外"};
   const states={new:"未着手",checking:"確認中",sent:"署名待ち",signed:"締結済み",done:"確認完了"};
-  const views={all:"全員",action:"優先確認",overdue:"期限超過",today:"本日期日",sent:"署名待ち",missing:"期日未設定",closed:"完了",archived:"削除済み"};
+  const views={all:"全員",action:"優先確認",overdue:"期限超過",today:"本日期日",sent:"署名待ち",missing:"期日未設定",hr:"HR同意済み",closed:"完了",archived:"削除済み"};
   const initial=new URLSearchParams(location.search).get("view");
   let view=Object.hasOwn(views,initial)?initial:"all", data, selected=null, busy=false, dirty=false, confirming=null, seq=0;
+  const picked=new Map();
+  let visibleRows=[], bulk=null;
+  const agreementDate=new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Tokyo"});
   const option=(v,s)=>new Option(s,v);
   for(const [v,s] of Object.entries(categories)){ $("category").add(option(v,s)); $("kind").add(option(v,s)); }
   for(const [v,s] of Object.entries(renewals)) $("renew").add(option(v,s));
+  for(const [v,s] of Object.entries(renewals)) $("bulk-renew").add(option(v,s));
+  for(const [v,s] of Object.entries(states)) if(v!=="signed") $("bulk-state").add(option(v,s));
   const norm=s=>String(s||"").normalize("NFKC").replace(/\s/g,"").toLowerCase();
   const fmt=d=>d?d.replaceAll("-","/"):"—";
   const done=r=>["signed","done"].includes(r.state);
@@ -20,7 +25,7 @@
   function matches(r,v) {
     if(r.archived_at || v==="archived") return !!r.archived_at && v==="archived";
     return v==="all" || (v==="action" && r.priority && !done(r)) || (v==="overdue" && overdue(r)) || (v==="today" && dueToday(r)) ||
-      (v==="sent" && r.state==="sent") || (v==="missing" && !done(r) && !r.due_on) || (v==="closed" && done(r));
+      (v==="sent" && r.state==="sent") || (v==="missing" && !done(r) && !r.due_on) || (v==="hr" && !!r.hr_agreed_at) || (v==="closed" && done(r));
   }
   const personCount=rs=>new Set(rs.map(r=>r.person_key||r.employee_id||r.party_id)).size;
   const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
@@ -36,6 +41,82 @@
   }
   function feedback(text){$("feedback").textContent=text;$("feedback").hidden=!text;}
   function notifyChange(){try{localStorage.setItem("gw_contract_register_updated",String(Date.now()));}catch{}}
+  function renderPicked(){
+    const all=$("pick-all"),n=picked.size;
+    all.disabled=!visibleRows.length;all.checked=n>0 && n===visibleRows.length;all.indeterminate=n>0 && n<visibleRows.length;
+    $("bulk-tools").hidden=!n;$("picked").textContent=n+"件選択中";
+    $("edit-picked").hidden=view==="archived";$("archive-picked").textContent=view==="archived"?"一覧に戻す":"一覧から削除";
+    for(const input of $("body").querySelectorAll("input[data-pick]")){
+      input.checked=picked.has(input.dataset.pick);input.closest("tr").classList.toggle("cr-picked",input.checked);
+    }
+  }
+  function rowCheckbox(r){
+    const input=node("input");input.type="checkbox";input.dataset.pick=r.id;
+    input.setAttribute("aria-label",r.party_name+"「"+r.title+"」を選択");
+    input.addEventListener("click",e=>e.stopPropagation());
+    input.addEventListener("change",()=>{if(input.checked)picked.set(r.id,r.revision);else picked.delete(r.id);renderPicked();});
+    return input;
+  }
+  $("pick-all").onchange=()=>{
+    picked.clear();if($("pick-all").checked)for(const r of visibleRows)picked.set(r.id,r.revision);
+    renderPicked();
+  };
+  $("clear-picked").onclick=()=>{picked.clear();renderPicked();$("pick-all").focus();};
+  function bulkFields(){
+    const fields={};
+    if($("bulk-renew").value)fields.renewal=$("bulk-renew").value;
+    if($("bulk-state").value)fields.state=$("bulk-state").value;
+    if($("bulk-due-mode").value==="clear")fields.due_on=null;
+    if($("bulk-due-mode").value==="set")fields.due_on=$("bulk-date").value;
+    return fields;
+  }
+  function updateBulkForm(){
+    if(!bulk)return;
+    const edit=bulk.operation==="edit", fields=bulkFields(),setDate=$("bulk-due-mode").value==="set";
+    $("bulk-date-label").hidden=!setDate;$("bulk-date").required=edit&&setDate;
+    const sent=edit && fields.state==="sent";
+    $("bulk-sent-confirm").hidden=!sent;
+    let hint="";
+    if(!edit)hint=bulk.operation==="archive"?"選んだ行を台帳と期日の集計から外します。本人の署名リンクは解除され、署名済みの控えは残ります。LegalSignでの取り消しは別途行ってください。":
+      "保存されている状況と対応期日で台帳に戻します。本人用の署名URLは必要に応じて再登録してください。";
+    else if(fields.state==="done")hint="署名が不要で、確認したPDFが登録されている行を完了にできます。";
+    else if(["new","checking"].includes(fields.state) && bulk.rows.some(r=>r.state!==fields.state&&(r.state==="sent"||r.preparing||done(r))))hint="状況を戻す行では、署名待ちと本人用の署名URLが解除されます。";
+    $("bulk-hint").hidden=!hint;$("bulk-hint").textContent=hint;
+    $("bulk-apply").disabled=busy || (edit && (!Object.keys(fields).length || (setDate&&!fields.due_on) || (sent&&!$("bulk-sent-check").checked)));
+  }
+  function openBulk(operation){
+    if(busy||!picked.size)return;
+    const rows=visibleRows.filter(r=>picked.has(r.id));
+    bulk={operation,rows,items:rows.map(r=>({id:r.id,revision:picked.get(r.id)}))};
+    $("bulk-form").reset();$("bulk-fields").hidden=operation!=="edit";
+    for(const o of $("bulk-state").options)o.disabled=!data.canFiles&&["sent","done"].includes(o.value);
+    $("bulk-title").textContent={edit:"契約を一括更新",archive:"選んだ行を一覧から削除",restore:"選んだ行を一覧に戻す"}[operation];
+    $("bulk-apply").textContent=rows.length+"件を"+{edit:"更新する",archive:"削除する",restore:"一覧に戻す"}[operation];
+    $("bulk-count").textContent="対象　"+personCount(rows)+"人・"+rows.length+"件";
+    $("bulk-names").replaceChildren(...rows.map(r=>node("li",r.party_name+"　"+r.title)));
+    $("bulk-count").parentElement.open=false;updateBulkForm();$("bulk").showModal();
+    (operation==="edit"?$("bulk-renew"):$("bulk-cancel")).focus();
+  }
+  $("edit-picked").onclick=()=>openBulk("edit");
+  $("archive-picked").onclick=()=>openBulk(view==="archived"?"restore":"archive");
+  $("bulk-cancel").onclick=()=>{if(!busy)$("bulk").close();};
+  $("bulk").addEventListener("close",()=>{bulk=null;});
+  $("bulk").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+  $("bulk-form").oninput=updateBulkForm;
+  $("bulk-form").onsubmit=async e=>{
+    e.preventDefault();if(!bulk||busy||$("bulk-apply").disabled)return;
+    const {items,operation}=bulk,fields=operation==="edit"?bulkFields():{};
+    busy=true;$("bulk-apply").disabled=true;$("bulk-cancel").disabled=true;
+    let result, errorHint;
+    try{
+      result=await apiPost({action:"batch",operation,items,fields,confirmed:true});
+      picked.clear();notifyChange();
+    }catch(error){errorHint=error.hint||error.message||"保存結果を確認できませんでした。";}
+    finally{busy=false;$("bulk-cancel").disabled=false;$("bulk").close();}
+    await refresh();
+    const verb={edit:"更新しました。",archive:"削除しました。「削除済み」から戻せます。",restore:"一覧に戻しました。"}[operation];
+    feedback(errorHint||(result.changed?"選択した"+items.length+"件のうち"+result.changed+"件を"+verb:"選んだ契約はすべて指定した内容で登録されています。"));
+  };
   let quickAction=null;
   function askRow(r,title,description,label,perform) {
     if(busy)return;
@@ -92,15 +173,23 @@
     const rows=data.rows.filter(r=>matches(r,view) && (!cat||cat===r.category) &&
       (!q || norm(r.party_name+" "+r.title+" "+r.reference).includes(q)))
       .sort((a,b)=>rank(a)-rank(b) || (a.due_on||"9999").localeCompare(b.due_on||"9999") || a.party_name.localeCompare(b.party_name,"ja"));
+    visibleRows=rows;const shown=new Map(rows.map(r=>[r.id,r.revision]));
+    let changedSelection=false;
+    for(const [id,revision] of picked){
+      if(shown.get(id)!==revision){if(shown.has(id))changedSelection=true;picked.delete(id);}
+    }
+    if(changedSelection)feedback("別の担当者が更新した行の選択を解除しました。内容を確認して選び直してください。");
     $("result").textContent=personCount(rows)+"人・"+rows.length+"件";
     $("body").replaceChildren(...rows.map(r=>{
       const tr=node("tr");tr.addEventListener("click",()=>openRow(r.id));
       const n=btn(r.party_name,()=>openRow(r.id),"cr-name");n.title=r.title;
-      const names=node("div",null,"cr-name-actions");names.append(n);
+      const names=node("div",null,"cr-name-actions");names.append(rowCheckbox(r),n);
       const drop=btn(r.archived_at?"復元":"削除",()=>archiveRow(r),"cr-row-control");
       drop.setAttribute("aria-label",r.party_name+(r.archived_at?" を一覧に戻す":" を一覧から削除"));
       drop.disabled=(!data.canFiles && (r.fileCount>0 || r.state==="sent" || r.preparing)) || (r.preparing && !r.myPreparation);names.append(drop);
-      td(tr,names);td(tr,categories[r.category]);td(tr,stateCell(r));
+      td(tr,names);const kind=td(tr,categories[r.category]);
+      if(r.hr_agreed_at)kind.append(node("span","HR同意 "+agreementDate.format(new Date(r.hr_agreed_at)),"cr-hr-origin"));
+      td(tr,stateCell(r));
       const date=td(tr,node("span",fmt(r.due_on),!r.archived_at&&overdue(r)?"cr-alert":!r.archived_at&&dueToday(r)?"cr-today":""),"cr-datecell");if(!r.due_on)date.textContent="未設定";
       const docs=td(tr,btn(r.fileCount?r.fileCount+"件のPDF":(data.canFiles&&!r.archived_at?"PDFを登録":"未登録"),()=>openRow(r.id,"documents"),"cr-docbtn"));
       if(data.canFiles && (r.hasOfficeLink || (r.needs_signature && !r.archived_at)))docs.append("　",r.hasOfficeLink?btn("LegalSignの書類",()=>openOfficeLink(r),"cr-docbtn"):portalLink("LegalSign"));
@@ -109,7 +198,11 @@
       td(tr,renewals[r.renewal]);td(tr,r.reference||"—");td(tr,r.note||"—","cr-note-cell").title=r.note;
       return tr;
     }));
-    if(!rows.length){const tr=node("tr");td(tr,"該当する契約はありません。").colSpan=12;$("body").append(tr);}
+    if(!rows.length){
+      const tr=node("tr"),emptyHr=view==="hr"&&!q&&!cat;
+      td(tr,emptyHr?"HRで本人の労働条件への同意が記録されると、ここに表示されます。":"該当する契約はありません。").colSpan=12;$("body").append(tr);
+    }
+    renderPicked();
     $("date").textContent=fmt(data.today)+" 時点"+(data.preview?"　プレビュー":"");
     $("add").disabled=false;
   }
@@ -253,6 +346,11 @@
     clearConfirm();message("");dirty=false;
     const r=selected||{category:"renewal",renewal:"unknown",title:"",state:"new",needs_signature:false,priority:false};
     $("title").textContent=selected?r.party_name:"対象を追加";$("kicker").textContent=selected?categories[r.category]+"　"+r.title:"契約管理台帳";
+    $("origin").hidden=!r.hr_agreed_at;
+    if(r.hr_agreed_at){
+      $("origin").textContent="HRで労働条件に同意　"+agreementDate.format(new Date(r.hr_agreed_at));
+      if(r.hr_applicant_id && ctx.me?.access?.recruit){const a=node("a","HRの応募記録");a.href="/hr/applicants.html?workspace=office&id="+encodeURIComponent(r.hr_applicant_id);$("origin").append(a);}
+    }
     $("form").hidden=!!r.archived_at;$("party-fields").hidden=!!selected;$("documents").hidden=true;$("sign").hidden=true;$("link-area").hidden=true;$("legal-links").hidden=true;setForm(r);
     if(selected){
       drawDocs(r,section==="proof");if(!r.archived_at)drawSigning(r);drawLinks(r,section==="legal-links");
@@ -283,7 +381,8 @@
   $("add").onclick=()=>openRow(null);$("close").onclick=()=>{if(!busy)$("dialog").close();};
   $("dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
   $("search").oninput=()=>{if(data)render();};$("category").onchange=()=>{if(data)render();};$("retry").onclick=refresh;
-  window.addEventListener("focus",()=>{if(data&&!$("dialog").open)refresh();});
-  setInterval(()=>{if(data&&!document.hidden&&!$("dialog").open && new Date(Date.now()+9*3600000).toISOString().slice(0,10)!==data.today)refresh();},30000);
+  const idle=()=>data && !busy && !$("dialog").open && !$("bulk").open && !$("quick").open;
+  window.addEventListener("focus",()=>{if(idle())refresh();});
+  setInterval(()=>{if(idle()&&!document.hidden)refresh();},60000);
   await refresh();
 })();

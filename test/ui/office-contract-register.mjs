@@ -13,7 +13,8 @@ try {
     const rows=[{id,party_id:emp,employee_id:emp,party_name:"契約確認用",category:"renewal",title:"更新契約書",due_on:"2026-11-29",
       period_from:"2026-06-01",period_to:"2026-11-30",renewal:"yes",reference:"X-1",note:"テスト",needs_signature:true,
       state:"checking",priority:true,revision:1,files:[],fileCount:0},
-      {id:ext,party_id:ext,party_name:"外部契約先",category:"contractor",title:"委託契約",state:"new",renewal:"na",due_on:null,revision:1,files:[],fileCount:0}];
+      {id:ext,party_id:ext,party_name:"外部契約先",category:"contractor",title:"委託契約",state:"new",renewal:"na",due_on:null,revision:1,files:[],fileCount:0,
+        hr_applicant_id:ext,hr_agreed_at:"2026-11-29T15:10:00Z"}];
     const me={appRole:"owner",gw:{roles:["owner"],tenantId:"t",employee:{id:emp,status:"active"}},access:accessOf({roles:["owner"]})};
     const vendorOrigin="https://client.vwsbiz.com";
     const officeLink=vendorOrigin+"/contracts/test-office", signLink=vendorOrigin+"/sign/test-recipient";
@@ -31,7 +32,19 @@ try {
         if(url.searchParams.has("summary"))return reply({overdue:1,today:0,open:2});
         if(url.searchParams.get("legal")==="office")return reply({url:officeLink});
         if(route.request().method()==="GET")return reply({today,rows,people,preview:true,canFiles:true});
-        const b=route.request().postDataJSON();const row=rows.find(r=>r.id===b.id);
+        const b=route.request().postDataJSON();
+        if(b.action==="batch"){
+          assert.equal(b.confirmed,true);
+          if(b.items.some(i=>rows.find(r=>r.id===i.id)?.revision!==i.revision))return reply({hint:"別の担当者が更新しました。選び直してください。"},409);
+          for(const item of b.items){
+            const target=rows.find(r=>r.id===item.id);
+            if(b.operation==="edit")Object.assign(target,b.fields);
+            else target.archived_at=b.operation==="archive"?today:null;
+            target.revision++;
+          }
+          return reply({changed:b.items.length,selected:b.items.length});
+        }
+        const row=rows.find(r=>r.id===b.id);
         assert.equal(row.revision,b.revision);
         if(b.action==="save"){Object.assign(row,b);row.revision++;}
         if(b.action==="prepareFile")return reply({fileId:file,uploadUrl:BASE+"/register-test-upload"});
@@ -55,11 +68,38 @@ try {
     await page.locator("#office-review-link").click();await page.locator("#cr-result").getByText("1人・1件").waitFor();
     assert.equal(await page.locator("#cr-portal").getAttribute("href"),vendorOrigin+"/login");
     await page.locator("[data-view=all]").click();assert.equal(await page.locator("#cr-body tr").count(),2);
+    const all=page.getByRole("checkbox",{name:"表示中の契約をすべて選択"}), first=page.getByRole("checkbox",{name:"契約確認用「更新契約書」を選択"});
+    await first.check();assert.ok(await all.evaluate(e=>e.indeterminate));assert.equal(await page.locator("#cr-dialog").isVisible(),false);
+    await all.check();await page.locator("#cr-picked").getByText("2件選択中").waitFor();
+    await page.locator("[data-view=hr]").click();await page.locator("#cr-picked").getByText("1件選択中").waitFor();
+    assert.equal(await page.locator("#cr-body tr").count(),1);await page.getByText("HR同意 2026/11/30",{exact:true}).waitFor();
+    await page.locator("#cr-edit-picked").click();await page.locator("#cr-bulk-renew").selectOption("no");
+    await page.locator("#cr-bulk-due-mode").selectOption("set");await page.locator("#cr-bulk-date").fill("2026-12-08");
+    await page.locator("#cr-bulk-apply").click();await page.locator("#cr-feedback").getByText(/1件を更新しました/).waitFor();
+    assert.deepEqual(rows.map(r=>[r.renewal,r.due_on]),[["yes","2026-11-29"],["no","2026-12-08"]]);
+    await page.getByRole("button",{name:"外部契約先",exact:true}).click();
+    assert.equal(await page.locator("#cr-origin a").getAttribute("href"),"/hr/applicants.html?workspace=office&id="+ext);await page.locator("#cr-close").click();
+    await page.locator("[data-view=all]").click();await all.check();await page.locator("#cr-edit-picked").click();
+    assert.ok(await page.locator("#cr-bulk-apply").isDisabled());await page.locator("#cr-bulk-state").selectOption("sent");
+    assert.ok(await page.locator("#cr-bulk-apply").isDisabled());await page.locator("#cr-bulk-sent-check").check();
+    assert.ok(await page.locator("#cr-bulk-apply").isEnabled());await page.locator("#cr-bulk-cancel").click();
+    await page.locator("#cr-edit-picked").click();await page.locator("#cr-bulk-renew").selectOption("unknown");
+    rows[0].revision++;await page.locator("#cr-bulk-apply").click();await page.locator("#cr-feedback").getByText(/選び直してください/).waitFor();
+    assert.deepEqual(rows.map(r=>r.renewal),["yes","no"]);assert.equal(await first.isChecked(),false);await page.locator("#cr-clear-picked").click();
+    await all.check();await page.locator("#cr-edit-picked").click();await page.locator("#cr-bulk-renew").selectOption("unknown");
+    await page.locator("#cr-bulk-apply").click();await page.locator("#cr-feedback").getByText(/2件を更新しました/).waitFor();
+    assert.deepEqual(rows.map(r=>r.renewal),["unknown","unknown"]);
+    await all.check();await page.locator("#cr-archive-picked").click();await page.locator("#cr-bulk-apply").click();
+    await page.locator("#cr-result").getByText("0人・0件").waitFor();assert.ok(await all.isDisabled());
+    await page.locator("[data-view=archived]").click();await all.check();await page.locator("#cr-archive-picked").click();
+    await page.locator("#cr-bulk-apply").click();await page.locator("#cr-result").getByText("0人・0件").waitFor();await page.locator("[data-view=all]").click();
+    await all.check();await page.locator("#cr-search").fill("該当なし");assert.ok(await all.isDisabled());
+    await page.locator("#cr-search").fill("");assert.equal(await all.isChecked(),false);assert.equal(await page.locator("#cr-bulk-tools").isVisible(),false);
     const otherState=page.getByLabel("外部契約先 のステータス");
     await otherState.selectOption("checking");await page.getByText("外部契約先 の状況を「確認中」に変更しました。").waitFor();
     assert.equal(await otherState.inputValue(),"checking");
     await page.getByRole("button",{name:"外部契約先 を一覧から削除"}).click();
-    await page.locator("#cr-quick-cancel").click();assert.equal(rows[1].archived_at,undefined);
+    await page.locator("#cr-quick-cancel").click();assert.ok(!rows[1].archived_at);
     await page.getByRole("button",{name:"外部契約先 を一覧から削除"}).click();await page.locator("#cr-quick-ok").click();
     await page.locator("#cr-result").getByText("1人・1件").waitFor();
     assert.equal(await page.locator("[data-view=archived] strong").innerText(),"1人");

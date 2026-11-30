@@ -14,13 +14,34 @@
 <div class="cr-tools"><label class="cr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="cr-search" type="search" aria-label="氏名・契約書名で検索" placeholder="氏名・契約書名で検索"></label>
 <label><select id="cr-category" aria-label="手続き区分で絞り込む"><option value="">すべての手続き</option></select></label>
 <span class="cr-muted" id="cr-result" role="status"></span></div>
+<div id="cr-bulk-tools" class="cr-bulk-tools" role="group" aria-label="選択した契約の操作" hidden>
+  <strong id="cr-picked" role="status"></strong>
+  <button id="cr-edit-picked" type="button" class="cr-primary">一括更新</button>
+  <button id="cr-archive-picked" type="button">一覧から削除</button>
+  <button id="cr-clear-picked" type="button">選択解除</button>
+</div>
 <p id="cr-feedback" role="status" aria-live="polite" hidden></p>
 <div class="cr-grid" tabindex="0" aria-label="契約管理台帳・横スクロール可">
-<table><thead><tr><th scope="col">契約相手</th><th scope="col">手続き区分</th><th scope="col">状況</th><th scope="col">対応期日</th><th scope="col">契約書・署名</th><th scope="col">契約開始日</th><th scope="col">契約終了日</th><th scope="col">残り日数</th><th scope="col">通知期限日</th><th scope="col">更新有無</th><th scope="col">管理番号</th><th scope="col">備考</th></tr></thead><tbody id="cr-body"></tbody></table>
+<table><thead><tr><th scope="col"><label class="cr-col-pick"><input id="cr-pick-all" type="checkbox" aria-label="表示中の契約をすべて選択" disabled> 契約相手</label></th><th scope="col">手続き区分</th><th scope="col">状況</th><th scope="col">対応期日</th><th scope="col">契約書・署名</th><th scope="col">契約開始日</th><th scope="col">契約終了日</th><th scope="col">残り日数</th><th scope="col">通知期限日</th><th scope="col">更新有無</th><th scope="col">管理番号</th><th scope="col">備考</th></tr></thead><tbody id="cr-body"></tbody></table>
 </div>
 <p class="cr-foot">通知期限日は契約終了日の30日前です。対応期日を過ぎた未完了の人が「期限超過」に表示されます。</p>
 <button id="cr-retry" type="button" hidden>再読み込み</button>
 </main>
+<dialog id="cr-bulk" aria-labelledby="cr-bulk-title">
+<form class="cr-dbody" id="cr-bulk-form">
+  <h2 id="cr-bulk-title"></h2>
+  <details class="cr-pick-details"><summary id="cr-bulk-count"></summary><ul id="cr-bulk-names"></ul></details>
+  <div class="cr-formgrid" id="cr-bulk-fields">
+    <label>更新有無<select id="cr-bulk-renew"><option value="">変更しない</option></select></label>
+    <label>ステータス<select id="cr-bulk-state"><option value="">変更しない</option></select></label>
+    <label>対応期日<select id="cr-bulk-due-mode"><option value="">変更しない</option><option value="set">日付を指定</option><option value="clear">期日を解除</option></select></label>
+    <label id="cr-bulk-date-label" hidden>新しい対応期日<input id="cr-bulk-date" type="date"></label>
+  </div>
+  <p id="cr-bulk-hint" hidden></p>
+  <div class="cr-checks" id="cr-bulk-sent-confirm" hidden><label><input id="cr-bulk-sent-check" type="checkbox"> 対象の署名依頼をLegalSignで送付済みです</label></div>
+  <div class="cr-actions"><button id="cr-bulk-cancel" type="button">キャンセル</button><button id="cr-bulk-apply" class="cr-primary" type="submit">更新する</button></div>
+</form>
+</dialog>
 <dialog id="cr-quick" aria-labelledby="cr-quick-title">
   <h2 id="cr-quick-title"></h2><p id="cr-quick-info"></p>
   <div class="cr-actions"><button id="cr-quick-cancel" type="button">キャンセル</button><button id="cr-quick-ok" type="button" class="cr-primary"></button></div>
@@ -28,6 +49,7 @@
 <dialog id="cr-dialog" aria-labelledby="cr-title">
 <header class="cr-dhead"><div><small id="cr-kicker"></small><h2 id="cr-title"></h2></div><button type="button" aria-label="閉じる" class="cr-x" id="cr-close">×</button></header>
 <div class="cr-dbody">
+<p id="cr-origin" hidden></p>
 <form id="cr-form">
 <div id="cr-party-fields" hidden><label>対象者<select id="cr-person"></select></label><label id="cr-manual-label">氏名・法人名<input id="cr-name" maxlength="120" autocomplete="off"></label></div>
 <div class="cr-formgrid">

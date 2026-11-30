@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { counts,resources,memberResult,writeCase,editFields } from "../lib/office-contract-register.js";
+import { counts,resources,memberResult,writeCase,writeBatch,editFields } from "../lib/office-contract-register.js";
 import { createHandler as office } from "../api/office/contract-register.js";
 import { createHandler as member } from "../api/sign/contract-register.js";
 import { ymd } from "../lib/jst.js";
@@ -11,6 +11,7 @@ function table(name){
   const records=name===r.table?rows:people;
   const filters={};let mode="read",input;
   const q={select(){return q;},eq(k,v){filters[k]=v;return q;},order(){return q;},update(v){mode="update";input=v;return q;},
+    in(k,values){return Promise.resolve({data:structuredClone(records.filter(row=>match(row)&&values.includes(row[k])))});},
     insert(v){if(records.some(x=>x.id===v.id))return {error:{code:"23505"}};
       records.push({revision:1,files:[],...v});return {error:null};},
     async range(start,end){return {data:structuredClone(records.filter(match).slice(start,end+1))};},
@@ -18,7 +19,16 @@ function table(name){
   function match(row){return Object.entries(filters).every(([k,v])=>row[k]===v);}
   return q;
 }
-const sb={from:table,storage:{from(name){assert.equal(name,r.bucket);return {
+let syncCalls=0, batchCalls=0;
+const sb={from:table,async rpc(name,args){
+  if(name==="gw_office_sync_hr_contracts_preview"){assert.equal(args.p_tenant,tenant);syncCalls++;return {data:0};}
+  assert.equal(name,r.applyBatch);assert.equal(args.p_tenant,tenant);assert.equal(args.p_actor,actor);batchCalls++;
+  let changed=0;for(const item of args.p_items){
+    const row=rows.find(x=>x.tenant_id===tenant && x.id===item.id);assert.equal(row.revision,item.revision);
+    if(Object.keys(item.patch).length){Object.assign(row,item.patch);row.revision++;changed++;}
+  }
+  return {data:changed};
+},storage:{from(name){assert.equal(name,r.bucket);return {
   async createSignedUploadUrl(path){return {data:{signedUrl:path}};},async createSignedUrl(path){return {data:{signedUrl:"signed:"+path}};},
   async download(path){return {data:buckets.get(path)};},async remove(paths){paths.forEach(p=>buckets.delete(p));return {};},
 };}}};
@@ -75,6 +85,7 @@ async function readOffice(q=""){
 }
 assert.equal((await readOffice("?case="+record+"&legal=office")).url,officeUrl);
 assert.ok(!JSON.stringify(await readOffice()).includes(signerUrl));
+assert.equal(syncCalls,1);
 await assert.rejects(write("archive",{confirmed:false}),e=>e.status===400);
 await assert.rejects(write("archive",{confirmed:true,revision:1}),e=>e.status===409);
 await write("archive",{confirmed:true});
@@ -113,4 +124,28 @@ assert.equal(counts([{party_id:group,employee_id:employee,state:"checking"},{par
 const duplicate=[{party_id:group,employee_id:employee,state:"checking",due_on:"2026-11-29",archived_at:"2026-11-30"},
   {party_id:group,state:"checking",due_on:"2026-11-29"}];
 assert.equal(counts(duplicate,"2026-11-30").overdue,1);
+const second=randomUUID();
+await writeCase(sb,r,tenant,actor,{...fields,id:second,action:"create",party_name:"もう一人"},true);
+const batch=(operation,fields={},items=rows.map(({id,revision})=>({id,revision})),canFiles=true,useTenant=tenant)=>
+  writeBatch(sb,r,useTenant,actor,{operation,fields,confirmed:true,items},canFiles);
+const original=structuredClone(rows);
+for(const field of [{state:"signed"},{due_on:"2026-02-30"},{legalsign_signer_url:signerUrl},{employee_id:employee},{}])
+  await assert.rejects(batch("edit",field),e=>e.status===400);
+await assert.rejects(batch("edit",{state:"sent"}),e=>e.status===409);
+await assert.rejects(batch("edit",{state:"new"},undefined,false),e=>e.status===403);
+await assert.rejects(batch("archive",{},undefined,false),e=>e.status===403);
+await assert.rejects(batch("edit",{renewal:"no"},[{id:record,revision:1}]),e=>e.status===409);
+await assert.rejects(batch("edit",{renewal:"yes"},undefined,true,randomUUID()),e=>e.status===409);
+await assert.rejects(batch("edit",{renewal:"yes"},[rows[0],rows[0]]),e=>e.status===400);
+assert.equal(batchCalls,0);assert.deepEqual(rows,original);
+const currentItems=rows.map(({id,revision})=>({id,revision}));
+assert.deepEqual(await batch("edit",{renewal:"yes",due_on:"2026-12-09"}),{changed:2,selected:2});
+assert.deepEqual(rows.map(x=>[x.due_on,x.renewal]),[["2026-12-09","yes"],["2026-12-09","yes"]]);
+assert.equal(rows[0].signed_at,original[0].signed_at);assert.deepEqual(rows[0].files,original[0].files);
+await assert.rejects(batch("edit",{due_on:null},currentItems),e=>e.status===409);
+assert.deepEqual(await batch("edit",{renewal:"yes",due_on:"2026-12-09"}),{changed:0,selected:2});
+assert.equal((await batch("edit",{due_on:null},[rows[1]])).changed,1);
+assert.deepEqual(rows.map(x=>x.due_on),["2026-12-09",null]);
+assert.equal((await batch("archive")).changed,2);assert.equal(counts(rows).total,0);
+assert.equal((await batch("restore")).changed,2);assert.equal(counts(rows).total,2);
 console.log("Contract register: archive/restore, status edits, private LegalSign links, retained signed copies, recipient and tenant isolation, JST counts PASS");

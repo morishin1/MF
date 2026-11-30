@@ -5,7 +5,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { gwLog } from "../../lib/gw-audit.js";
 import { ymd } from "../../lib/jst.js";
 import { validId, pages } from "../../lib/office-legalsign.js";
-import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,officeDocumentLink,writeCase,handleError,problem } from "../../lib/office-contract-register.js";
+import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,officeDocumentLink,writeCase,writeBatch,handleError,problem } from "../../lib/office-contract-register.js";
 
 export function createHandler(deps={}) {
   const D={requireUser,gwContext,admin,resources,gwLog,...deps};
@@ -19,6 +19,12 @@ export function createHandler(deps={}) {
     try {
       if(req.method==="POST") {
         const body=await readJson(req);
+        if(body.action==="batch") {
+          const result=await writeBatch(sb,r,tenant,user.id,body,canFiles);
+          if(!r.preview && result.changed) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register.batch",target:"contract_register",
+            detail:{operation:body.operation,fields:Object.keys(body.fields||{}),ids:body.items.map(item=>item.id),changed:result.changed}});
+          return json(res,200,result);
+        }
         const result=await writeCase(sb,r,tenant,user.id,body,canFiles);
         if(body.action!=="prepareFile" && !r.preview) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register."+body.action,target:"contract:"+result.id,
           detail:body.action==="state"?{state:body.state}:body.action==="legalLink"?{kind:body.kind,registered:!!body.url}:{fileId:body.fileId||null}});
@@ -35,6 +41,12 @@ export function createHandler(deps={}) {
         if(q.get("legal")==="office") return json(res,200,officeDocumentLink(data));
         return json(res,200,await fileUrl(sb,r,data,q.get("file"),q.get("download")==="1"));
       }
+      // Preview imports confirmed HR facts into its own register without installing
+      // triggers on shared HR. The release migration handles consent at write time.
+      if(r.preview) {
+        const sync=await sb.rpc("gw_office_sync_hr_contracts_preview",{p_tenant:tenant});
+        if(sync.error) throw sync.error;
+      }
       const rows=await rowsOf(sb,r,tenant), summary=counts(rows,today);
       if(q.get("summary")==="1") return json(res,200,{...summary,todayDate:today});
       const personKey=personKeyOf(rows);
@@ -44,6 +56,7 @@ export function createHandler(deps={}) {
         rows:rows.map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
           recipient_email:canFiles?row.recipient_email:null,title:row.title,category:row.category,reference:row.reference,period_from:row.period_from,period_to:row.period_to,
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
+          hr_agreed_at:row.hr_agreed_at||null,hr_applicant_id:row.hr_applicant_id||null,
           note:row.note,revision:row.revision,archived_at:row.archived_at,hasOfficeLink:canFiles && !!row.legalsign_office_url,
           hasSigningLink:canFiles && !!row.legalsign_signer_url,files:canFiles?row.files.map(fileInfo):[],fileCount:row.files.length,
           preparing:!!row.prepared_by,myPreparation:row.prepared_by===user.id,sent_at:row.sent_at,sent_file_id:canFiles?row.sent_file_id:null}))});
