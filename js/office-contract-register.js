@@ -286,7 +286,12 @@
       };
       label.append(input,node("span",title));return label;
     }
-    const form=(key,name)=>btn(name+"をダウンロード",()=>API.downloadOnboardingForm(key,name).catch(e=>message(e.message)),"cr-docbtn");
+    const form=(key,name)=>btn(name+"をダウンロード",async()=>{
+      try {
+        const { downloadOnboardingForm } = await import("/js/office-onboarding-download.js");
+        await downloadOnboardingForm(key,name);
+      } catch (error) { message(error.message); }
+    },"cr-docbtn");
     function section(title){
       const item=node("div",null,"cr-onboard-item");item.append(title);work.append(item);return item;
     }

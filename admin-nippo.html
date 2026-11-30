@@ -310,7 +310,7 @@
   </details>
 </div>
 
-<script src="js/api-client.js?v=20261130checklist"></script>
+<script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
 <script src="js/layout.js?v=20261130register1"></script>
 <script>
@@ -370,11 +370,19 @@
         && String(ctx.me?.email || "").toLowerCase() === "s_morita@gw.8grp.co.jp";
       el("owner-feedback").classList.toggle("hidden", !owner);
       el("join-leave-checklist").classList.remove("hidden");
-      el("join-form-download").onclick=async function(){
-        const form=el("join-form"), status=el("join-form-status");this.disabled=true;status.textContent="取得中…";
-        try{await API.downloadOnboardingForm(form.value,form.selectedOptions[0].textContent);status.textContent="PDFのダウンロードを開始しました。";}
-        catch(e){status.textContent=e.message||"書式を保存できませんでした。";}
-        finally{this.disabled=false;}
+      el("join-form-download").onclick = async function () {
+        const form = el("join-form"), status = el("join-form-status");
+        this.disabled = true;
+        status.textContent = "取得中…";
+        try {
+          const { downloadOnboardingForm } = await import("/js/office-onboarding-download.js");
+          await downloadOnboardingForm(form.value, form.selectedOptions[0].textContent);
+          status.textContent = "PDFのダウンロードを開始しました。";
+        } catch (error) {
+          status.textContent = error.message || "書式を保存できませんでした。";
+        } finally {
+          this.disabled = false;
+        }
       };
       start();
     } });
