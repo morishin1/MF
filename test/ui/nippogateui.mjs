@@ -36,7 +36,7 @@ await page.route("**/api/**",route=>{
 });
 await page.goto(BASE+"/nippo.html");
 await page.locator("#f-work .np-item").first().waitFor();
-assert(await page.locator("#np-schedule-gate").isVisible(), "予定が0件なら案内を表示");
+assert(!await page.locator("#np-schedule-gate").isVisible(), "予定案内を日報入力から分離");
 assert(await page.locator("#write-card").isVisible(), "入力欄を表示");
 assert(await page.locator("#np-submit-top").getAttribute("data-can-submit") === "true", "予定が0件でも提出可");
 assert(!await page.locator("#np-schedule-gate").evaluate(el => el.open), "予定案内は必要なときに開く");
@@ -55,6 +55,7 @@ async function submit(count, button) {
 }
 await submit(1, "#np-submit-top");
 allow = true;
+await page.locator("#tab-plan").click();
 await page.locator("#np-submit-recheck").click();
 await page.locator("#np-schedule-gate").waitFor({state:"hidden"});
 assert(await page.locator("#np-submit-top").getAttribute("data-can-submit") === "true", "予定登録後も提出可");
