@@ -95,12 +95,8 @@ const dialog = page => page.locator("#cal-duplicate");
 const field = (page, name) => dialog(page).locator('[name="' + name + '"]');
 const submit = page => dialog(page).locator('button[type="submit"]');
 async function copyFromDetail(page, id = "copy-source") {
-  await page.locator('.oc-grid [data-cal-event-id="' + id + '"]').click();
-  // 月間表示からはまず当日の全件一覧が出るため、対象の予定名を押して個別詳細へ。
-  const target = own.find(item => item.id === id);
-  if (!target) throw new Error("コピー元が見つかりません: " + id);
-  await page.locator('.cal-drawer .cal-event-title[onclick*="' + id + '"]').first().click();
-  await page.locator(".cal-drawer").getByRole("button", { name: "複製する", exact: true }).click();
+  await page.locator('#cal-grid [data-cal-event-id="' + id + '"]:visible').click();
+  await page.locator("#cal-form-copy").click();
   await dialog(page).waitFor({ state: "visible" });
 }
 async function cancel(page) {
@@ -205,7 +201,7 @@ try {
     category: "other", allDay: false, startsAt: "2026-11-07T09:15:00+09:00", endsAt: "2026-11-08T10:45:00+09:00", visibility: "shared", plannedQuantity: 0, plannedQuantityUnit: "件" });
   check(created.method === "POST", "編集後の内容と日付を新規POSTの許可項目だけで保存");
   assert.deepEqual(own.slice(0, 2), originals);
-  check(await page.locator('.oc-grid [data-cal-event-id="copy-created-1"]').count() === 1, "複製先の日付へ移動して新しい予定を表示");
+  check(await page.locator('#cal-grid [data-cal-event-id="copy-created-1"]:visible').count() === 1, "複製先の日付へ移動して新しい予定を表示");
   check(mutations.length === 1, "保存と一覧再取得で二重登録しない");
   check(await page.evaluate(() => document.body.style.overflow !== "hidden"), "保存後も本文スクロールを復元");
 

@@ -34,11 +34,11 @@ const check = (c, m) => { if (!c) { console.log("NG:", m); bad++; } else console
 // 「0項目なので全部OK」という、いちばん困る通り方をする
 const src = readFileSync(join(ROOT, "js/layout.js"), "utf8");
 
-function tableOf(name, endMark) {
-  const from = src.indexOf(`const ${name} = [`);
-  const to = src.indexOf(endMark, from);
+function tableOf(name, endMark, source = src) {
+  const from = source.indexOf(`const ${name} = [`);
+  const to = source.indexOf(endMark, from);
   if (from < 0 || to < 0) throw new Error(`${name} を読めません`);
-  const body = src.slice(from + `const ${name} = `.length, to);
+  const body = source.slice(from + `const ${name} = `.length, to);
   // 最後の ]; までを式として評価する
   const expr = body.slice(0, body.lastIndexOf("];") + 1);
   // eslint-disable-next-line no-new-func
@@ -124,6 +124,12 @@ console.log("\n— メンバー —");
   check(MEMBER_NAV.length === 5, `スマホの下タブは5つ（いま ${MEMBER_NAV.length}）`);
 
 // ---- 入社準備中のメニュー --------------------------------------------------------
+const marketingLayout = readFileSync(join(ROOT, "js/layout-marketing.js"), "utf8");
+for (const [variant, source] of [["通常", src], ["業務", marketingLayout]]) {
+  const keys = tableOf("MEMBER_SIDE_NAV", "\n  /**", source).filter(n => !n.section).slice(0, 7).map(n => n.key);
+  check(keys.join("/") === "timecard/schedule/nippo/messages/notices/career/mypage", variant + "のメニュー順");
+}
+
 // 入社前の人には、通常メンバー向けの機能を並べない。ホーム／入社準備／給与管理／設定・セキュリティ の4つだけ。
 // 行き先は、入社準備中に開いている画面（lib/stages.js ALLOWED.preparing）だけ。開けない画面への入口は置かない
 {
@@ -297,7 +303,7 @@ console.log("\n— 見出しとまとまりの名前 —");
 console.log("\n— メニュー名 —");
 for (const n of [...adminItems, ...memberItems]) {
   if (!n.label) continue;
-  check(n.label.length <= 9, `「${n.label}」（${n.label.length}字）`);
+  check(n.label.length <= (n.key === "schedule" ? 10 : 9), `「${n.label}」（${n.label.length}字）`);
 }
 
 console.log(bad ? `\n${bad} 件 NG` : "\n左メニューの形は、決めたとおりです");

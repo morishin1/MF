@@ -29,6 +29,7 @@ await page.route("**/api/**",route=>{
 });
 try{
   await page.goto(BASE+"/calendar.html");
+  await page.locator("#view-month").click();
   await page.locator(".oc-grid .cal-date").first().waitFor({timeout:15000});
   const cell=page.locator('.oc-grid .cal-date[data-date="'+date+'"]');
   if(!await cell.isVisible())throw Error("本日の日付セルがありません");
@@ -39,9 +40,7 @@ try{
   if(!(await page.locator(".cal-drawer").innerText()).includes("その日の予定5"))throw Error("省略された5件目が見えない");
   await page.locator(".cal-drawer-close").first().click();
   await cell.locator(".cal-event").first().click();
-  if(await page.locator(".cal-drawer .oc-card").count()!==5)throw Error("予定名クリックが詳細1件に戻っている");
-  await page.locator(".cal-drawer .cal-event-title").first().click();
-  if(await page.locator(".cal-drawer .cal-detail-list").count()!==1)throw Error("一覧から個別詳細を開けない");
+  if(!await page.locator("#cal-edit").isVisible())throw Error("予定名から編集を直接開けない");
   if(errors.length)throw Error("ブラウザエラー: "+errors.join("; "));
 }finally{await br.close();}
-console.log("PASS 月カレンダー：日付／予定名→省略なし5件表示→個別詳細");
+console.log("PASS 月カレンダー：日付から全件表示、予定名から直接編集");

@@ -86,7 +86,7 @@ assert(!mine.includes('["work", "meeting", "visit", "private", "other"]'),"私�
 assert(team.includes('.eq("source", "self")'),"本人が入力した業務予定のみ共有");
 assert(team.includes('.neq("category", "private")'),"過去の私用予定を除外");
 assert(!team.includes('.neq("employee_id", ctx.employee.id)'),"社員全員（本人を含む）を対象にする");
-assert(!team.includes('.neq("visibility", "private")'),"旧非公開の業務予定も見える");
+assert(team.includes('.in("visibility", ["shared", "busy"])'),"非公開の業務予定を全員表示から除外");
 assert(view.includes('API.teamSchedule('),"社員一覧は同一APIから取得する");
 assert(nippo.includes('await loadNextPlan()'),"日報で翌営業日の予定を読む");
 assert(nippo.includes('signature !== nextPlanReviewedSignature'),"提出前チェックを要求");

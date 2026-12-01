@@ -393,4 +393,40 @@ await test("GET unavailable selected original fails closed rather than inventing
   const r=await call('GET');assert.equal(r.statusCode,503);assert.equal(r.body.error,'report_read_unavailable');noWrites();
 });
 
+await test("予定・タスクの完了は提出時の本人データで固定される", async () => {
+  rows.gw_calendar_events[0].work_status="done";
+  rows.gw_tasks.push({id:id(50),tenant_id:T1,assignee_id:E1,title:"実施予定のタスク",status:"done",is_template:false,
+    planned_starts_at:DAY+"T11:00:00+09:00",planned_ends_at:DAY+"T12:00:00+09:00",calendar_visibility:"shared"});
+  const first=await call("GET");
+  assert.deepEqual(first.body.scheduledWork.items.map(x=>x.schedule_work_status),["done","done"]);
+  const saved=await call("POST",postBody([linked(1,{schedule_work_status:"todo"}),linked(50,{schedule_work_status:"todo"})]));
+  assert.equal(saved.statusCode,200);
+  assert.deepEqual(savedRow().work_items.map(x=>x.schedule_work_status),["done","done"]);
+  assert.equal(savedRow().work_items[1].schedule_ref_kind,"task");
+  rows.gw_tasks[0].status="todo";
+  const resubmitted=await call("POST",postBody([linked(1),linked(50)]));
+  assert.equal(resubmitted.statusCode,200);
+  assert.equal(savedRow().work_items[1].schedule_work_status,"done");
+});
+const { default: teamHandler } = await import(at("api/schedule/team.js"));
+await test("全員の予定は非公開を除外し、時刻共有から件名と場所を除く", async () => {
+  rows.gw_calendar_events=[
+    event(1,{visibility:"private",title:"非公開の件名"}),
+    event(2,{visibility:"busy",title:"時刻だけの件名",location:"時刻だけの場所"}),
+    event(3,{visibility:"shared",title:"共有する予定"}),
+  ];
+  rows.gw_tasks=[
+    {id:id(50),tenant_id:T1,assignee_id:E1,title:"非公開タスク",status:"todo",is_template:false,
+      planned_starts_at:DAY+"T11:00:00+09:00",planned_ends_at:DAY+"T12:00:00+09:00",calendar_visibility:"private"},
+    {id:id(51),tenant_id:T1,assignee_id:E1,title:"時刻だけのタスク",status:"todo",is_template:false,
+      planned_starts_at:DAY+"T13:00:00+09:00",planned_ends_at:DAY+"T14:00:00+09:00",calendar_visibility:"busy"},
+  ];
+  const qs=new URLSearchParams({from:DAY+"T00:00:00+09:00",to:DAY+"T23:59:59+09:00",work:"1"});
+  const r=await call("GET",undefined,"&"+qs,teamHandler);
+  assert.equal(r.statusCode,200);
+  assert.deepEqual(r.body.events.map(x=>x.title),["予定あり","共有する予定","予定あり"]);
+  assert.ok(r.body.events.filter(x=>x.visibility==="busy").every(x=>x.location===null&&x.category===null));
+  noWrites();
+});
+
 console.log(`${pass} nippo schedule API checks passed (mock auth/DB; no real RLS or browser verification)`);

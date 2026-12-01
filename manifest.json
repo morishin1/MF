@@ -3,7 +3,7 @@
   "short_name": "エイト",
   "description": "日報・スケジュール・申請・社内情報。1日3回の声かけで仕事のリズムを作ります。",
   "lang": "ja",
-  "start_url": "/home.html",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",

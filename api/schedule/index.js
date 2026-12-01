@@ -23,6 +23,7 @@ import { requireUser } from "../../lib/auth.js";
 import { gwContext } from "../../lib/gw.js";
 import { userClient, admin } from "../../lib/supabase.js";
 import { fetchExternalEvents, pushEvent, unpushEvent, linkStatus } from "../../lib/google-link.js";
+import { CALENDAR_VISIBILITIES, plannedTasks } from "../../lib/calendar-work.js";
 import { prepareCalendarBatch } from "../../lib/schedule-batch.js";
 import {
   CALENDAR_QUANTITY_COLUMNS, readCalendarQuantity, normalizeCalendarQuantity,
@@ -31,7 +32,7 @@ import {
 
 const FIELDS =
   "id, title, body, location, category, all_day, starts_at, ends_at, created_at, " +
-  "visibility, source, gcal_event_id, gcal_synced_at";
+  "visibility, source, gcal_event_id, gcal_synced_at, updated_at";
 
 // 予定表は業務専用。私用・非公開の予定は新規登録させない。
 const CATEGORIES = ["work", "meeting", "visit", "other"];
@@ -50,7 +51,7 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     if (new URL(req.url, "http://localhost").searchParams.get("view") === "home") return homeEvents(req, res, ctx);
-    return list(req, res, ctx);
+    return list(req, res, ctx, user.id);
   }
   if (req.method === "POST") {
     const body = await readJson(req);
@@ -133,22 +134,23 @@ async function bulkWorkStatus(req, res, ctx, body) {
 }
 
 // ---- 一覧 -------------------------------------------------------------------
-async function list(req, res, ctx) {
+async function list(req, res, ctx, userId) {
   const q = new URL(req.url, "http://localhost").searchParams;
   const from = q.get("from");
   const to = q.get("to");
   if (!from || !to) return json(res, 400, { error: "invalid_query", required: ["from", "to"] });
 
   const sb = userClient(req);
+  const work = q.get("work") === "1";
 
   // どれも空振り（未適用の環境、連携なし）でも画面は出したいので
   // 個別に握りつぶし、取れたものだけ返す
-  const [calendar, bookings, tasks, external] = await Promise.all([
+  const [calendar, bookings, tasks, external, planned] = await Promise.all([
     readCalendarQuantity(columns => sb.from("gw_calendar_events")
       .select(columns)
       .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id)
       .gte("starts_at", from).lt("starts_at", to)
-      .order("starts_at").limit(500), FIELDS),
+      .order("starts_at").limit(500), work ? FIELDS + ", work_status, completed_at" : FIELDS),
 
     sb.from("gw_bookings")
       .select("id, title, starts_at, ends_at, status, space:gw_spaces(code, name)")
@@ -169,6 +171,7 @@ async function list(req, res, ctx) {
     // 本人が連携していれば、その人の Google カレンダーも一緒に取る。
     // 連携が切れていても error を添えて返すだけで、画面は出す
     fetchExternalEvents(ctx.employee.id, { from, to }),
+    work ? plannedTasks(sb, ctx.tenantId, { from, to, employeeId: ctx.employee.id, limit: 301 }) : null,
   ]);
 
   return json(res, 200, {
@@ -176,6 +179,12 @@ async function list(req, res, ctx) {
     eventsStatus: calendar.error ? "unavailable" : "available",
     quantityAvailable: calendar.quantityAvailable,
     bookings, tasks, external, googleLink: await linkStatus(ctx.employee.id),
+    ...(work ? {
+      plannedTasks: (planned?.data || []).slice(0, 300).map(({ created_by, ...item }) => ({
+        ...item, byMe: created_by === userId,
+      })),
+      plannedTasksState: planned?.error ? "unavailable" : planned?.data?.length > 300 ? "incomplete" : "available",
+    } : {}),
   });
 }
 
@@ -233,17 +242,18 @@ async function update(req, res, ctx) {
   const write = await quantityWrite(req, ctx, [row.value]);
   if (write.error) return json(res, 503, write.error);
 
-  const { data, error } = await userClient(req)
-    .from("gw_calendar_events")
+  let query = userClient(req).from("gw_calendar_events")
     .update({ ...write.rows[0], updated_at: new Date().toISOString() })
     .eq("id", body.id)
     .eq("tenant_id", ctx.tenantId)
-    .eq("employee_id", ctx.employee.id)
-    .select(write.fields)
-    .maybeSingle();
+    .eq("employee_id", ctx.employee.id);
+  if (body.expectedUpdatedAt) query = query.eq("updated_at", body.expectedUpdatedAt);
+  const { data, error } = await query.select(write.fields).maybeSingle();
   if (isCalendarQuantityMissing(error)) return json(res, 503, quantityUnavailable());
   if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_update_failed", detail: error.message });
-  if (!data) return json(res, 404, { error: "event_not_found" });
+  if (!data) return body.expectedUpdatedAt
+    ? json(res, 409, { error: "event_changed", hint: "予定が変更されました。画面を開き直してください" })
+    : json(res, 404, { error: "event_not_found" });
 
   // 既に書き出してある予定を直したら、向こうも合わせる。
   // ここを手動にすると、社内とGoogleで中身が違う状態が静かに残る
@@ -355,12 +365,15 @@ function normalize(body, { partial = false } = {}) {
     v.category = body.category;
   }
 
-  // 古い画面・外部クライアントから private / busy が送られても公開漏れを作らない。
-  // 更新時も業務予定は常に shared。既存の「私用」は category の検証で弾く。
-  if (has("visibility") && body.visibility !== "shared") {
-    return { error: "invalid_visibility", hint: "仕事の予定は全社員に共有されます" };
+  // 日時や件名だけの編集で、既存の公開範囲を変更しない。
+  if (has("visibility")) {
+    if (!CALENDAR_VISIBILITIES.includes(body.visibility)) {
+      return { error: "invalid_visibility", hint: "公開範囲を確認してください" };
+    }
+    v.visibility = body.visibility;
+  } else if (!partial) {
+    v.visibility = "shared";
   }
-  v.visibility = "shared";
 
   if (!partial || has("startsAt") || has("endsAt")) {
     const s = new Date(body.startsAt);

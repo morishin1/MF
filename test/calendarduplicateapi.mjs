@@ -75,7 +75,7 @@ user = null; await post();
 assert.equal(inserted.length, count);
 console.log("ok missing membership, employee or authentication cannot create a copy");
 user = { id: "user" }; ctx = { tenantId: "current-tenant", employee: { id: "current-member" } };
-for (const change of [{ category: "private" }, { visibility: "private" }, { startsAt: "bad" }, { title: "" }]) {
+for (const change of [{ category: "private" }, { visibility: "unknown" }, { startsAt: "bad" }, { title: "" }]) {
   assert.equal((await post({ ...body, ...change })).status, 400);
 }
 assert.equal(inserted.length, count);
