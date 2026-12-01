@@ -25,11 +25,12 @@ const add = (t, c) => {
   cols.get(t).add(c);
 };
 
-const sql = readdirSync(join(ROOT, "db"))
-  .filter((f) => f.endsWith(".sql") && f !== "000_install_fresh.sql" && f !== "check_status.sql")
+const readSql = dir => readdirSync(join(ROOT, dir))
+  .filter(f => f.endsWith(".sql") && f !== "000_install_fresh.sql" && f !== "check_status.sql")
   .sort()
-  .map((f) => readFileSync(join(ROOT, "db", f), "utf8"))
+  .map(f => readFileSync(join(ROOT, dir, f), "utf8"))
   .join("\n");
+const sql = readSql("db");
 
 for (const m of sql.matchAll(
   /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\s*\);/gi)) {
@@ -58,6 +59,12 @@ for (const m of sql.matchAll(/alter\s+table\s+(?:public\.)?(\w+)([^;]*);/gi)) {
 for (const m of sql.matchAll(
   /alter\s+table\s+(?:public\.)?(\w+)\s+rename\s+column\s+(\w+)\s+to\s+(\w+)/gi)) {
   add(m[1], m[3]);
+}
+
+// 新しい Supabase マイグレーションで、既存チェック対象の表に加わった列。
+for (const m of readSql("supabase/migrations").matchAll(/alter\s+table\s+(?:public\.)?(\w+)([^;]*);/gi)) {
+  if (!cols.has(m[1])) continue;
+  for (const c of m[2].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?(\w+)/gi)) add(m[1], c[1]);
 }
 
 /**

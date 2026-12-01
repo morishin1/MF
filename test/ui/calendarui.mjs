@@ -11,7 +11,7 @@ const own=[{id:"a",title:"営業アタック",location:"社内",category:"work",
   starts_at:start,ends_at:end,employee_id:"emp1"}];
 const team=[{id:"b",title:"会社MTG",location:"本社",category:"meeting",allDay:false,visibility:"shared",
   startsAt:start,endsAt:end,employeeId:"emp2",employeeName:"他メンバー"}];
-const operations=[];const errors=[];
+const operations=[];const errors=[];const planned=[];
 page.on("pageerror",e=>{errors.push(String(e));console.log("Browser error:",String(e));});
 page.on("dialog",d=>d.accept());
 await page.addInitScript(()=>{
@@ -24,7 +24,7 @@ await page.route("**/api/**",route=>{
   if(url.pathname==="/api/me")return send({email:"a@b.c",appRole:"member",isAdmin:false,shows:{},
     gw:{tenantId:"tenant1",roles:[],stage:null,employee:{id:"emp1",display_name:"社員",status:"active"}}});
   if(url.pathname==="/api/schedule"){
-    if(method==="GET")return send({events:own.slice(),quantityAvailable:true,tasks:[],bookings:[],external:{events:[]},googleLink:{}});
+    if(method==="GET")return send({events:own.slice(),quantityAvailable:true,plannedTasks:planned,plannedTasksState:"available",tasks:[],bookings:[],external:{events:[]},googleLink:{}});
     const data=JSON.parse(req.postData()||"{}");operations.push({method,data});
     if(method==="POST"&&data.action==="batch_create"){
       const saved=data.events.map((e,i)=>({id:"batch-"+operations.length+"-"+i,title:e.title,location:e.location,
@@ -42,6 +42,19 @@ await page.route("**/api/**",route=>{
     if(method==="PATCH"){const o=own.find(o=>o.id===data.id);if(o){o.title=data.title;o.starts_at=new Date(data.startsAt).toISOString();o.ends_at=new Date(data.endsAt).toISOString()}return send({event:o});}
     if(method==="DELETE"){own.splice(own.findIndex(o=>o.id===url.searchParams.get("id")),1);return send({ok:true});}
   }
+  if(url.pathname==="/api/tasks"){
+    if(method==="GET")return send({tasks:[]});
+    const data=JSON.parse(req.postData()||"{}");
+    operations.push({method,data,table:"tasks"});
+    if(method==="POST"){
+      planned.push({id:"task1",assignee_id:"emp1",byMe:true,title:data.title,category:data.category,status:"todo",
+        due_on:data.dueOn,planned_starts_at:data.calendarPlan.startsAt,planned_ends_at:data.calendarPlan.endsAt,
+        calendar_visibility:data.calendarPlan.visibility,updated_at:"2026-12-01T00:00:00Z"});
+      return send({task:planned[0]});
+    }
+    planned[0].status=data.status||planned[0].status;
+    return send({task:planned[0]});
+  }
   if(url.pathname==="/api/schedule/team")return send({events:team.slice(),people:[{id:"emp1",name:"自分"},{id:"emp2",name:"他メンバー"}]});
   if(url.pathname==="/api/schedule/review")return send({ai:true,verdict:"good",summary:"時間配分は妥当です",details:"予定の重複がなく、休憩の余地があります。",priorityAdvice:"先に営業アタックを行います。",metrics:{totalMinutes:180,overlaps:0},suggestions:["営業アタックを優先"]});
   if(url.pathname==="/api/notifications")return send({notifications:[],unread:0});
@@ -49,9 +62,10 @@ await page.route("**/api/**",route=>{
 });
 await page.goto(BASE+"/calendar.html");
 await page.waitForTimeout(900);
-assert((await page.locator("#cal-title").innerText()).includes("年"),"最初は月表示");
+assert(await page.locator("#view-week").evaluate(x=>x.classList.contains("on")),"PCの初期表示は週");
+await page.locator("#view-month").click();
 assert(await page.locator("#scope-mine").evaluate(x=>x.classList.contains("on")),"初期状態は自分");
-assert(await page.locator("#view-month").evaluate(x=>x.classList.contains("on")),"初期状態は月");
+assert(await page.locator("#view-month").evaluate(x=>x.classList.contains("on")),"月へ切り替えられる");
 assert(await page.locator(".cal-date").count()>=28,"1か月分のカレンダーが並ぶ");
 assert(await page.locator(".oc-grid").count()===1,"Officeと同じ月間グリッド");
 const gridMetrics=await page.locator(".oc-grid").evaluate(n=>{
@@ -90,26 +104,33 @@ assert((await page.locator("#cal-detail-heading").innerText()).includes("1件"),
 assert(await page.locator("#cal-batch-panel").isHidden(),"日付を押しただけでは追加フォームを開かない");
 assert(await page.locator(".cal-drawer").getByRole("button",{name:"＋ この日に予定を登録"}).isVisible(),"一覧から予定を追加できる");
 await page.locator(".cal-drawer").getByRole("button",{name:"＋ この日に予定を登録"}).click();
-assert(await page.locator("#cal-batch-panel").isVisible(),"追加ボタンを押すと予定登録フォームが開く");
-assert((await page.locator("#cal-batch-title").innerText()).includes("の予定"),"選択した日付を登録フォームに引き継ぐ");
-assert((await page.locator("#cal-batch-existing").innerText()).includes("営業アタック"),"登録時にも既存予定を確認できる");
-await page.locator('#cal-batch-panel button[aria-label="閉じる"]').click();
-assert(await page.locator("#cal-batch-panel").isHidden(),"モーダルを閉じられる");
+assert(await page.locator("#cal-edit").isVisible(),"一覧から追加フォームが開く");
+assert(await page.locator("#f-date").inputValue()===today,"選択日が入力される");
+await page.keyboard.press("Escape");
 const blank=page.locator('.oc-grid .cal-date:not(:has(.cal-event))').first();
-await blank.locator(".cal-num").click();
-assert((await page.locator(".cal-drawer").innerText()).includes("この日の業務予定はありません"),"空の日も日付詳細を表示");
-assert(await page.locator(".cal-drawer").getByRole("button",{name:"＋ この日に予定を登録"}).isVisible(),"空の日も追加できる");
-await page.locator(".cal-drawer-close").first().click();
-assert((await page.locator("#cal-grid").innerText()).includes("営業アタック"),"自分の予定が月間に出る");
+const blankDay=await blank.getAttribute("data-date");
+await blank.locator(".cal-month-slot").click();
+assert(await page.locator("#cal-edit").isVisible(),"空白を1クリックで登録できる");
+assert(await page.locator("#f-date").inputValue()===blankDay,"空白のクリック日が入力される");
+await page.keyboard.press("Escape");
 await page.locator('.oc-grid .cal-event[data-cal-event-id="a"]').click();
-assert(await page.locator(".cal-drawer .oc-card").count()===1,"月の予定名クリックでもその日の予定一覧を表示");
-assert((await page.locator("#cal-detail-heading").innerText()).includes("1件"),"その日の全件数を表示");
-assert(await page.locator("#cal-batch-panel").isHidden(),"予定クリックでは登録モーダルを同時に開かない");
-await page.locator(".cal-drawer .cal-event-title").first().click();
-assert(await page.locator(".cal-drawer .cal-detail-list").count()===1,"日別一覧の予定名から個別詳細へ進める");
-await page.locator(".cal-drawer-close").first().click();
-
-await page.locator("#cal-new").click();
+assert(await page.locator("#cal-edit").isVisible(),"予定を1クリックで編集");
+assert(await page.locator("#f-title").inputValue()==="営業アタック","既存予定を入力済み");
+await page.locator("#cal-edit").getByRole("button",{name:"＋ タスク",exact:true}).click();
+assert(await page.locator("#f-title").inputValue()==="" && await page.locator("#f-due-wrap").isVisible(),"同日・同時刻に別のタスクを作成");
+assert(await page.locator("#f-date").inputValue()===today && await page.locator("#f-start").inputValue()==="09:00","元の時間帯を引き継ぐ");
+assert(await page.locator("#cal-overlap").isVisible(),"時間が重なる場合は警告");
+await page.locator("#f-title").fill("同時刻のタスク");
+await page.locator("#cal-save").click();
+await page.locator('.oc-grid [data-cal-event-id="task1"]').waitFor();
+assert(await page.locator('.oc-grid [data-cal-event-id="a"]').isVisible(),"元の予定は残る");
+const createdTask=operations.find(x=>x.table==="tasks"&&x.method==="POST");
+assert(createdTask?.data.calendarPlan.startsAt===today+"T09:00:00+09:00","タスクの実施日時で保存");
+assert((await page.locator("#cal-work-today").innerText()).includes("同時刻のタスク"),"今日の業務にも新しいタスクが出る");
+await page.locator('#cal-work-today [data-complete="task1"]').check();
+await page.waitForFunction(()=>document.querySelector("#cal-work-today").textContent.includes("1 / 2 件完了"));
+assert(operations.some(x=>x.table==="tasks"&&x.method==="PATCH"&&x.data.id==="task1"&&x.data.status==="done"),"完了は元のタスクに保存する");
+await page.locator("#cal-batch-open").click();
 assert(await page.locator("#cal-batch-rows .cal-batch-row").count()===1,"追加画面は最初1件だけ表示");
 await page.locator(".cal-batch-row .cal-batch-title input").first().fill("午前の面談");
 await page.locator(".cal-batch-row .cal-batch-start input").first().fill("11:00");
@@ -160,7 +181,7 @@ assert(await page.locator("#cal-batch-rows .cal-batch-row").count()===1,"追加�
 await page.locator('#cal-batch-panel button[aria-label="閉じる"]').click();
 assert(await page.locator("#cal-batch-panel").isHidden(),"登録後も閉じられる");
 const afterClose=operations.length;
-await page.locator("#cal-new").click();
+await page.locator("#cal-batch-open").click();
 assert(await page.locator(".cal-batch-error:visible").count()===0,"開き直しても古いエラーが残らない");
 await page.keyboard.press("Escape");
 assert(await page.locator("#cal-batch-panel").isHidden(),"Escapeで閉じられる");

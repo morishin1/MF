@@ -25,11 +25,11 @@
   // メンバーの動きは「ホームを見る → タスクを処理する」の2手で終わるのが理想で、
   // その2つが指の届くところに並んでいないと、結局メニューを開くことになる。
   const MEMBER_NAV = [
-    { key: "home",     href: "home.html",      label: "ホーム",     icon: "home",      ready: true },
-    { key: "schedule", href: "calendar.html",  label: "カレンダー", icon: "calendar_month", ready: true },
-    { key: "nippo",    href: "nippo.html",     label: "日報",       icon: "edit_note", ready: true },
-    { key: "messages", href: "messages.html",  label: "Q&A",        icon: "quiz", ready: true },
-    { key: "menu",     href: "menu.html",      label: "メニュー",   icon: "apps",      ready: true },
+    { key: "timecard", href: "timecard.html", label: "勤怠", icon: "schedule", ready: true, match: ["requests", "expenses", "workflow"] },
+    { key: "schedule", href: "calendar.html", label: "業務管理", icon: "calendar_month", ready: true, match: ["tasks", "booking", "home"] },
+    { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
+    { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
+    { key: "menu", href: "menu.html", label: "メニュー", icon: "apps", ready: true },
   ];
 
   /**
@@ -107,17 +107,6 @@
    *   使わない人に見えていると、押してよいのか毎回考えることになる。
    */
   const MEMBER_SIDE_NAV = [
-    { key: "home",     href: "home.html",     label: "ホーム",   icon: "home",      ready: true },
-    // カレンダーを毎日の入口に。タスクと日報は画面上部のタブに残す。
-    { key: "schedule", href: "calendar.html", label: "カレンダー", icon: "calendar_month", ready: true,
-      tabs: [
-        { key: "schedule", href: "calendar.html", label: "カレンダー" },
-        { key: "tasks", href: "tasks.html", label: "タスク" },
-        { key: "nippo", href: "nippo.html", label: "日報" },
-      ],
-      // スペース予約（booking.html）は通常メニューに置かず、ここから誘導する
-      match: ["tasks", "nippo", "schedule", "booking"] },
-    { key: "messages", href: "messages.html", label: "Q&A",        icon: "quiz", ready: true },
     { key: "timecard", href: "timecard.html", label: "勤怠・申請", icon: "schedule",  ready: true,
       tabs: [
         { key: "timecard", href: "timecard.html", label: "勤怠" },
@@ -126,14 +115,17 @@
       ],
       // 申請の一覧（workflow.html）も、この項目が選ばれた状態にする
       match: ["timecard", "requests", "expenses", "workflow"] },
-    // 自分の現在地・次のLevel・次にやること（career.html）
-    { key: "career",   href: "career.html",   label: "キャリア", icon: "trending_up", ready: true },
+    { key: "schedule", href: "calendar.html", label: "カレンダー・業務管理", icon: "calendar_month", ready: true,
+      match: ["schedule", "tasks", "booking", "home"] },
+    { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
+    { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
     { key: "notices",  href: "notices.html",  label: "社内情報", icon: "menu_book", ready: true,
       tabs: [
         { key: "notices",   href: "notices.html",   label: "お知らせ" },
         { key: "library",   href: "library.html",   label: "社内文書" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
       ] },
+    { key: "career", href: "career.html", label: "キャリア", icon: "trending_up", ready: true },
     { key: "mypage",   href: "mypage.html",   label: "マイページ", icon: "account_circle", ready: true,
       tabs: [
         { key: "mypage",    href: "mypage.html",    label: "基本情報" },
@@ -165,7 +157,7 @@
    * 「左は自分の仕事、上は担当業務」。
    *
    * ■ 左サイドメニュー（MEMBER_SIDE_NAV）は、管理者も含め全員が同じ
-   *   ホーム・今日やること・Q&A・勤怠・申請・キャリア・社内情報・マイページ。
+   *   勤怠・申請、カレンダー・業務管理、日報、Q&A、社内情報、キャリア、マイページ。
    *   他人・会社を管理する画面は左に置かない。
    *
    * ■ 担当業務はヘッダーから入る。入ったら、その業務だけの専用の左メニューになる。
@@ -411,7 +403,7 @@
     if (appRole === "tax_advisor") return "/office/professionals.html?tab=tax";
     // 入社準備中は、ログインしたらまず入社準備。本人に「どこを見るか」を考えさせない
     if (appRole === "member" && isPreparing(stage)) return "/onboarding/";
-    return "home.html";
+    return appRole === "member" ? "timecard.html" : "home.html";
   }
 
   /**
@@ -495,7 +487,7 @@
     const tag = memberView
       ? "メンバー表示で確認中"
       : ({ admin: "管理者", owner: "経営者", sr: "社労士", tax_advisor: "税理士", member: "" }[appRole] || "");
-    const home = memberView ? "home.html" : homeFor(appRole, stage);
+    const home = memberView ? "timecard.html" : homeFor(appRole, stage);
     const canPreview = appRole === "admin" || appRole === "owner";
     // Office・⚙管理 は admin/owner だけ（メンバー表示で確認中は出さない。管理者機能を隠す意味が崩れるため）
     const showAdminTools = canPreview && !memberView;
@@ -637,7 +629,7 @@
     const el = document.createElement("nav");
     el.className = "kp-tabbar";
     el.innerHTML = MEMBER_NAV.filter((n) => !allowed || allowed.includes(n.key)).map((n) => {
-      const on = n.key === active;
+      const on = n.key === active || n.match?.includes(active);
       const cls = `kp-tab${on ? " on" : ""}${n.ready ? "" : " soon"}`;
       const inner = `${icon(n.icon, 22)}<span>${esc(n.label)}</span>`;
       return n.ready
@@ -1522,7 +1514,7 @@
 
 
     // メンバーに見える画面を、このアカウントのまま確認する／やめる
-    viewAsMember() { setMemberView(true); location.href = "home.html"; },
+    viewAsMember() { setMemberView(true); location.href = "timecard.html"; },
     exitMemberView() { setMemberView(false); location.href = rootHref("/office/"); },
     isMemberView,
 

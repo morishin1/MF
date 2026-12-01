@@ -27,7 +27,7 @@ assert.match(js,/API\.updateTask\(/,"既存タスクAPIにより履歴を保っ�
 assert.match(api,/if \(out.status === "done"\) out.completed_at = new Date\(\)\.toISOString\(\)/,"対応済み操作を行った時間をサーバで記録");
 assert.match(calendar,/function selectDate\(s,hour\)/,"日付クリックで日別予定の詳細へ");
 assert.match(calendar,/const rows=eventsOn\(s\)\.filter/,"日別一覧はその日の全件を対象にする");
-assert.match(calendar,/trigger.closest\("\.cal-month,\.oc-day-cards"\)/,"予定名クリックでも日別一覧");
+assert.match(calendar,/if\(scope==="mine"&&e\.own\)\{closeDayDrawer\(\);openForm\(id\)/,"本人の予定名を押すと直接編集");
 const fn=js.match(/  function homeTaskList\(filter,today\)\{[\s\S]*?\n  \}/)?.[0];
 assert(fn,"実際の分類ロジック");
 const items=[

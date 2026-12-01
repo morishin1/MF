@@ -28,6 +28,7 @@ import { userClient, admin } from "../../lib/supabase.js";
 import { notifySlack } from "../../lib/slack.js";
 import { notify } from "../../lib/notify.js";
 import { findProcedure } from "../../lib/onboard-kit.js";
+import { normalizeCalendarPlan } from "../../lib/calendar-work.js";
 import { cleanRecur, recurLabel, needsAccept, canComplete } from "../../lib/task-flow.js";
 
 const PRIORITIES = ["low", "normal", "high"];
@@ -149,6 +150,10 @@ export default async function handler(req, res) {
     const row = normalize(body);
     if (row.error) return json(res, 400, row);
     if (!row.value.title) return json(res, 400, { error: "invalid_body", detail: "title は必須です" });
+    if (body?.calendarPlan !== undefined) {
+      if (!ctx.employee || body.recur) return json(res, 403, { error: "calendar_plan_forbidden" });
+      row.value.assignee_id = ctx.employee.id;
+    }
 
     // 担当は同じ会社の名簿の人だけ。他社の id を渡されても通さない
     if (row.value.assignee_id) {
@@ -202,6 +207,27 @@ export default async function handler(req, res) {
       .maybeSingle();
     if (qe) return json(res, 500, { error: "db_query_failed", detail: qe.message });
     if (!task) return json(res, 404, { error: "task_not_found" });
+
+    if (body.calendarPlan !== undefined) {
+      if (!ctx.employee || task.assignee_id !== ctx.employee.id ||
+          (body.assigneeId !== undefined && body.assigneeId !== ctx.employee.id) || body.recur) {
+        return json(res, 403, { error: "calendar_plan_forbidden" });
+      }
+      const plan = normalizeCalendarPlan(body.calendarPlan);
+      if (!plan) return json(res, 400, { error: "invalid_calendar_plan", hint: "実施日時と公開範囲を確認してください" });
+      const row = task.created_by === user.id ? normalize({ title: body.title, body: body.body, category: body.category, dueOn: body.dueOn, calendarPlan: body.calendarPlan }, { partial: true }) : { value: plan };
+      if (row.error) return json(res, 400, row);
+      if (row.value.title === "") return json(res, 400, { error: "invalid_body", hint: "件名を入力してください" });
+      let query = sbAdmin.from("gw_tasks")
+        .update({ ...row.value, updated_at: new Date().toISOString() })
+        .eq("id", task.id).eq("tenant_id", ctx.tenantId).eq("assignee_id", ctx.employee.id)
+        .eq("is_template", false).in("status", ["todo", "doing", "done"]);
+      if (body.expectedUpdatedAt) query = query.eq("updated_at", body.expectedUpdatedAt);
+      const { data, error } = await query.select(FIELDS).maybeSingle();
+      if (error) return json(res, 500, { error: "db_update_failed" });
+      if (!data) return json(res, 409, { error: "task_changed", hint: "タスクが変更されました。画面を開き直してください" });
+      return json(res, 200, { task: shape(data, user.id, ctx, await creatorNames([data])) });
+    }
 
     // 管理者・人事と、頼んだ本人は全部直せる。RLS が最終的な可否を決める
     if (canManageHr(ctx) || task.created_by === user.id) {
@@ -436,6 +462,11 @@ function normalize(body, { partial = false } = {}) {
   if (has("priority")) {
     if (!PRIORITIES.includes(body.priority)) return { error: "invalid_priority", detail: PRIORITIES.join(", ") };
     v.priority = body.priority;
+  }
+  if (has("calendarPlan")) {
+    const plan = normalizeCalendarPlan(body.calendarPlan);
+    if (!plan) return { error: "invalid_calendar_plan", hint: "実施日時と公開範囲を確認してください" };
+    Object.assign(v, plan);
   }
   if (has("status")) {
     if (!STATUSES.includes(body.status)) return { error: "invalid_status", detail: STATUSES.join(", ") };
