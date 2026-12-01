@@ -336,7 +336,7 @@
     <summary style="font-size:12px;cursor:pointer;font-weight:700;color:var(--primary-dark);">
       予定を登録・確認する方法（必要なときだけ開く）
     </summary>
-    <h2 style="margin-top:12px;"><span class="material-symbols-outlined">calendar_month</span>翌営業日の予定を登録してください</h2>
+    <h2 style="margin-top:12px;"><span class="material-symbols-outlined">calendar_month</span>翌営業日の予定を確認する（任意）</h2>
     <p class="kp-greet-sub" style="margin:0 0 10px;">
       月・週のカレンダーで事前に入力済みであれば、もう一度登録する必要はありません。
       <b id="np-gate-target">対象日を確認しています…</b>
@@ -410,7 +410,7 @@
     </div>
     <div id="np-next-result" aria-live="polite"></div>
     <p id="np-next-error" class="err-text"></p>
-    <p class="muted" style="font-size:12px;">翌営業日の仕事予定を最低1件登録すると日報が書けます。先に週の予定を登録しておけば毎日の再入力は不要です。</p>
+    <p class="muted" style="font-size:12px;">翌営業日の予定確認は任意です。予定がなくても日報を提出できます。</p>
   </div>
 
   <!-- 入力 -->
@@ -439,13 +439,13 @@
     <div class="np-sec">
       <h3><span class="no">②</span>今日の成果</h3>
       <p class="lead">
-        朝に決めたことが並びます。できたことを一言で。
-        できなかったものは、理由の欄が出ます。
+        当日のカレンダー・タスクから業務名が自動表示されます。
+        何を前に進めたか、成果や途中経過を書いてください。
       </p>
       <p id="schedule-work-note" class="lead" role="status"></p>
       <div id="f-work"></div>
       <button class="btn btn-secondary btn-sm" style="margin-top:6px;" onclick="addWork()">
-        <span class="material-symbols-outlined icon-inline">add</span>行を足す
+        <span class="material-symbols-outlined icon-inline">add</span>予定外の業務を追加
       </button>
     </div>
 
@@ -508,6 +508,7 @@
              placeholder="例：A社へ提案書を送る">
     </div>
 
+    <button type="button" class="btn btn-secondary" onclick="formDirty=true;saveDraft()">下書き保存（この端末）</button>
     <button class="btn btn-primary" id="submit-btn" onclick="submit(this)">
       <span class="material-symbols-outlined icon-inline">send</span>日報を提出
     </button>
@@ -619,7 +620,7 @@
 <script src="js/layout-marketing.js"></script>
 <script src="js/action-feedback.js?v=20261114portal2"></script>
 <script src="js/push.js?v=20261114portal2"></script>
-<script src="js/nippo-schedule.js?v=20261201calendar"></script>
+<script src="js/nippo-schedule.js?v=20261202results"></script>
 <script src="js/home-weekly-feedback.js?v=20261114portal2"></script>
 <script>
   const el = (id) => document.getElementById(id);
@@ -1396,7 +1397,7 @@
     });
     const inherited = NippoSchedule.inherit(items, data?.scheduledWork, {
       // Never refresh a saved report or overwrite a recovered, edited draft.
-      includeNew: !data?.today?.submitted_at && (!n || n === data.today),
+      includeNew: !data?.today?.submitted_at,
       refreshStatus: !data?.today?.submitted_at,
     });
     el("schedule-work-note").textContent = NippoSchedule.notice(inherited);
@@ -1780,10 +1781,7 @@
     }
     const submittingUserId = formUserId;
     const submittingDate = el("f-date").value;
-    // 読み込み後に別画面で予定が削除された場合も、送信前に最新のDB状態を確認。
-    const allowed=await checkNextScheduleGate(++nextScheduleGateSeq);
-    if (submittingDate !== el("f-date").value) return;
-    if(!allowed) { showSubmitBlockNotice(); return; }
+    // 翌営業日の予定は確認用。日報の提出条件にはしない。
     const msg = el("f-msg");
     msg.textContent = "";
     el("f-result").innerHTML = "";
@@ -1814,31 +1812,7 @@
       return;
     }
 
-    // 明日の重要タスクが0件でも、提出は止めない（日報提出ハードロック修正）。
-    // 軽く確認だけする。「いいえ」なら、そのまま明日のタスクを決めに戻れる
-    if (focusData?.tomorrowState && !(focusData.tomorrowTasks || []).length) {
-      if (!confirm("明日やることがまだ決まっていません。このまま提出しますか？")) {
-        el("focus-card").scrollIntoView({ behavior: "smooth", block: "start" });
-        return;
-      }
-    }
-
-    // 未レビューなら、まず本人に明日の時間割へのコメントを表示する。
-    // AIが使えない日でも時間重複等の確認結果を先に表示し、日報は止めない。
-    const signature = nextPlanSignature();
-    if (signature !== nextPlanReviewedSignature) {
-      const reviewed = await runNextPlanReview(el("np-next-review-btn"));
-      if (!reviewed) {
-        msg.textContent = "時間割チェックを利用できません。入力内容はこの画面に残しています。予定登録の必須確認は継続します。";
-        if (!confirm("時間割チェックに失敗しました。入力内容を保持したまま、チェックを省略して日報を提出しますか？")) return;
-      } else {
-      KPActionFeedback.show({title:"提出前の時間割チェックを確認してください",
-        message:"翌営業日のAIチェック結果を確認したあと、もう一度「日報を提出」を押してください。",
-        actionLabel:"チェック結果を見る",
-        onAction:()=>el("next-plan-card").scrollIntoView({behavior:"smooth",block:"center"})});
-      return;
-      }
-    }
+    // 明日の予定・AIレビューは任意。本人の入力を優先して提出する。
 
     if (submittingDate !== el("f-date").value || bodySnapshot !== JSON.stringify(readForm())) {
       saveDraft();
@@ -1917,12 +1891,12 @@
     el("write-card").classList.remove("hidden");
     el("np-schedule-gate").classList.toggle("hidden",!locked);
     el("np-submit-recheck").hidden=!locked || kind==="loading";
-    el("np-submit-top").dataset.canSubmit=String(!locked);
-    el("np-submit-top").title=locked?"押すと提出できない理由を確認できます":"日報を提出する";
+    el("np-submit-top").dataset.canSubmit="true";
+    el("np-submit-top").title="日報を提出する";
     el("np-submit-status").textContent=locked
       ? (kind==="loading"?"予定を確認しています…":
-        kind==="error"?"予定を確認できません。提出ボタンから対応方法を確認できます。":
-          "翌営業日の予定が未登録です。提出ボタンから登録できます。")
+        kind==="error"?"翌営業日の予定は未確認ですが、日報は提出できます。":
+          "翌営業日の予定は未登録です。日報は提出できます。")
       : "予定確認済み。日報を提出できます。";
     if(message)el("np-gate-msg").textContent=message;
   }
@@ -1951,10 +1925,7 @@
 
   async function submitFromHeader(btn){
     saveDraft();
-    if(!data || !nextScheduleReady){
-      showSubmitBlockNotice();
-      return;
-    }
+    if(!data || !formReady) return;
     await submit(btn);
     if(el("f-msg").textContent && nextScheduleReady) {
       el("f-msg").scrollIntoView({behavior:"smooth",block:"center"});
@@ -1976,7 +1947,7 @@
       el("np-gate-target").textContent="対象：翌営業日 "+r.targetDate;
       el("np-gate-calendar").href="/calendar.html?date="+encodeURIComponent(r.targetDate);
       if(!r.ready){
-        setScheduleGateLocked(true,"翌営業日（"+r.targetDate+"）に仕事の予定がありません。最低1件登録してから日報を入力してください。","missing");
+        setScheduleGateLocked(true,"翌営業日（"+r.targetDate+"）に仕事の予定がありません。必要に応じて登録してください。日報は提出できます。","missing");
         return false;
       }
       setScheduleGateLocked(false);
@@ -1984,7 +1955,7 @@
       return true;
     }catch(e){
       if(seq!==nextScheduleGateSeq)return false;
-      setScheduleGateLocked(true,"予定の登録状況を確認できません。再確認してください。"+(e.hint||e.detail||e.message||""),"error");
+      setScheduleGateLocked(true,"予定の登録状況は未確認です。日報は提出できます。"+(e.hint||e.detail||e.message||""),"error");
       return false;
     }
   }

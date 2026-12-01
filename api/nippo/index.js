@@ -34,7 +34,6 @@ import {
 import { isConfigured as aiConfigured } from "../../lib/nippo-eval.js";
 import { closeItems, shapeItem } from "../../lib/actions.js";
 import { focusState, progressOf, nippoGate, nextFocusDate } from "../../lib/focus.js";
-import { checkNextWorkSchedule } from "../../lib/schedule-gate.js";
 import { shape as shapeEval } from "./evaluate.js";
 
 export default async function handler(req, res) {
@@ -278,43 +277,13 @@ async function submit(req, res, user, ctx, body) {
   if (!hasContent(fields)) {
     return json(res, 400, {
       error: "empty",
-      hint: "できたこと（またはできなかった理由）か、明日やること のどちらかは書いてください",
+      hint: "成果・途中経過・学び・相談事項など、報告する内容を入力してください",
     });
   }
 
   const sb = admin();
 
-  // 新しい日報提出ルール：次の営業日の仕事予定が最低1件、本人のカレンダーに必要。
-  // 画面操作を迂回する直接POSTや古いクライアントでも登録させない。
-  // 読込障害時は「未入力」と断定せず503にし、無確認の提出もしない。
-  const scheduleGate = await checkNextWorkSchedule(sb, ctx, date);
-  if (scheduleGate.error) {
-    return json(res, 503, {
-      error:"schedule_check_unavailable",
-      hint:"翌営業日の予定を確認できません。時間をおいてから再度お試しください"
-    });
-  }
-  if (!scheduleGate.ready) {
-    return json(res, 400, {
-      error:"next_schedule_required",
-      hint:"日報を提出するには、先に翌営業日（"+scheduleGate.targetDate+"）の仕事の予定を1件以上カレンダーに登録してください",
-      scheduleDate:scheduleGate.targetDate
-    });
-  }
-
-  // 明日の重要タスクが決まっていないと、日報は出せない。
-  //
-  // ■ なぜ日報より先なのか
-  //
-  //   今日を振り返ってから明日を決める形にすると、
-  //   振り返りで力を使い切って、明日の欄が「引き続き頑張る」で埋まる。
-  //   順番を逆にする。明日を決めてから、今日を振り返る。
-  //
-  //   072 をまだ流していない環境では、これまでどおり出せる（止めない）。
-  const gate = await focusGate(sb, ctx, date);
-  if (gate && !gate.open) {
-    return json(res, 400, { error: "focus_required", hint: gate.hint, focusDate: gate.focusDate });
-  }
+  // 翌営業日のカレンダー予定・重要タスクは任意。今日の日報の提出を止めない。
 
   // 週の最終勤務日は、振り返りを書いてからでないと日報を出せない。
   //
