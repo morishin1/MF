@@ -40,18 +40,12 @@ assert.equal(nextFocusDate("2026-10-23"),"2026-10-26","金曜日は月曜日の�
 const api=read("api/nippo/index.js");
 const checker=read("api/schedule/day-gate.js");
 const ui=read("nippo.html");
-assert(api.includes("await checkNextWorkSchedule(sb, ctx, date)"),"日報POSTはサーバで判定");
-const gatePos=api.indexOf("const scheduleGate = await checkNextWorkSchedule(");
-const subsequentWrite=api.indexOf("const row = {",gatePos);
-assert(gatePos>=0 && subsequentWrite>gatePos && api.indexOf(".from(\"tc_nippo\")",subsequentWrite)>subsequentWrite,
-  "日報の保存より前に予定登録を検証する");
-assert(api.includes('error:"next_schedule_required"'),"未登録でAPI 400");
+assert(!api.includes("checkNextWorkSchedule"), "翌営業日の予定は日報提出条件にしない");
 assert(checker.includes("checkNextWorkSchedule(admin(),ctx,date)"),"UI用GETも本人予定をDBで判定");
 assert(ui.includes('id="np-schedule-gate"'),"未登録時に案内カード");
 assert(ui.includes('id="write-card"') && ui.includes('class="card hidden" id="write-card"'),"初期状態で日報フォームを隠す");
-assert(ui.includes('setScheduleGateLocked(true,'),"UIで日報入力をロック");
-assert(ui.includes('await checkNextScheduleGate(gateSeq)'),"読込後の予定状況を確認");
-assert(ui.includes('const allowed=await checkNextScheduleGate('),"送信直前にも確認");
+assert(ui.includes('日報は提出できます'),"翌営業日の予定未登録時も提出できる");
+assert(ui.includes('void checkNextScheduleGate(gateSeq)'),"読込後の予定状況を確認");
 assert(ui.includes('onclick="refreshScheduleGate(this)"'),"予定登録後に再確認可能");
 assert(read("calendar.html").includes('URLSearchParams(location.search).get("date")'),"対象日付きカレンダーへ遷移");
-console.log("翌営業日予定必須・社員ごとの制御・DBエラー・日報API前段ゲート すべて通過");
+console.log("翌営業日予定の任意確認・社員ごとの制御・DBエラー すべて通過");

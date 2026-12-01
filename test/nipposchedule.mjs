@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import fs from "node:fs";
-import { normalizeNippo, normalizeMorning, hasContent, evaluateDaily } from "../lib/nippo.js";
+import { normalizeNippo, normalizeMorning, hasContent, evaluateDaily, MAX_REPORT_ITEMS } from "../lib/nippo.js";
 import { systemMetrics } from "../lib/nippo-eval.js";
 import { publicSource } from "../lib/nippo-share.js";
 
@@ -40,10 +40,14 @@ test("unavailable and incomplete never mean zero work or fabricate imported plan
   }
   assert.match(ui.notice(ui.inherit([], undefined)), /0件とは扱いません/);
 });
-test("ten-row cap is visible, without deleting existing rows", () => {
-  const before = Array.from({ length: 10 }, (_, n) => plan(n + 1));
-  const r = ui.inherit(before, schedule(plan(11), plan(12))); assert.equal(r.items.length, 10);
-  assert.equal(r.omitted, 2); assert.match(ui.notice(r), /2件.*まだ/);
+test("day schedules longer than ten are inherited; the cap preserves existing rows", () => {
+  const plans = Array.from({ length: MAX_REPORT_ITEMS + 2 }, (_, n) => plan(n + 1));
+  const r = ui.inherit([], schedule(...plans));
+  assert.equal(r.items.length, MAX_REPORT_ITEMS);
+  assert.equal(normalizeNippo({workItems:r.items}).work_items.length, MAX_REPORT_ITEMS);
+  assert.equal(r.omitted, 2);
+  assert.match(ui.notice(r), /2件.*まだ/);
+  assert.deepEqual(ui.inherit(r.items, schedule(...plans)).items, r.items);
 });
 test("slot duration, all-day and target never become actual work or completion", () => {
   const r = ui.inherit([], schedule(plan(1, { planned_all_day: true, target: 10, actual: 10, done: true })));
@@ -111,7 +115,7 @@ test("legacy title matching never marks a same-title calendar plan completed", (
 test("all inline scripts compile; schedule self-report adds no new mandatory done vote", () => {
   for (const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
   assert.match(html, /!w\.schedule_event_id && w\.task/);
-  assert.match(html, /includeNew: !data\?\.today\?\.submitted_at && \(!n \|\| n === data.today\)/);
+  assert.match(html, /includeNew: !data\?\.today\?\.submitted_at,/);
 });
 test("restored draft retains the original report version, rather than silently adopting a newer saved report", () => {
   const nodes = new Map();
@@ -132,4 +136,25 @@ test("locally saved draft restores reference, measurements and expected version 
   vm.runInContext(html.slice(a, b), c);
   const restored = c.loadDraft("2026-10-28"); assert.equal(restored.draft_report_version, "old-version");
   assert.equal(restored.work_items[0].actual, 0); assert.equal(restored.work_items[0].actual_minutes, 0);
+});
+
+
+test("calendar outcomes, learning and next action persist without completing the task", () => {
+  const n = normalizeNippo({workItems:[plan(1,{result:"途中経過",learning:"知見",next_action:"明日確認",done:true})]});
+  assert.equal(n.work_items[0].result,"途中経過");
+  assert.equal(n.work_items[0].learning,"知見");
+  assert.equal(n.work_items[0].next_action,"明日確認");
+  assert.equal(n.work_items[0].done,false);
+  assert.equal(hasContent(n),true);
+  const rendered = ui.rowHtml(n.work_items[0],esc);
+  for (const key of ["result","learning","next_action","undone_reason"]) assert.ok(rendered.includes('data-k="'+key+'"'));
+});
+test("unsubmitted draft can refresh title/status by ID and keep written outcome", () => {
+  const old = plan(1,{result:"消さない",learning:"知見",schedule_work_status:"todo"});
+  const r = ui.inherit([old],schedule(plan(1,{task:"更新後",schedule_work_status:"done"}),plan(2)),{refreshStatus:true});
+  assert.equal(r.items.length,2);
+  assert.equal(r.items[0].task,"更新後");
+  assert.equal(r.items[0].result,"消さない");
+  assert.equal(r.items[0].learning,"知見");
+  assert.equal(r.items[0].schedule_work_status,"done");
 });

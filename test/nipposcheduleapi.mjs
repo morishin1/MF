@@ -201,7 +201,7 @@ await test("POST forged foreign-owner/foreign-tenant/private/out-of-day IDs are 
 await test("POST malformed, duplicate and silently truncated reference lists are rejected", async () => {
   let r = await call("POST", postBody([linked(1, { schedule_event_id: "not-a-uuid" })])); assert.equal(r.statusCode, 400); assert.equal(r.body.error, "invalid_schedule_reference");
   r = await call("POST", postBody([linked(1), linked(1)])); assert.equal(r.statusCode, 400);
-  r = await call("POST", postBody(Array.from({ length: 11 }, (_, i) => linked(i + 1)))); assert.equal(r.statusCode, 400); noWrites();
+  r = await call("POST", postBody(Array.from({ length: realNippo.MAX_REPORT_ITEMS + 1 }, (_, i) => linked(i + 1)))); assert.equal(r.statusCode, 400); noWrites();
 });
 await test("POST unavailable source or saved-report read fails closed without creating a report", async () => {
   failures.gw_calendar_events = true; let r = await call("POST", postBody([linked(1)])); assert.equal(r.statusCode, 503); assert.equal(r.body.error, "schedule_reference_unavailable");
@@ -426,6 +426,46 @@ await test("全員の予定は非公開を除外し、時刻共有から件名�
   assert.equal(r.statusCode,200);
   assert.deepEqual(r.body.events.map(x=>x.title),["予定あり","共有する予定","予定あり"]);
   assert.ok(r.body.events.filter(x=>x.visibility==="busy").every(x=>x.location===null&&x.category===null));
+  noWrites();
+});
+
+await test("POST saves all eleven authorized schedule rows", async () => {
+  rows.gw_calendar_events = Array.from({ length: 11 }, (_, i) => event(i + 1));
+  const r = await call("POST", postBody(rows.gw_calendar_events.map((_, i) => linked(i + 1))));
+  assert.equal(r.statusCode, 200);
+  assert.equal(savedRow().work_items.length, 11);
+});
+
+await test("resubmission advances submitted_at and preserves the version conflict check", async () => {
+  await call("POST", postBody([linked(1, {result: "初版"})], {reportVersion: null}));
+  savedRow().submitted_at = "2099-01-01T00:00:00.000Z";
+  const before = clone(savedRow());
+  const r = await call("POST", postBody([linked(1, {result: "訂正後"})], {reportVersion: before.updated_at}));
+  assert.equal(r.statusCode, 200);
+  assert.equal(savedRow().submitted_at, "2099-01-01T00:00:00.001Z");
+  assert.equal(savedRow().work_items[0].result, "訂正後");
+  assert.equal((await call("POST", postBody([linked(1)], {reportVersion: before.updated_at}))).statusCode, 409);
+});
+
+await test("history is signed-in, report-owner-only, ordered and paginated", async () => {
+  rows.tc_nippo = [{ id: id(150), user_id: U1, work_date: DAY, submitted_at: DAY },
+    { id: id(151), user_id: U2, work_date: DAY, submitted_at: DAY }];
+  rows.gw_nippo_revisions = Array.from({ length: 12 }, (_, n) => ({
+    id: n + 1, nippo_id: id(150), user_id: U1, snapshot: { consult_note: "本人 " + (n + 1) },
+  })).concat([
+    { id: 13, nippo_id: id(150), user_id: U2, snapshot: { consult_note: "他人" } },
+    { id: 14, nippo_id: id(151), user_id: U2, snapshot: { consult_note: "別日報" } },
+  ]);
+  const query = "&view=history&user_id=" + U2 + "&nippo_id=" + id(151);
+  const first = await call("GET", undefined, query);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.nextBefore, "3");
+  assert.deepEqual(first.body.revisions.map(r => r.consult_note),
+    Array.from({length: 10}, (_, n) => "本人 " + (12 - n)));
+  const next = await call("GET", undefined, query + "&before=3");
+  assert.deepEqual(next.body, { revisions: [{ consult_note: "本人 2" }, { consult_note: "本人 1" }], nextBefore: null });
+  signedIn = false;
+  assert.equal((await call("GET", undefined, query)).statusCode, 401);
   noWrites();
 });
 
