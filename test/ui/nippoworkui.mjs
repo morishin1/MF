@@ -130,6 +130,7 @@ console.log("\n=== 明日の重要タスク（今日の分）は、タスクのI
   check(tid.join("|") === ids.join("|"), "各行にタスクのIDが付く");
   check(await page.locator("#f-work .np-item").nth(1).locator(".did .yes.on").count() === 1, "済んだタスクは「できた」の状態で出る");
   await page.locator("#f-work .np-item").nth(0).locator(".did .yes").click();
+  await page.locator("#f-work .np-item").nth(2).locator(".np-work-disclosure > summary").click();
   await page.locator("#f-work .np-item").nth(2).locator(".did .no").click();
   await page.locator("#f-work .np-item").nth(2).locator("[data-k='undone_reason']").fill("10件まで");
   await submitReport(page);
@@ -151,6 +152,7 @@ console.log("\n=== 明日の最優先：入力 → 保存 → 再取得 → 翌�
       : nippoBody({ today: saved ? { work_date: DATE, tomorrow_plan: saved, work_items: [{ task: "A社へ提案", done: true }] } : null })),
     focus: noFocus,
   });
+  await page.locator("#np-extra-section > summary").click();
   check(await page.locator("#f-tomorrow").isVisible() && !(await page.locator("#f-tomorrow").evaluate((x) => x.readOnly)),
     "明日の重要タスクのカードが読めなくても、⑦ に直接書ける");
   check((await page.locator("#f-tomorrow-lead").innerText()).includes("明日の「今日やること」に入ります"), "書いたらどうなるかを出す");
@@ -189,6 +191,7 @@ console.log("\n=== 明日の重要タスクのカード：失敗の理由が残�
       }) };
     },
   });
+  await page.locator("#tab-plan").click();
   check(await page.locator("#fc-locked").isVisible(), "確定ずみの印と「確定を取り消す」が出る");
   check(await page.locator("#fc-c-o1").isDisabled() && await page.locator("#fc-quick-title").isDisabled(), "確定ずみの間は、候補・追加を押せない");
   check(await page.locator("#f-tomorrow-view").innerText() === "見積を出す", "⑦ は選んだ最優先");
@@ -215,6 +218,10 @@ for (const width of [390, 768]) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(over <= 1, `${width}px：横にはみ出さない（${over}px）`);
   check((await tasksOf(page)).length === 3, `${width}px：成果3件`);
+  check(await page.locator("#np-compose").isVisible() && !await page.locator("#np-plan-pane").isVisible() && !await page.locator("#np-review-pane").isVisible(), "初期表示は日報入力だけ");
+  check(await page.locator("#f-work .np-work-disclosure[open]").count() === 1, "初期は1件だけ展開");
+  await page.locator("#f-work .np-item").nth(1).locator(".np-work-disclosure > summary").click();
+  check(await page.locator("#f-work .np-work-disclosure[open]").count() === 1, "別タスクを開くと前のタスクは閉じる");
   check(!errs.length, `JSエラーなし ${errs.join(" / ")}`);
   await page.close();
 }
@@ -250,10 +257,18 @@ for (const width of [1280, 390]) {
   check(await row.locator('[data-k="task"]').inputValue() === title, "下書きに最新の予定名を反映する");
   check(await row.locator('[data-k="actual_minutes"]').inputValue() === "75", "再表示で自己申告時間を保持");
   check(await row.locator('[data-k="actual"]').inputValue() === "0", "0は空欄に変わらない");
+  await row.locator('[data-k="result"]').fill("成果を保存");
+  await row.locator(".np-work-disclosure > summary").click();
+  check(!await row.locator('[data-k="result"]').isVisible(), "閉じた業務の入力欄は非表示");
+  check((await row.locator(".np-row-reported").innerText()) === "記入済み", "行を閉じても記入状態がわかる");
+  await page.locator("#tab-review").click();
+  check(await page.locator("#np-review-pane").isVisible(), "振り返り・履歴は別タブ");
+  await page.locator("#tab-mine").click();
+  check(await row.locator('[data-k="result"]').inputValue() === "成果を保存", "タブを変えても入力は残る");
   await submitReport(page);
   const sent = posted.find(p => p.kind === "nippo")?.body;
   check(sent?.workItems?.[0]?.schedule_event_id === eventId && sent.workItems[0].actual === "0"
-    && sent.workItems[0].actual_minutes === "75" && sent.workItems[0].done === "", "時間・数字だけ送信し、完了やシステム根拠を作らない");
+    && sent.workItems[0].actual_minutes === "75" && sent.workItems[0].done === "" && sent.workItems[0].result === "成果を保存", "時間・数字だけ送信し、完了やシステム根拠を作らない");
   check(!sent?.systemWork, "未接続のシステム実績を自己申告payloadへ混ぜない");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px：横にはみ出さない`);
   check(!errs.length, `JSエラーなし ${errs.join(" / ")}`);
@@ -271,6 +286,7 @@ for (const width of [1280, 390]) {
     focus: noFocus,
   });
   check((await page.locator("#f-work [data-k='result']").inputValue()) === "12台", "編集フォームは最新の日報");
+  await page.locator("#tab-review").click();
   await page.getByText("訂正履歴", {exact: true}).click();
   await page.locator("#np-revisions-list summary").click();
   const history = page.locator("#np-revisions-list");

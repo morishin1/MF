@@ -21,7 +21,7 @@ try {
     let selected = false;
     let manager = false;
     const me = () => ({ email: "test@example.test", userId: "test-user", appRole: "member", isAdmin: false, access: { weekGoals: manager }, gw: {
-      available: true, tenantId: "tenant", stage: { key: "member", allowed: ["home"] }, roles: manager ? ["manager"] : [], employee: { id: assignee, display_name: "本人", status: "active" },
+      available: true, tenantId: "tenant", stage: { key: "member", allowed: ["home", "nippo"] }, roles: manager ? ["manager"] : [], employee: { id: assignee, display_name: "本人", status: "active" },
     } });
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -46,6 +46,15 @@ try {
       }
       if (url.pathname === "/api/nippo/plan") {
         return send({ date: today, goal, plan: { actions: [{ task: "履歴を読んでフォロー文を書く", done_when: "確認担当に提出" }] } });
+      }
+      if (url.pathname === "/api/nippo") {
+        return send({ date: today, weekStart: monday, me: { userId: "test-user", name: "本人" },
+          today: null, recent: [], replies: [], evals: [], aiConfigured: false, thanks: [],
+          weekly: null, weekClosing: { isToday: false, filled: false },
+          openActions: [], todayActions: [], criteria: [], kpisToday: [], team: [], notSubmitted: [],
+          dayPlan: { top_priority: "フォロー文を書く", actions: [{ task: "フォロー文を書く", done_when: "確認担当に提出" }] },
+          scheduledWork: { status: "available", items: [] },
+        });
       }
       if (url.pathname === "/api/week-goals") {
         if (req.method() === "POST") {
@@ -107,6 +116,14 @@ try {
       assert.equal(writes[2].reviewer_id, reviewer);
       assert.equal(writes[2].publish, true);
       assert.deepEqual(writes[3].manualPlan.actions[0], { task: "フォロー文を作成", done_when: "確認担当が確認" });
+    }
+    if (width === 390) {
+      await card.getByRole("link", { name: "日報を書く" }).click();
+      await page.waitForURL("**/nippo.html#write-card");
+      const task = page.locator("#f-work .np-item [data-k=task]").first();
+      await task.waitFor();
+      assert.equal(await task.inputValue(), "フォロー文を書く");
+      assert.ok(await page.locator("#tab-mine").evaluate(el => el.classList.contains("on")));
     }
     assert.deepEqual(errors, []);
     await page.close();
