@@ -23,13 +23,13 @@ const day = "2026-10-28", event = extra => ({ id:"ev1", title:"合成作業", st
 function harness(extra = {}) {
   const nodes = new Map(), sent = [];
   const c = vm.createContext({
-    duplicateDialog:{isOpen:()=>false}, CalendarQuantity:Quantity, scope:"mine", events:[event()], selected:day, quantityAvailable:true, editing:null,busy:false,batchSaving:false,calendarWriteUncertain:false,
-    el: key => { if (!nodes.has(key)) nodes.set(key,{value:"",textContent:"",hidden:false,disabled:false,inert:false,focus(){}}); return nodes.get(key); },
+    duplicateDialog:{isOpen:()=>false}, CalendarQuantity:Quantity, scope:"mine", events:[event()], selected:day, quantityAvailable:true, editing:null,busy:false,batchSaving:false,calendarWriteUncertain:false, taskPlanReady:true, railBusy:false,
+    el: key => { if (!nodes.has(key)) nodes.set(key,{value:"",textContent:"",hidden:false,disabled:false,inert:false,focus(){},addEventListener(){},classList:{toggle(){}},setAttribute(){},showModal(){this.open=true;},close(){this.open=false;}}); return nodes.get(key); },
     pad:n=>String(n).padStart(2,"0"), hm:t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(11,16),
-    jstDay:t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(0,10),at:(d,t)=>d+"T"+t+":00+09:00",
-    API:{updateEvent:async fields=>{sent.push(clean(fields));}, createEvent:async fields=>{sent.push(clean(fields));}}, load:async()=>{},message(){}, ...extra,
+    jstDay:t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(0,10),at:(d,t)=>d+"T"+t+":00+09:00",localDate:key=>new Date(key+"T00:00:00Z"),
+    API:{updateEvent:async fields=>{sent.push(clean(fields));}, createEvent:async fields=>{sent.push(clean(fields));}}, load:async()=>true,loadRail:async()=>{},message(){},notifyHomeSchedule(){}, ...extra,
   });
-  const a=html.indexOf("  function openForm("),b=html.indexOf("  async function deleteEvent(",a);
+  const a=html.indexOf('  let formKind="event";'),b=html.indexOf("  async function deleteEvent(",a);
   vm.runInContext(html.slice(a,b),c); return {c,sent};
 }
 test("edit reloads planned number and saves it without changing category", async () => {
@@ -41,7 +41,7 @@ test("number is optional and clear is explicit null", async () => {
 });
 test("unapplied schema disables number input and leaves existing number omitted", async () => {
   const {c,sent}=harness({quantityAvailable:false});c.openForm("ev1");assert.equal(c.el("f-quantity").disabled,true);
-  await c.saveEvent({});assert.equal("plannedQuantity" in sent[0],false);assert.match(c.el("cal-quantity-note").textContent,/準備/);
+  await c.saveEvent({});assert.equal("plannedQuantity" in sent[0],false);assert.match(c.el("cal-quantity-note").textContent,/利用できません/);
 });
 test("invalid number retains the draft and makes no API call", async () => {
   const {c,sent}=harness();c.openForm("ev1");c.el("f-quantity").value="-3件";await c.saveEvent({});assert.equal(sent.length,0);assert.equal(c.el("f-quantity").value,"-3件");
@@ -63,6 +63,6 @@ test("unknown write outcome retains form and blocks resend; known schema error r
 });
 test("calendar scripts compile and all primary editors retain three groups and optional details", () => {
   for (const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
-  assert.match(html,/label for="f-quantity">数字（任意）/);assert.match(html,/details class="cal-optional"/);
+  assert.match(html,/label for="f-quantity">予定の数字（任意）/);assert.match(html,/details class="cal-optional"/);
   assert.match(html,/if\(!title&&!location&&!quantity\)continue/);
 });
