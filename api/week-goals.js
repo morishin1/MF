@@ -14,7 +14,7 @@
 
 import { json, readJson, methodNotAllowed } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
-import { gwContext, canManageHr } from "../lib/gw.js";
+import { gwContext, canManageWeekGoals } from "../lib/gw.js";
 import { admin } from "../lib/supabase.js";
 import { weekStart as mondayOf, isDate, evaluationItems } from "../lib/nippo.js";
 import { draftWeekGoal, splitToDays, normalizeGoal, aiConfigured } from "../lib/week-plan.js";
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
 
   const ctx = await gwContext(user.id);
   if (!ctx.tenantId) return json(res, 403, { error: "no_membership" });
-  if (!canManageHr(ctx) && !ctx.roles.includes("manager")) {
+  if (!canManageWeekGoals(ctx)) {
     return json(res, 403, { error: "forbidden", hint: "週のゴールを決められるのは管理者・責任者です" });
   }
 
@@ -38,7 +38,7 @@ export default async function handler(req, res) {
 // ---- 読み取り -----------------------------------------------------------------
 async function read(req, res, ctx) {
   const q = new URL(req.url, "http://localhost").searchParams;
-  const ws = isDate(q.get("weekStart")) ? mondayOf(q.get("weekStart")) : mondayOf(todayJst());
+  const ws = validDay(q.get("weekStart")) ? mondayOf(q.get("weekStart")) : mondayOf(todayJst());
 
   const sb = admin();
   const [{ data: emps }, { data: goals }, { data: plans }] = await Promise.all([
@@ -48,7 +48,7 @@ async function read(req, res, ctx) {
       .order("display_name"),
     sb.from("gw_week_goals").select("*").eq("tenant_id", ctx.tenantId).eq("week_start", ws),
     sb.from("gw_day_plans")
-      .select("employee_id, work_date, top_priority, actions, started_at")
+      .select("employee_id, work_date, top_priority, actions, started_at, source")
       .eq("tenant_id", ctx.tenantId).eq("week_start", ws).order("work_date"),
   ]);
 
@@ -74,7 +74,7 @@ async function read(req, res, ctx) {
 async function write(req, res, ctx, user) {
   const body = await readJson(req);
   const employeeId = body?.employeeId;
-  const ws = isDate(body?.weekStart) ? mondayOf(body.weekStart) : mondayOf(todayJst());
+  const ws = validDay(body?.weekStart) ? mondayOf(body.weekStart) : mondayOf(todayJst());
   if (!employeeId) return json(res, 400, { error: "invalid_body", required: ["employeeId"] });
 
   const sb = admin();
@@ -82,6 +82,8 @@ async function write(req, res, ctx, user) {
     .select("id, user_id, display_name, department, initial_role")
     .eq("id", employeeId).eq("tenant_id", ctx.tenantId).maybeSingle();
   if (!emp) return json(res, 404, { error: "employee_not_found" });
+
+  if (body.manualPlan) return saveManualPlan(res, sb, ctx, emp, ws, body.manualPlan);
 
   // --- AIに下書きを作らせる（保存はしない。管理者が直してから保存する）
   if (body.ai === "draft") {
@@ -127,10 +129,11 @@ async function write(req, res, ctx, user) {
       }));
       // すでに本人が始めた日は上書きしない。
       // 走り出したあとに今日の行動が変わると、何を基準に夜を書くのか分からなくなる
-      const { data: started } = await sb.from("gw_day_plans")
-        .select("work_date").eq("employee_id", employeeId).eq("week_start", ws)
-        .not("started_at", "is", null);
-      const lock = new Set((started || []).map((s) => s.work_date));
+      const { data: savedDays, error: readError } = await sb.from("gw_day_plans")
+        .select("work_date, started_at, source").eq("tenant_id", ctx.tenantId)
+        .eq("employee_id", employeeId).eq("week_start", ws);
+      if (readError) return json(res, 503, { error: "day_plan_read_failed" });
+      const lock = new Set((savedDays || []).filter(d => d.started_at || d.source === "manual").map(d => d.work_date));
       const toWrite = rows.filter((r2) => !lock.has(r2.work_date));
 
       if (toWrite.length) {
@@ -153,8 +156,25 @@ async function write(req, res, ctx, user) {
     }
   }
 
-  // --- 保存
+  // Optional metadata is written only when the caller sends it. Older clients
+  // can continue saving the existing goal fields.
   const g = normalizeGoal(body);
+  if (body.publish && !g.kgi) {
+    return json(res, 400, { error: "no_goal", hint: "今週のゴールを入力してください" });
+  }
+  const details = {};
+  if (body.issue !== undefined) details.issue = cleanText(body.issue, 500);
+  if (body.completion_condition !== undefined) details.completion_condition = cleanText(body.completion_condition, 500);
+  if (body.reviewer_id !== undefined) {
+    details.reviewer_id = cleanText(body.reviewer_id, 36);
+    if (details.reviewer_id) {
+      const { data: reviewer, error: reviewerError } = await sb.from("gw_employees").select("id")
+        .eq("tenant_id", ctx.tenantId).eq("id", details.reviewer_id)
+        .in("status", ["active", "leaving"]).maybeSingle();
+      if (reviewerError) return json(res, 400, { error: "invalid_reviewer", hint: "確認担当を選び直してください" });
+      if (!reviewer) return json(res, 400, { error: "invalid_reviewer", hint: "確認担当を選び直してください" });
+    }
+  }
   const { data: saved, error } = await sb.from("gw_week_goals").upsert({
     tenant_id: ctx.tenantId,
     employee_id: employeeId,
@@ -164,12 +184,66 @@ async function write(req, res, ctx, user) {
     deadline: g.deadline,
     priority_work: g.priority_work,
     note: g.note,
+    ...details,
+    ...(body.publish ? { status: "active" } : {}),
     created_by: user.id,
     updated_at: new Date().toISOString(),
   }, { onConflict: "employee_id,week_start" }).select("*").single();
   if (error) return json(res, 500, { error: "db_upsert_failed", detail: error.message });
 
   return json(res, 200, { goal: saved });
+}
+
+function validDay(date) {
+  if (!isDate(date)) return false;
+  const day = new Date(date + "T00:00:00Z");
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === date;
+}
+
+const cleanText = (value, max) => typeof value === "string" ? value.trim().slice(0, max) || null : null;
+
+async function saveManualPlan(res, sb, ctx, employee, week, plan) {
+  if (!validDay(plan.date) || mondayOf(plan.date) !== week || plan.date < todayJst() ||
+      !Array.isArray(plan.actions) || plan.actions.length > 3) {
+    return json(res, 400, { error: "invalid_day_plan", hint: "対象の週から、今日以降の日付を選んでください" });
+  }
+  const actions = plan.actions.map(action => ({
+    task: cleanText(action?.task, 200),
+    done_when: cleanText(action?.done_when, 300),
+  })).filter(action => action.task);
+  if (!actions.length) return json(res, 400, { error: "empty_plan", hint: "最優先のタスクを入力してください" });
+  if (new Set(actions.map(action => action.task.normalize("NFKC").toLowerCase())).size !== actions.length) {
+    return json(res, 400, { error: "duplicate_action", hint: "同じタスクは1件にまとめてください" });
+  }
+  const { data: goal, error: goalError } = await sb.from("gw_week_goals").select("id, kgi")
+    .eq("tenant_id", ctx.tenantId).eq("employee_id", employee.id).eq("week_start", week).maybeSingle();
+  if (goalError) return json(res, 503, { error: "week_goal_read_failed" });
+  if (!goal?.kgi) return json(res, 409, { error: "no_goal", hint: "先に今週のゴールを保存してください" });
+
+  const planFields = {
+    top_priority: actions[0].task,
+    success_line: actions[0].done_when,
+    actions,
+    source: "manual",
+    ai_model: null,
+    updated_at: new Date().toISOString(),
+  };
+  const lookup = query => query.eq("tenant_id", ctx.tenantId)
+    .eq("employee_id", employee.id).eq("work_date", plan.date);
+  const update = await lookup(sb.from("gw_day_plans").update(planFields))
+    .is("started_at", null).select("id").maybeSingle();
+  if (update.error) return json(res, 500, { error: "day_plan_write_failed" });
+  if (update.data) return json(res, 200, { ok: true });
+
+  const created = await sb.from("gw_day_plans").insert({
+    ...planFields, tenant_id: ctx.tenantId, employee_id: employee.id,
+    user_id: employee.user_id || null, work_date: plan.date, week_start: week,
+  });
+  if (created.error?.code === "23505") {
+    return json(res, 409, { error: "plan_already_started_or_changed", hint: "すでに開始済みか、別の画面で更新されました。日別の行動を確認してください" });
+  }
+  if (created.error) return json(res, 500, { error: "day_plan_write_failed" });
+  return json(res, 200, { ok: true });
 }
 
 // ---- 材料あつめ ---------------------------------------------------------------

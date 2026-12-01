@@ -1030,11 +1030,11 @@
   // 通知から来たとき、その場所まで運ぶ。
   // 画面を開いて自分で探させると、通知の意味が半分になる
   function focusFromHash() {
-    const to = { "#morning": "am-card", "#midday": "mid-card", "#evening": "np-submit-entry" }[location.hash];
+    const to = { "#morning": "am-card", "#midday": "mid-card", "#evening": "np-submit-entry", "#write-card": "write-card" }[location.hash];
     if (!to) return;
     const node = el(to);
     if (node && !node.classList.contains("hidden")) {
-      setTimeout(() => node.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      setTimeout(() => node.scrollIntoView({ behavior: "smooth", block: to === "write-card" ? "start" : "center" }), 60);
     }
   }
 
@@ -1468,8 +1468,9 @@
     // 書き直しが要らないようにするのが目的なので、行を作るだけでは足りない
     el("f-work").innerHTML = "";
     // 朝に決めた件数をそのまま並べる（空欄を3つ固定で出さない）。何も決めていない日は、書く欄を1つだけ
-    const items = mergeWork(n?.work_items, data?.todayActions, {
-      top: n?.top_priority ?? data?.today?.top_priority ?? "",
+    const dayPlan = !data?.today?.submitted_at && !n?.work_items?.length ? data?.dayPlan : null;
+    const items = mergeWork(dayPlan?.actions || n?.work_items, data?.todayActions, {
+      top: n?.top_priority ?? data?.today?.top_priority ?? dayPlan?.top_priority ?? "",
       focusToday: data?.focus?.today || [],
     });
     const inherited = NippoSchedule.inherit(items, data?.scheduledWork, {

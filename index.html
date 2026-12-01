@@ -264,7 +264,8 @@
     try { localStorage.setItem("kp_layout", JSON.stringify({ appRole, name, stage })); } catch (e) { /* 任意 */ }
     // 入社準備中の人は、ログインしたらまず入社準備（KPLayout.homeFor が決める）
     navigating = true;
-    location.replace(nextPath() || KPLayout.homeFor(appRole, stage));
+    const home = KPLayout.homeFor(appRole, stage);
+    location.replace(nextPath() || (home === "timecard.html" ? "home.html" : home));
   }
 
   // 戻り先（?next=）。入社案内のURLなど、ログイン後に元の画面へ戻すため。

@@ -27,6 +27,7 @@ import { gwContext, canManageHr } from "../../lib/gw.js";
 import { admin } from "../../lib/supabase.js";
 import { notify } from "../../lib/notify.js";
 import { gwLog } from "../../lib/gw-audit.js";
+import { slackTaskConfig } from "../../lib/slack-task-intake.js";
 import {
   MIN_FOCUS, MAX_FOCUS, CARRY_KEYS, CARRY_CHOICES, FOCUS_FIELDS,
   focusState, progressOf, nextFocusDate, jstToday, missingFields, qualityLevel,
@@ -97,7 +98,9 @@ async function read(req, res, ctx, user) {
   const tomorrow = nextFocusDate(today);
   const sb = admin();
 
-  const [todayPack, todayDoing, tomorrowPack, prev, myOpen] = await Promise.all([
+  const homeView = q.get("view") === "home" && who.mine;
+  const slackConfig = homeView ? slackTaskConfig() : null;
+  const [todayPack, todayDoing, tomorrowPack, prev, myOpen, slack] = await Promise.all([
     load(sb, ctx.tenantId, who.id, today),
     // 今日「やる」ぶん。人から回ってきたものも入る
     doing(sb, ctx.tenantId, who.id, today),
@@ -106,6 +109,10 @@ async function read(req, res, ctx, user) {
     openOf(sb, ctx.tenantId, who.id, today),
     // 明日の候補（まだ重要タスクに入れていない、自分の未完了タスク）
     openTasksOf(sb, ctx.tenantId, who.id),
+    homeView ? sb.from("gw_tasks").select("id,title,link,created_at")
+      .eq("tenant_id", ctx.tenantId).eq("assignee_id", who.id)
+      .not("slack_message_key", "is", null).is("focus_date", null)
+      .in("status", ["todo", "doing"]).order("created_at", { ascending: false }).limit(30) : null,
   ]);
   if (todayPack.error) {
     const hint = dbSetupHint(todayPack.error, SQL);
@@ -116,6 +123,8 @@ async function read(req, res, ctx, user) {
   const people = await peers(sb, ctx.tenantId);
   return json(res, 200, {
     today, tomorrowDate: tomorrow,
+    ...(homeView ? { slackInbox: slack?.data || [],
+      slackAvailable: slackConfig?.tenantId === ctx.tenantId && !slack?.error } : {}),
     // 今日の3つ（ダッシュボードと日報で使う）。担当で引く
     todayTasks: todayDoing.map(shape),
     todayProgress: progressOf(todayDoing),
@@ -261,6 +270,7 @@ async function act(req, res, ctx, user, body) {
   switch (body?.action) {
     case "add":      return addTask(res, sb, ctx, user, who, body);
     case "select":   return selectTask(res, sb, ctx, who, body);
+    case "setToday": return setTaskToday(res, sb, ctx, who, body);
     case "update":   return updateTask(res, sb, ctx, user, who, body);
     case "remove":   return removeTask(res, sb, ctx, user, who, body);
     case "check":    return check(res, sb, ctx, who, body);
@@ -273,6 +283,23 @@ async function act(req, res, ctx, user, body) {
     case "carryPlan": return carryPlan(res, sb, ctx, who, body);
     default: return json(res, 400, { error: "unknown_action" });
   }
+}
+
+async function setTaskToday(res, sb, ctx, who, body) {
+  if (!who.mine || typeof body.selected !== "boolean" ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.id || "")) {
+    return json(res, 400, { error: "invalid_today_task" });
+  }
+  const { data, error } = await sb.rpc("gw_set_task_today", {
+    p_tenant_id: ctx.tenantId, p_employee_id: who.id, p_task_id: body.id, p_selected: body.selected,
+  });
+  if (error) return json(res, 503, { error: "today_task_update_failed", hint: "今日のタスクを変更できませんでした" });
+  if (data === "not_found") return json(res, 404, { error: "task_not_found", hint: "担当の未完了タスクを確認してください" });
+  const hints = { full: "今日の優先タスクは3件です。入れ替える場合は1件を優先から外してください",
+    scheduled: "このタスクは別の日の優先タスクに設定されています",
+    assigned: "他のメンバーが設定した優先タスクです。設定した人に確認してください" };
+  if (hints[data]) return json(res, 409, { error: data, hint: hints[data] });
+  return json(res, 200, { ok: true });
 }
 
 /** その日の行を、無ければ作る */
