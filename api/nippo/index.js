@@ -1,6 +1,6 @@
 // GET  /api/nippo?date=YYYY-MM-DD … 自分の日報・日次の行動確認・週次レビュー・今日の提出状況
 // POST /api/nippo {kind:"morning"} … 朝。今日の最優先と、やること3件を決める
-// POST /api/nippo                  … 終業時。どうなったかを書く（同じ日は上書き）
+// POST /api/nippo                  … 終業時。どうなったかを書く（再提出前の内容は履歴へ）
 // POST /api/nippo {kind:"weekly"}  … 今週の振り返り4問を保存する
 //
 // ■ 書く項目は朝4つ・夜5つだけ
@@ -27,7 +27,7 @@ import { gwContext } from "../../lib/gw.js";
 import { admin, userClient } from "../../lib/supabase.js";
 import { readReportSchedule, bindReportSchedule, updateReportIfUnchanged, SYSTEM_WORK_UNCONFIRMED } from "../../lib/nippo-schedule.js";
 import {
-  jstDate, weekStart, isDate, nextDay, normalizeNippo, hasContent,
+  jstDate, weekStart, isDate, nextDay, normalizeNippo, hasContent, MAX_REPORT_ITEMS,
   lastWorkdayOfWeek, weeklyFilled,
   normalizeMorning, hasMorning, evaluateDaily, CRITERIA, isDone, isSubmittedNippo,
 } from "../../lib/nippo.js";
@@ -49,7 +49,11 @@ export default async function handler(req, res) {
     });
   }
 
-  if (req.method === "GET") return read(req, res, user, ctx);
+  if (req.method === "GET") {
+    const query = new URL(req.url, "http://localhost").searchParams;
+    if (query.get("view") === "history") return readHistory(res, user, query);
+    return read(req, res, user, ctx);
+  }
   if (req.method === "POST") {
     // 入社前の人は日報の対象にしない（lib/stages.js isPreJoin）
   if (isPreJoin(ctx.employee)) return json(res, 403, { error: "not_joined", hint: PRE_JOIN_HINT });
@@ -153,7 +157,7 @@ async function read(req, res, user, ctx) {
   const closingOn = lastWorkdayOfWeek(weekStart(date), prefs.data?.workdays);
 
   // 今日の重要タスクと、明日ぶんの状態。
-  // 日報は「明日の3件を決めてから」なので、画面はこれを見て欄を開け閉めする
+  // 翌営業日のタスクは任意で確認できる。
   const focus = await focusFor(sb, ctx, date);
   const scheduledWork = await readReportSchedule(userClient(req), ctx, date);
 
@@ -199,6 +203,37 @@ async function read(req, res, user, ctx) {
     notSubmitted: (roster || [])
       .filter((e) => e.user_id && !submittedTodayRows.some((n) => n.user_id === e.user_id))
       .map((e) => e.display_name),
+  });
+}
+
+// Only the author of both the report and the revision can read archived
+// content, including private consultation notes.
+async function readHistory(res, user, query) {
+  res.setHeader("Cache-Control", "private, no-store");
+  const date = query.get("date");
+  const before = query.get("before");
+  if (!isDate(date) || (before !== null && !/^[1-9][0-9]{0,17}$/.test(before))) {
+    return json(res, 400, { error: "invalid_history_query" });
+  }
+
+  const sb = admin();
+  const { data: report, error } = await sb.from("tc_nippo").select("id, submitted_at")
+    .eq("user_id", user.id).eq("work_date", date).maybeSingle();
+  const unavailable = () => json(res, 503, { error: "history_unavailable" });
+  if (error) return unavailable();
+  if (!report?.submitted_at) return json(res, 200, { revisions: [], nextBefore: null });
+
+  const pageSize = 10;
+  let revisionsQuery = sb.from("gw_nippo_revisions").select("id, snapshot")
+    .eq("nippo_id", report.id).eq("user_id", user.id)
+    .order("id", { ascending: false }).limit(pageSize + 1);
+  if (before !== null) revisionsQuery = revisionsQuery.lt("id", before);
+  const revisionsResult = await revisionsQuery;
+  if (revisionsResult.error) return unavailable();
+  const rows = revisionsResult.data || [];
+  return json(res, 200, {
+    revisions: rows.slice(0, pageSize).map(({ snapshot }) => snapshot),
+    nextBefore: rows.length > pageSize ? String(rows[pageSize - 1].id) : null,
   });
 }
 
@@ -273,6 +308,9 @@ async function submit(req, res, user, ctx, body) {
   // 遡れるのは30日まで。それ以上前を直したいときは管理者に相談してもらう
   if (date < jstDate(-30)) return json(res, 400, { error: "too_old", hint: "30日より前の日報は編集できません" });
 
+  if (Array.isArray(body?.workItems) && body.workItems.length > MAX_REPORT_ITEMS) {
+    return json(res, 400, { error: "too_many_report_items", hint: `業務は${MAX_REPORT_ITEMS}件まで記録できます` });
+  }
   const fields = normalizeNippo(body);
   if (!hasContent(fields)) {
     return json(res, 400, {
@@ -318,7 +356,7 @@ async function submit(req, res, user, ctx, body) {
   };
 
   const { data: existing, error: existingError } = await sb
-    .from("tc_nippo").select("id, morning_at, top_priority, morning_note, goal_today, kgi_target, work_items, updated_at")
+    .from("tc_nippo").select("id, morning_at, top_priority, morning_note, goal_today, kgi_target, work_items, submitted_at, updated_at")
     .eq("user_id", user.id).eq("work_date", date).maybeSingle();
   if (existingError) return json(res, 503, { error: "report_read_unavailable", hint: "保存済みの日報を確認できません。入力を残して再度お試しください" });
   if (Object.prototype.hasOwnProperty.call(body || {}, "reportVersion") && body.reportVersion !== (existing?.updated_at ?? null)) {
@@ -343,6 +381,10 @@ async function submit(req, res, user, ctx, body) {
 
   let nippoId;
   if (existing) {
+    const lastSubmittedAt = Date.parse(existing.submitted_at);
+    if (Number.isFinite(lastSubmittedAt)) {
+      row.submitted_at = new Date(Math.max(Date.now(), lastSubmittedAt + 1)).toISOString();
+    }
     const { data: updated, error } = await updateReportIfUnchanged(sb, user.id, existing, row);
     if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
     if (!updated) return json(res, 409, { error: "report_changed", hint: "別の操作で日報が更新されました。入力を保持し、保存済み内容を確認してください" });
@@ -390,9 +432,7 @@ async function submit(req, res, user, ctx, body) {
   }
 
   // 「明日やること」は、もう gw_action_items へ写さない。
-  // 明日の3つは日報より前に gw_focus_days/gw_tasks で確定済み
-  // （focusGate が確定していない提出を止める）。ここで別の表にまた
-  // 作ると、同じ仕事が2つの表に生まれてしまう
+  // 重要タスクは gw_focus_days/gw_tasks で管理する。
 
   // AI評価は「待ち」の行を作るだけにして、ここでは走らせない。
   // 提出のたびに10〜20秒待たせると、日報を出すのが億劫になる。
@@ -477,35 +517,11 @@ async function focusFor(sb, ctx, date) {
         result: t.result, notDoneReason: t.not_done_reason, carryCount: t.carry_count || 0,
       })),
       progress: progressOf(todayTasks.data || []),
-      // 明日ぶん。確定していないと、日報の欄は開かない
+      // 明日ぶんのタスク候補
       tomorrow: tomorrow.map((t) => ({ id: t.id, title: t.title, dueOn: t.due_on })),
       state: focusState({ day: day.data, tasks: tomorrow }),
       gate: nippoGate({ day: day.data, tasks: tomorrow, focusDate }),
     };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 明日の重要タスクが確定しているか。
- *
- * 表がまだ無い環境（072 未適用）では null を返して、これまでどおり通す。
- * 新しい決まりで、今日の日報が出せなくなるほうが困る
- */
-async function focusGate(sb, ctx, date) {
-  const focusDate = nextFocusDate(date);
-  if (!focusDate) return null;
-  try {
-    const [day, tasks] = await Promise.all([
-      sb.from("gw_focus_days").select("*")
-        .eq("employee_id", ctx.employee.id).eq("focus_date", focusDate).maybeSingle(),
-      sb.from("gw_tasks").select("id, title, status, purpose, done_condition, assignee_id, due_on, priority")
-        .eq("tenant_id", ctx.tenantId).eq("focus_for", ctx.employee.id)
-        .eq("focus_date", focusDate).limit(20),
-    ]);
-    if (day.error || tasks.error) return null;          // 表も列もまだ無い
-    return nippoGate({ day: day.data, tasks: tasks.data || [], focusDate });
   } catch {
     return null;
   }

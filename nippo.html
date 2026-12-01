@@ -331,7 +331,7 @@
     <section id="home-weekly-feedback" aria-label="公開された週次フィードバック" hidden></section>
   </section>
 
-  <!-- 翌営業日の業務予定を登録するまで、日報入力欄は開かない。 -->
+  <!-- 翌営業日の業務予定は任意で確認できる。 -->
   <details class="card" id="np-schedule-gate" style="border-left:4px solid #cf8425;" aria-live="polite">
     <summary style="font-size:12px;cursor:pointer;font-weight:700;color:var(--primary-dark);">
       予定を登録・確認する方法（必要なときだけ開く）
@@ -420,6 +420,14 @@
       <span id="draft-tag" class="np-draft" style="margin-left:8px;"></span>
       <input id="f-date" type="date" style="width:auto;margin:0 0 0 auto;">
     </h2>
+
+    <details id="np-revisions" hidden ontoggle="if (this.open && !this.dataset.loaded) loadRevisions()">
+      <summary>訂正履歴</summary>
+      <div id="np-revisions-list"></div>
+      <p class="muted" id="np-revisions-status" role="status"></p>
+      <button type="button" class="btn btn-secondary btn-sm" id="np-revisions-more"
+              onclick="loadRevisions(this.dataset.before)" hidden>さらに表示</button>
+    </details>
 
     <!-- 昨日までに決めたこと。ここで閉じないと、AIの提案は読まれて終わりになる -->
     <div class="np-sec hidden" id="todo-sec">
@@ -734,13 +742,14 @@
       : '<span class="material-symbols-outlined icon-inline">send</span>日報を提出';
     el("submit-btn").innerHTML = submitLabel;
     el("np-submit-top").innerHTML = submitLabel;
+    resetRevisions(Boolean(data.today?.submitted_at));
 
     renderTodos();
     // メモの置き場所（#memo-box2）は renderFocus() が作る。
     // 先に作ってから読まないと、出来上がる前に書き込もうとして消える
     await loadFocus();
     await loadNextPlan();
-    await checkNextScheduleGate(gateSeq);
+    void checkNextScheduleGate(gateSeq);
     loadMemos();
     loadPlan();
     renderMidday();
@@ -769,6 +778,74 @@
     loadMonthly();
     renderTeam();
     renderPast();
+  }
+
+  function resetRevisions(submitted) {
+    const box = el("np-revisions");
+    box.open = false;
+    box.hidden = !submitted;
+    delete box.dataset.loaded;
+    el("np-revisions-list").replaceChildren();
+    el("np-revisions-status").textContent = "";
+    const more = el("np-revisions-more");
+    more.hidden = true;
+    more.disabled = false;
+    delete more.dataset.before;
+  }
+
+  async function loadRevisions(before) {
+    if (!data?.today?.submitted_at || !formReady) return;
+    const generation = loadGeneration;
+    const reportUserId = data.me?.userId;
+    const box = el("np-revisions");
+    const more = el("np-revisions-more");
+    if (more.disabled) return;
+    const query = new URLSearchParams({ view: "history", date: formDate });
+    if (before) query.set("before", before);
+    more.disabled = true;
+    more.hidden = true;
+    const status = el("np-revisions-status");
+    status.textContent = "訂正履歴を読み込んでいます…";
+    try {
+      const result = await API.api("/api/nippo?" + query);
+      if (generation !== loadGeneration || reportUserId !== data.me?.userId) return;
+      el("np-revisions-list").insertAdjacentHTML("beforeend", result.revisions.map(renderRevision).join(""));
+      status.textContent = !before && result.revisions.length === 0 ? "訂正履歴はありません。" : "";
+      box.dataset.loaded = "true";
+      more.textContent = "さらに表示";
+      more.dataset.before = result.nextBefore || "";
+      more.hidden = !result.nextBefore;
+    } catch {
+      if (generation !== loadGeneration || reportUserId !== data.me?.userId) return;
+      status.textContent = "訂正履歴を読み込めませんでした。";
+      more.textContent = "再読み込み";
+      more.hidden = false;
+    } finally {
+      if (generation === loadGeneration) more.disabled = false;
+    }
+  }
+
+  function renderRevision(r) {
+    const line = (label, value) => value == null || value === "" ? ""
+      : `<div style="white-space:pre-wrap"><strong>${esc(label)}</strong> ${esc(value)}</div>`;
+    const rows = Array.isArray(r.work_items) ? r.work_items.filter(Boolean) : [];
+    const submitted = new Date(r.submitted_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+    const states = { todo: "未完了", doing: "対応中", done: "完了" };
+    return `<details class="np-past"><summary>${esc(submitted)} 提出分</summary>
+      ${line("今日の最優先", r.top_priority)}
+      ${line("KPI実績", r.kgi_actual)}
+      ${rows.map(w => `<div class="np-past">${line("業務", w.task)}
+        ${line("状態", w.schedule_event_id ? states[w.schedule_work_status] : w.done ? "できた" : "")}
+        ${line("成果", w.result)}${line("学び", w.learning)}${line("課題・次の一手", w.next_action)}
+        ${line("未完了の理由", w.undone_reason)}${line("実績時間（分）", w.actual_minutes)}
+        ${line("数字", w.actual == null ? null : String(w.actual) + (w.unit || ""))}
+        ${line("補足", w.measurement_note)}</div>`).join("")}
+      ${line("今日のデキタ", Array.isArray(r.wins) ? r.wins.join("\n") : "")}
+      ${line("改善したこと", r.improved_note)}
+      ${line("困ったこと・相談", r.consult_note)}
+      ${line("明日の最優先", r.tomorrow_plan)}
+      ${line("業務内容（旧形式）", r.today_work)}
+    </details>`;
   }
 
   // 今日の記録と明日の最優先を3列に要約。評価の自動採点や未公開コメントの取得は行わない。
@@ -1396,7 +1473,7 @@
       focusToday: data?.focus?.today || [],
     });
     const inherited = NippoSchedule.inherit(items, data?.scheduledWork, {
-      // Never refresh a saved report or overwrite a recovered, edited draft.
+      // Keep saved submissions fixed and preserve draft answers while syncing tasks.
       includeNew: !data?.today?.submitted_at,
       refreshStatus: !data?.today?.submitted_at,
     });
@@ -1874,20 +1951,10 @@
 
 
 
-  // ---- 翌営業日予定の必須確認 ---------------------------------------------
+  // ---- 翌営業日予定の確認 ---------------------------------------------
   let nextScheduleGateSeq=0;
-  let nextScheduleReady=false;
-  let scheduleGateState="loading";
-  let scheduleGateTargetDate=null;
-  let scheduleGateReason="翌営業日の予定を確認しています…";
 
   function setScheduleGateLocked(locked,message,kind="missing"){
-    nextScheduleReady=!locked;
-    scheduleGateState=locked?kind:"ready";
-    scheduleGateReason=message || (locked?"予定を確認してください。":"日報を提出できます。");
-    // サーバ側の「予定が無ければ提出不可」は従来のまま。
-    // 理由を伝える前に操作ボタンや入力欄を一律消すことはしない。
-    // 提出条件不足や通信障害でも入力欄と本文を消さない。
     el("write-card").classList.remove("hidden");
     el("np-schedule-gate").classList.toggle("hidden",!locked);
     el("np-submit-recheck").hidden=!locked || kind==="loading";
@@ -1901,33 +1968,11 @@
     if(message)el("np-gate-msg").textContent=message;
   }
 
-  function showSubmitBlockNotice(){
-    if(scheduleGateState==="missing"){
-      const day=scheduleGateTargetDate;
-      KPActionFeedback.show({
-        title:"翌営業日の予定を登録してください",
-        message:"日報を提出するには、"+(day ? day+" の" : "翌営業日の")+
-          "仕事の予定を最低1件登録する必要があります（私用を除く本人の予定。時間指定の場合は終了時刻が開始より後）。入力内容はこの画面に残しています。カレンダーで日付を確認して登録後、「予定の登録状況を再確認」を押してください。",
-        actionLabel:"カレンダーで予定を登録",
-        actionHref:el("np-gate-calendar").getAttribute("href") || "/calendar.html",
-      });
-    }else{
-      KPActionFeedback.show({
-        title:scheduleGateState==="error"?"予定を確認できませんでした":"予定の確認中です",
-        message:scheduleGateState==="error"
-          ? "通信またはシステムの問題で予定を確認できません。再確認しても直らない場合は管理者へ連絡してください。"
-          : "予定の確認が終わってから、もう一度操作してください。",
-        actionLabel:"登録状況を再確認",
-        onAction:()=>refreshScheduleGate(null),
-      });
-    }
-  }
-
   async function submitFromHeader(btn){
     saveDraft();
     if(!data || !formReady) return;
     await submit(btn);
-    if(el("f-msg").textContent && nextScheduleReady) {
+    if(el("f-msg").textContent) {
       el("f-msg").scrollIntoView({behavior:"smooth",block:"center"});
     }
   }
@@ -1943,7 +1988,6 @@
     try{
       const r=await API.api("/api/schedule/day-gate?date="+encodeURIComponent(day));
       if(seq!==nextScheduleGateSeq||day!==el("f-date").value)return false;
-      scheduleGateTargetDate=r.targetDate;
       el("np-gate-target").textContent="対象：翌営業日 "+r.targetDate;
       el("np-gate-calendar").href="/calendar.html?date="+encodeURIComponent(r.targetDate);
       if(!r.ready){
@@ -1973,7 +2017,6 @@
   // ---- 週次事前入力の確認：日報では予定を変更せず、週カレンダーが正本 ---
   let nextPlanTarget=null;
   let weekPreviewEvents=[];
-  let nextPlanReviewedSignature=null;
   let weekHasLoadError=false;
   const jstEventDay = iso=>new Date(new Date(iso).getTime()+9*3600000).toISOString().slice(0,10);
   const jpTime = iso=>new Date(new Date(iso).getTime()+9*3600000).toISOString().slice(11,16);
@@ -2025,7 +2068,6 @@
   }
   async function loadNextPlan(){
     nextPlanTarget=focusData?.tomorrowDate||nextBusinessDay(el("f-date").value||jstToday());
-    nextPlanReviewedSignature=null;
     weekHasLoadError=false;
     el("np-next-result").innerHTML="";
     el("np-next-error").textContent="";
@@ -2053,7 +2095,6 @@
         method:"POST",body:{reportDate,date:nextPlanTarget,entries:readNextPlan()}
       }));
       if(signature!==nextPlanSignature())return false;
-      nextPlanReviewedSignature=signature;
       const advice=(r.suggestions||[]).map(s=>"<li>"+esc(s)+"</li>").join("");
       const total=r.metrics?.totalMinutes ?? 0;
       const detailText=esc(r.details||"");

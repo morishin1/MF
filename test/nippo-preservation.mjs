@@ -13,17 +13,25 @@ test('saveDraft captures immediately under loaded date, not newly selected date'
 test('during loading no blank form replaces saved draft',()=>{let count=0;const c=ctx({data:{me:{userId:'u1'}},formUserId:'u1',formDirty:true,formReady:false,formDate:'2026-10-23',localStorage:{setItem(){count++}},draftTimer:1});vm.runInContext(section('  function saveDraft()','  function loadDraft'),c);assert.equal(c.saveDraft(),false);assert.equal(count,0);});
 test('storage failure is visible and does not clear form',()=>{const c=ctx({data:{me:{userId:'u1'}},formUserId:'u1',formDirty:true,formReady:true,formDate:'2026-10-23',readForm:()=>({}),localStorage:{setItem(){throw Error('quota')}},draftKey:x=>x,draftTimer:1});vm.runInContext(section('  function saveDraft()','  function loadDraft'),c);assert.equal(c.saveDraft(),false);assert.match(c.el('draft-tag').textContent,/保存できません/);});
 test('load uses local draft before morning-only DB row',()=>assert.match(html,/fillForm\(restoredDraft \|\| data.today\)/));
-test('schedule gate does not hide written report',()=>{let removed=false;const c=ctx({nextScheduleReady:true,scheduleGateState:'ready',scheduleGateReason:''});const el=c.el;c.el=id=>{const e=el(id);if(id==='write-card')e.classList={remove:()=>removed=true,toggle(){throw Error('must not hide')}};return e};vm.runInContext(section('  function setScheduleGateLocked','  function showSubmitBlockNotice'),c);c.setScheduleGateLocked(true,'missing');assert.ok(removed);});
+test('schedule gate does not hide written report',()=>{let removed=false;const c=ctx({nextScheduleReady:true,scheduleGateState:'ready',scheduleGateReason:''});const el=c.el;c.el=id=>{const e=el(id);if(id==='write-card')e.classList={remove:()=>removed=true,toggle(){throw Error('must not hide')}};return e};vm.runInContext(section('  function setScheduleGateLocked','  async function submitFromHeader'),c);c.setScheduleGateLocked(true,'missing');assert.ok(removed);});
 function submitCtx(reviewResult,confirmResult){let submitted=0,saved=0;const c=ctx({nextScheduleGateSeq:0,checkNextScheduleGate:async()=>true,readForm:()=>({date:'2026-10-23',workItems:[],kpiActuals:[]}),data:{weekClosing:{},me:{userId:'u1'}},formDirty:true,formReady:true,formDate:'2026-10-23',formUserId:'u1',focusData:null,nextPlanSignature:()=> 'new',nextPlanReviewedSignature:null,runNextPlanReview:async()=>reviewResult,confirm:()=>confirmResult,KPActionFeedback:{show(){}},KPLayout:{busy:async(_b,_s,fn)=>fn()},API:{submitNippo:async()=>{submitted++;throw Error('server unavailable')}},saveDraft:()=>saved++});vm.runInContext(section('  async function submitReport','  // ---- 翌営業日予定'),c);return {c,counts:()=>({submitted,saved})};}
-test('failed AI review with explicit confirmation reaches submit (no infinite stop)',async()=>{const {c,counts}=submitCtx(false,true);await c.submitReport({});assert.equal(counts().submitted,1);assert.equal(counts().saved,1);assert.match(c.el('f-msg').textContent,/入力内容はこの画面に残/);});
-test('failed AI review cancellation keeps draft and does not submit',async()=>{const {c,counts}=submitCtx(false,false);await c.submitReport({});assert.equal(counts().submitted,0);});
-test('successful review still asks user to inspect before second submit',async()=>{const {c,counts}=submitCtx(true,true);await c.submitReport({});assert.equal(counts().submitted,0);});
-test('schedule gate failure never bypassed by AI fallback',async()=>{const {c,counts}=submitCtx(false,true);c.checkNextScheduleGate=async()=>false;c.showSubmitBlockNotice=()=>{};await c.submitReport({});assert.equal(counts().submitted,0);});
+test('submit never invokes optional schedule and AI checks', async () => {
+  const {c, counts} = submitCtx(false, false);
+  const unexpected = () => { throw Error('optional check blocks submission'); };
+  c.checkNextScheduleGate = c.runNextPlanReview = c.confirm = unexpected;
+  await c.submitReport({});
+  assert.deepEqual(counts(), { submitted: 1, saved: 1 });
+  assert.match(c.el('f-msg').textContent, /入力内容はこの画面に残/);
+});
+test('weekly reflection remains required on the configured closing day', async () => {
+  const {c, counts} = submitCtx(false, false);
+  c.data.weekClosing = { isToday: true, filled: false };
+  await c.submitReport({});
+  assert.equal(counts().submitted, 0);
+  assert.match(c.el('f-msg').textContent, /今週の振り返り/);
+});
 test('double clicks cannot send twice',async()=>{let resolve,count=0;const c=ctx({saveDraft(){},submitReport:async()=>{count++;await new Promise(r=>resolve=r)}});vm.runInContext(section('  let submitting =','  async function submitReport'),c);const p=c.submit({});await c.submit({});assert.equal(count,1);resolve();await p;});
 test('success disables draft resave before removing stored draft',()=>assert.match(html,/formReady = false;\s*clearDraft\(body.date\)/));
-test('error gives exact schedule conditions, retains editing',()=>{assert.match(html,/私用を除く本人の予定/);assert.match(html,/終了時刻が開始より後/);});
-test('navigation during review never submits stale report',async()=>{const {c,counts}=submitCtx(false,true);c.runNextPlanReview=async()=>{c.el('f-date').value='2026-10-22';return false};await c.submitReport({});assert.equal(counts().submitted,0);});
-test('editing during review asks for recheck rather than submitting old text',async()=>{const {c,counts}=submitCtx(false,true);c.runNextPlanReview=async()=>{c.readForm=()=>({date:'2026-10-23',workItems:[],kpiActuals:[],wins:['changed']});return false};await c.submitReport({});assert.equal(counts().submitted,0);assert.match(c.el('f-msg').textContent,/確認中に入力内容が変わりました/);});
 test('draft recovery includes KPI values',()=>assert.match(html,/draft_kpi_actuals: d.kpiActuals/));
 
 test('draft keys isolate accounts and require a verified user',()=>{const c=ctx({data:{me:{userId:'user-a'}}});vm.runInContext(section('  const draftKey =','  let draftTimer'),c);assert.notEqual(vm.runInContext('draftKey("2026-10-23","user-a")',c),vm.runInContext('draftKey("2026-10-23","user-b")',c));assert.equal(vm.runInContext('draftKey("2026-10-23",null)',c),null);});

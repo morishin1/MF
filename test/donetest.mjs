@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isDone, normalizeNippo, hasContent } from "../lib/nippo.js";
+import { isDone, normalizeNippo, hasContent, MAX_REPORT_ITEMS } from "../lib/nippo.js";
 
 import { fileURLToPath } from "node:url";
 import { dirname, join as _join } from "node:path";
@@ -47,9 +47,9 @@ ok("何も押していない行は done でない", () => {
 ok("「完了」で埋めない（画面が送ってこない限り result は空のまま）", () => {
   assert.equal(save([{ task: "電話", done: "1" }])[0].result, "");
 });
-ok("夜は10件まで残る（やることが流れ込んでも消えない）", () => {
-  const many = Array.from({ length: 14 }, (_, i) => ({ task: `件${i}`, done: "1" }));
-  assert.equal(save(many).length, 10);
+ok("夜の業務は10件を超えても上限まで残る", () => {
+  const many = Array.from({ length: MAX_REPORT_ITEMS + 4 }, (_, i) => ({ task: `件${i}`, done: "1" }));
+  assert.equal(save(many).length, MAX_REPORT_ITEMS);
 });
 
 console.log("— 提出できるか —");

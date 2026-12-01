@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import fs from "node:fs";
-import { normalizeNippo, normalizeMorning, hasContent, evaluateDaily } from "../lib/nippo.js";
+import { normalizeNippo, normalizeMorning, hasContent, evaluateDaily, MAX_REPORT_ITEMS } from "../lib/nippo.js";
 import { systemMetrics } from "../lib/nippo-eval.js";
 import { publicSource } from "../lib/nippo-share.js";
 
@@ -40,10 +40,14 @@ test("unavailable and incomplete never mean zero work or fabricate imported plan
   }
   assert.match(ui.notice(ui.inherit([], undefined)), /0件とは扱いません/);
 });
-test("ten-row cap is visible, without deleting existing rows", () => {
-  const before = Array.from({ length: 10 }, (_, n) => plan(n + 1));
-  const r = ui.inherit(before, schedule(plan(11), plan(12))); assert.equal(r.items.length, 10);
-  assert.equal(r.omitted, 2); assert.match(ui.notice(r), /2件.*まだ/);
+test("day schedules longer than ten are inherited; the cap preserves existing rows", () => {
+  const plans = Array.from({ length: MAX_REPORT_ITEMS + 2 }, (_, n) => plan(n + 1));
+  const r = ui.inherit([], schedule(...plans));
+  assert.equal(r.items.length, MAX_REPORT_ITEMS);
+  assert.equal(normalizeNippo({workItems:r.items}).work_items.length, MAX_REPORT_ITEMS);
+  assert.equal(r.omitted, 2);
+  assert.match(ui.notice(r), /2件.*まだ/);
+  assert.deepEqual(ui.inherit(r.items, schedule(...plans)).items, r.items);
 });
 test("slot duration, all-day and target never become actual work or completion", () => {
   const r = ui.inherit([], schedule(plan(1, { planned_all_day: true, target: 10, actual: 10, done: true })));

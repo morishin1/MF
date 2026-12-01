@@ -89,7 +89,7 @@ assert(!team.includes('.neq("employee_id", ctx.employee.id)'),"社員全員（�
 assert(team.includes('.in("visibility", ["shared", "busy"])'),"非公開の業務予定を全員表示から除外");
 assert(view.includes('API.teamSchedule('),"社員一覧は同一APIから取得する");
 assert(nippo.includes('await loadNextPlan()'),"日報で翌営業日の予定を読む");
-assert(nippo.includes('signature !== nextPlanReviewedSignature'),"提出前チェックを要求");
+assert(nippo.includes('onclick="runNextPlanReview(this)"'),"AIチェックを任意で利用できる");
 const weekUI=src("work-week.html");
 assert(weekUI.includes("API.createEvent(") && weekUI.includes("API.updateEvent("),"週カレンダーで事前保存と変更");
 assert(weekUI.includes("wk-calendar") && weekUI.includes("wk-status"),"週単位のカレンダーと入力状態");

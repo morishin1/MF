@@ -1,7 +1,8 @@
 (function (root) {
   "use strict";
   // Pure presentation helpers. No API, storage, inferred completions or system receipts.
-  function inherit(rows, schedule, { includeNew = true, refreshStatus = false, max = 10 } = {}) {
+  const maxReportItems = 150;
+  function inherit(rows, schedule, { includeNew = true, refreshStatus = false, max = maxReportItems } = {}) {
     const items = (rows || []).map(row => ({ ...row }));
     const ids = new Set(items.map(row => row.schedule_event_id).filter(Boolean));
     const existingTasks = new Set(items.map(row => row.task_id).filter(Boolean));
@@ -40,7 +41,7 @@
     if (result.state === "unavailable") return "カレンダー予定を確認できません。0件とは扱いません。保存済みの下書きは保持します。";
     if (result.state === "incomplete") return "予定の取得上限に達しました。自動引継ぎは保留し、保存済みの入力を保持します。";
     if (result.plannedTasksUnavailable) return "予定は引き継ぎました。カレンダーのタスクは取得できませんでした。";
-    if (result.omitted) return `日報は10行までです。${result.omitted}件の予定はまだ引き継いでいません。予定表で確認してください。`;
+    if (result.omitted) return `日報の上限に達しました。${result.omitted}件の予定はまだ引き継いでいません。予定表で確認してください。`;
     return "当日の業務名はカレンダーから自動表示されます。成果・学び・課題だけを記録してください。"
       + (result.quantityAvailable === false ? "数字の保存はまだ準備されていません。未設定を0とは扱いません。" : "実績の数字・時間も必要に応じて記録できます。");
   }
