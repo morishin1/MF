@@ -27,6 +27,7 @@ export default async function handler(req,res){
  if(!['shifts','invoices'].includes(mode))fail(400,'不明な画面です');
  if(office&&!(mode==='shifts'?shiftOffice:invoiceOffice))fail(403,'Officeの担当権限が必要です');
  if(!office&&(!eligible(me)||mode==='invoices'&&me.employment_type!=='業務委託'))fail(403,'対象の雇用形態ではありません');
+ if(req.method==='GET'&&q.get('eligible')==='1')return json(res,200,{eligible:true});
  const roster=office?await must(sb.from('gw_employees').select('id,display_name,employment_type,status').eq('tenant_id',tenant).in('employment_type',mode==='invoices'?['業務委託']:TYPES).in('status',['active','leaving']).order('display_name').limit(1000)):[{id:me.id,display_name:me.display_name,employment_type:me.employment_type,status:me.status}];
  const ids=roster.map(r=>r.id);
  const target=office?body.employeeId:me.id;
@@ -103,5 +104,5 @@ export default async function handler(req,res){
   }
  }
  fail(400,'操作が不正です');
- }catch(e){if(e.code==='23505')return json(res,409,{error:'duplicate',hint:'同じ対象月または申請が登録済みです'});if(e.code==='42P01'||e.code==='PGRST205')return json(res,503,{error:'not_ready',hint:'Officeの新機能はDB設定後に利用できます'});if(e.status)return json(res,e.status,{error:'work_pay',hint:e.message});console.error('work-pay',e.code||e.name);return json(res,500,{error:'work_pay_failed',hint:'保存または読み込みに失敗しました。Officeに連絡してください。'});}
+ }catch(e){if(e.code==='23505')return json(res,409,{error:'duplicate',hint:'同じ対象月または申請が登録済みです'});if(e.code==='42P01'||e.code==='PGRST205')return json(res,503,{error:'not_ready',hint:'Officeの新機能はDB設定後に利用できます'});if(Number.isInteger(e.status)&&e.status>=400&&e.status<=599)return json(res,e.status,{error:'work_pay',hint:e.message});console.error('work-pay',e.code||e.name);return json(res,500,{error:'work_pay_failed',hint:'保存または読み込みに失敗しました。Officeに連絡してください。'});}
 }
