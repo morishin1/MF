@@ -39,8 +39,8 @@ async function load(){
  try{if(!$('period').value)throw Error('対象期間を選択してください');const previous=$('employee')?.value;
  const r=await API.api('/api/work-pay?'+filterQuery());if(version!==seq)return;data=r;
  if(office&&!inv){const select=$('employee');select.innerHTML=r.roster.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.display_name)+'（'+esc(e.employment_type)+'）</option>').join('');if(r.roster.some(e=>e.id===previous))select.value=previous;}
- render();msg('');$('result').hidden=false;
- }catch(e){if(version===seq)msg(e.hint||e.message||'読み込めませんでした',true);}
+ render();msg('');$('result').hidden=false;return true;
+ }catch(e){if(version===seq)msg(e.hint||e.message||'読み込めませんでした',true);return false;}
 }
 function rowButton(label,action,id,emp){return '<button type="button" class="btn btn-secondary btn-sm" data-action="'+action+'" data-id="'+esc(id)+'" data-employee="'+esc(emp)+'">'+label+'</button>';}
 function render(){
@@ -75,7 +75,7 @@ function renderInvoices(){
  $('result').innerHTML='<div class="wp-kpi"><div>未提出・再提出<b>'+missing+'件</b></div><div>確認待ち<b>'+data.invoices.filter(r=>r.status==='submitted').length+'件</b></div><div>受領確認済<b>'+data.invoices.filter(r=>r.status==='accepted').length+'件</b></div></div><div class="wp-scroll"><table class="wp-table"><thead><tr><th>氏名</th><th>請求金額</th><th>PDF</th><th>状態</th><th>操作</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">対象者なし</td></tr>')+'</tbody></table></div>'+(office?'<p><a href="/office/billing.html">既存の請求・支払管理を開く</a></p><p class="wp-muted">受領確認は支払承認ではありません。支払先・請求金額を照合して既存画面で登録してください。</p>':'');
  $('invoice-form').hidden=office||!data.roster.length||data.invoices.some(r=>['submitted','accepted'].includes(r.status));$('invoice-month').value=$('period').value;
 }
-async function run(fn){if(busy)return;busy=true;document.querySelectorAll('form button,.wp-actions button').forEach(b=>b.disabled=true);try{await fn();await load();msg('処理が完了しました。');}catch(e){msg(e.hint||e.message||'処理できませんでした',true);}finally{busy=false;document.querySelectorAll('form button,.wp-actions button').forEach(b=>b.disabled=false);}}
+async function run(fn){if(busy)return;busy=true;document.querySelectorAll('form button,.wp-actions button,#period,#employee,#refresh').forEach(b=>b.disabled=true);try{await fn();if(await load())msg('処理が完了しました。');}catch(e){msg(e.hint||e.message||'処理できませんでした',true);}finally{busy=false;document.querySelectorAll('form button,.wp-actions button,#period,#employee,#refresh').forEach(b=>b.disabled=false);}}
 $('week-form').addEventListener('submit',e=>{e.preventDefault();run(()=>{const days=Array.from($('week-rows').rows).map(r=>{const v=k=>r.querySelector('[data-field="'+k+'"]').value;return v('working')==='no'?{start_min:null,end_min:null,break_min:0}:{start_min:Number(v('start')),end_min:Number(v('end')),break_min:Number(v('break'))};});return call('save_week',{week:monday($('period').value),employeeId:$('employee')?.value,days});});});
 $('extra-form').addEventListener('submit',e=>{e.preventDefault();run(()=>call('request_extra',{date:$('extra-date').value,start:Number($('extra-start').value),end:Number($('extra-end').value),reason:$('extra-reason').value}));});
 $('upload-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const file=$('invoice-file').files[0];if(!file||file.size>10485760||!file.name.toLowerCase().endsWith('.pdf'))throw Error('10MB以下のPDFを選択してください');const sign=await call('upload',{size:file.size});const put=await fetch(sign.uploadUrl,{method:'PUT',headers:{'Content-Type':'application/pdf','x-upsert':'false'},body:file});if(!put.ok)throw Error('アップロードに失敗しました');await call('submit',{id:sign.id,month:$('invoice-month').value,total:Number($('invoice-total').value),name:file.name});$('upload-form').reset();});});
@@ -87,6 +87,6 @@ $('result').addEventListener('click',async e=>{const b=e.target.closest('button[
  $('extra-start').innerHTML=options(0,1425);$('extra-end').innerHTML=options(15,1440);$('extra-start').value='1020';$('extra-end').value='1080';
  $('filters').innerHTML='<label>'+(inv?'請求対象月':'週（月曜〜日曜）')+'<input id="period" type="'+(inv?'month':'date')+'" value="'+(inv?month0:monday(today()))+'"></label>'+(office&&!inv?'<label>メンバー<select id="employee"></select></label>':'')+'<button id="refresh" class="btn btn-secondary" type="button">更新</button>';
  $('period').addEventListener('change',()=>{if(!inv&&$('period').value)$('period').value=monday($('period').value);load();});$('employee')?.addEventListener('change',render);$('refresh').addEventListener('click',load);
- KPLayout.init({active:office?(inv?'office_billing':'timecard'):(inv?'contracts':'timecard'),roles:['member','admin','owner']}).then(ctx=>{if(ctx)load();}).catch(e=>msg(e.message,true));
+ KPLayout.init(office?{active:inv?'office_billing':'timecard',access:inv?['office','officeFinance']:['officeHr']}:{active:inv?'contracts':'timecard',roles:['member','admin','owner']}).then(ctx=>{if(ctx)load();}).catch(e=>msg(e.message,true));
 })();
 </script></body></html>
