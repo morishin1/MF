@@ -17,7 +17,7 @@
   const requestedSort = [initial.get("sort"), initial.get("order")].join(":");
   sortPicker.value = sortOptions.includes(requestedSort) ? requestedSort : "";
   const values = Object.fromEntries(filters.map(k => [k, initial.get(k) || ""]));
-  values.owner = initial.has("owner") ? initial.get("owner") : initial.get("scope") === "all" ? "" : "mine";
+  values.owner = initial.has("owner") ? initial.get("owner") : initial.get("scope") === "all" || followup ? "" : "mine";
   el("f-q").value = values.q;
 
   detailHost.centered = true;
@@ -295,7 +295,11 @@
   el("due-calls").addEventListener("click", () => {
     followup = !followup;
     stage = "sent";
-    if (followup) sortPicker.value = "next:asc";
+    if (followup) {
+      sortPicker.value = "next:asc";
+      values.owner = "";
+      el("f-owner").value = "";
+    }
     resetPage();
   });
   stagePicker.addEventListener("click", event => {
