@@ -46,14 +46,16 @@ body{font-family:'Zen Kaku Gothic New',sans-serif}.material-symbols-outlined{fon
       </fieldset>
     </section>
     <section class="lp-card">
-      <h2>2. プレビュー・HTML出力</h2>
+      <h2>2. プレビュー・保存・公開</h2>
       <div class="lp-actions"><button type="button" class="of-btn sec" id="lp-desktop" aria-pressed="true">PC</button><button type="button" class="of-btn sec" id="lp-mobile" aria-pressed="false">スマホ</button></div>
       <div id="lp-preview" class="lp-preview"><iframe id="lp-frame" sandbox="" title="LPプレビュー" referrerpolicy="no-referrer"></iframe></div>
       <p class="lp-note">原稿の公開用項目をテンプレートへ変換します。文章はAIで創作しません。ここでの編集は元のPR原稿に反映されません。</p>
       <label class="lp-approval"><input type="checkbox" id="lp-approved" disabled>掲載内容・写真の利用権・誘導先URLを確認しました。</label>
-      <div class="lp-actions"><button type="button" id="lp-download" class="of-btn" disabled>HTMLをダウンロード</button></div>
+      <div class="lp-actions"><button type="button" id="lp-save" class="of-btn sec" disabled>下書き保存</button><button type="button" id="lp-publish" class="of-btn" disabled>一般公開する</button><button type="button" id="lp-unpublish" class="of-btn sec" disabled>公開停止</button><button type="button" id="lp-download" class="of-btn sec" disabled>HTML出力</button></div>
+      <p id="lp-state" class="lp-note" aria-live="polite">原稿を選択してください。</p><p id="lp-reason" class="lp-note"></p>
+      <div class="lp-actions"><a id="lp-public-link" hidden target="_blank" rel="noopener noreferrer">公開LPを見る</a><button type="button" class="of-btn sec" id="lp-copy-url" hidden>URLをコピー</button><button type="button" class="of-btn sec" id="lp-reload" hidden>保存内容を再読込</button></div>
       <p id="lp-error" class="lp-error" role="status" aria-live="polite"></p>
-      <p class="lp-note">この段階ではLPを公開・保存しません。HTMLを公開サイトに配置後、「拡散する」で公開URLを利用できます。PV・申込の自動計測は未接続です。画面を離れるとLPの編集内容は失われます。</p>
+      <p class="lp-note">保存した下書きと公開中のLPは別です。下書き保存だけでは公開されません。公開URLは「拡散する」で利用できます。PV・申込の自動計測は未接続です。</p>
     </section>
    </div>
   </div>
@@ -62,6 +64,6 @@ body{font-family:'Zen Kaku Gothic New',sans-serif}.material-symbols-outlined{fon
 <script src="../js/device.js?v=20261114portal2"></script>
 <script src="../js/layout-marketing.js?v=20261201calendar"></script>
 <script src="../js/marketing-layout.js?v=20261114portal2"></script>
-<script src="../js/marketing-press-lp.js?v=20261202lp1"></script>
+<script type="module" src="../js/marketing-press-lp.js?v=20261202lp2"></script>
 </body>
 </html>
