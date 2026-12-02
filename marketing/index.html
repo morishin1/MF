@@ -1317,6 +1317,14 @@
     window.MarketingHandoffComposer.mount(el("marketing-handoff-pr-composer"));
     window.MarketingHandoffComposer.mountSavedList?.(el("savedPrList"),()=>selectPrimaryStep("pr"));
     window.MarketingManualShare.render(el("marketing-manual-share"));
+    // A published LP can hand off its URL to the existing manual sharing form.
+    try {
+      const lp=q0.get("lp");
+      if(lp){const u=new URL(lp);if(u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/lp\/[0-9a-f-]{36}$/i.test(u.pathname)){
+        const field=el("marketing-manual-share").querySelector('input[type="url"]');
+        if(field&&!field.value)field.value=u.href;
+      }}
+    }catch{ /* invalid handoff URL: leave normal manual entry unchanged */ }
     window.MarketingStatusUI.render();
     window.MarketingStatusUI.checkIntake();
     selectPrimaryStep(primaryStep, {updateUrl:false});
