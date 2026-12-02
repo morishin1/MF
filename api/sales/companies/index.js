@@ -156,7 +156,7 @@ async function attackView(res, sb, ctx, sp, view) {
     const filters = parseListQuery(sp);
     if (filters.error) return json(res, 400, filters);
     const [board, masters] = await Promise.all([
-      loadAttackBoard(sb, ctx, { ...filters, stage }), loadMasters(sb, ctx.tenantId),
+      loadAttackBoard(sb, ctx, { ...filters, stage, followup: sp.get("followup") === "due" && stage === "sent" ? "due" : "" }), loadMasters(sb, ctx.tenantId),
     ]);
     return json(res, 200, {
       ...board,
