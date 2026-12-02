@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>シフト・請求書 - エイト</title>
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Material+Symbols+Rounded&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2"><link rel="stylesheet" href="/css/member-design.css?v=20261114portal2">
+<style>
+body{font-family:"Zen Kaku Gothic New",sans-serif}.wp-wrap{max-width:1100px}.wp-flex{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0}.wp-flex label{flex:1;min-width:130px;max-width:260px}.wp-flex input,.wp-flex select{width:100%;margin:4px 0}.wp-scroll{overflow:auto}.wp-table{width:100%;border-collapse:collapse;font-size:14px}.wp-table th,.wp-table td{padding:8px;border-bottom:1px solid var(--border,#ddd);text-align:left;white-space:nowrap}.wp-table th{background:#f6f6f2}.wp-table input,.wp-table select{min-width:76px;max-width:130px;margin:0}.wp-warn{color:#b3261e;font-weight:700}.wp-muted{color:#666;font-size:13px}.wp-actions{display:flex;gap:6px;flex-wrap:wrap}.wp-kpi{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.wp-kpi>div{flex:1;min-width:120px;padding:12px;border:1px solid #ddd;border-radius:8px}.wp-kpi b{display:block;font-size:23px}.wp-summary{font-size:13px}.wp-error{color:#b3261e;white-space:pre-wrap}#result[hidden],#extra[hidden],#invoice-form[hidden],#shift-form[hidden]{display:none!important}
+</style></head><body class="gw-member-ui"><div class="wrap wp-wrap">
+<h1 id="heading" class="kp-greet">シフト・請求書</h1>
+<p class="kp-greet-sub" id="lead"></p>
+<div class="card"><div class="wp-flex" id="filters"></div><div id="message" role="status" aria-live="polite"></div><div id="result" hidden></div></div>
+<div class="card" id="shift-form" hidden><h2 id="shift-title">週間シフト提出</h2><p class="wp-muted">勤務予定は15分単位。休日は「休み」を選択してください。打刻は変更されません。</p><form id="week-form"><div class="wp-scroll"><table class="wp-table"><thead><tr><th>日付</th><th>勤務</th><th>開始</th><th>終了</th><th>休憩（分）</th></tr></thead><tbody id="week-rows"></tbody></table></div><p><button class="btn btn-primary" type="submit" id="save-week">提出する</button></p></form></div>
+<div class="card" id="extra" hidden><h2>時間外・追加稼働申請</h2><form id="extra-form"><div class="wp-flex"><label>日付<input type="date" id="extra-date" required></label><label>開始<select id="extra-start"></select></label><label>終了<select id="extra-end"></select></label></div><label>理由<textarea id="extra-reason" required maxlength="1000" rows="3"></textarea></label><p><button type="submit" class="btn btn-primary">Officeへ申請</button></p></form><p class="wp-muted">申請の有無にかかわらず、実際の勤務は既存の勤怠に記録してください。</p></div>
+<div class="card" id="invoice-form" hidden><h2>請求書提出</h2><form id="upload-form"><div class="wp-flex"><label>対象月<input id="invoice-month" type="month" required></label><label>税込金額（円）<input id="invoice-total" type="number" min="1" max="999999999" step="1" required></label></div><label>請求書PDF<input id="invoice-file" type="file" accept="application/pdf,.pdf" required></label><p class="wp-muted">10MBまで。提出後に修正が必要な場合はOfficeへ連絡してください。</p><button class="btn btn-primary" type="submit">提出する</button></form></div>
+</div>
+<script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout.js?v=20261201calendar"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const params=new URLSearchParams(location.search),office=params.get('office')==='1',mode=params.get('mode')==='invoices'?'invoices':'shifts',inv=mode==='invoices';
+const today=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10),add=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+const monday=d=>add(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
+const fmt=n=>n==null?'—':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const mins=n=>Number.isFinite(n)?(Math.round(n*100)/100).toLocaleString('ja-JP')+'分':'—';
+const money=n=>Number(n).toLocaleString('ja-JP')+'円';
+const labels={submitted:'確認待ち',confirmed:'確認済み',pending:'申請中',approved:'承認済み',returned:'差戻し',accepted:'受領確認済み'};
+let data=null,busy=false,seq=0;
+const month0=add(today().slice(0,7)+'-01',-1).slice(0,7);
+const title=inv?(office?'業務委託・請求書受付':'請求書提出'):(office?'週間シフト・時間外申請':'週間シフト・時間外申請');
+$('heading').textContent=title;$('lead').textContent=inv?(office?'本人提出の請求書を確認します。受領確認後は既存の請求・支払画面で支払処理をしてください。':'毎月の請求書を提出し、確認状況を確認できます。'):'週間予定と実際の打刻を照合し、予定外勤務や超過を確認します。';
+const options=(from,to)=>Array.from({length:(to-from)/15+1},(_,i)=>'<option value="'+(from+i*15)+'">'+fmt(from+i*15)+'</option>').join('');
+const call=(action,extra)=>API.api('/api/work-pay',{method:'POST',body:{mode,office,action,...extra}});
+function msg(text,error=false){$('message').className=error?'wp-error':'wp-summary';$('message').textContent=text;}
+function filterQuery(extra={}){return new URLSearchParams({mode,office:office?'1':'0',...(inv?{month:$('period').value}:{week:monday($('period').value)}),...extra});}
+async function load(){
+ const version=++seq;msg('読み込み中…');$('result').hidden=true;$('shift-form').hidden=true;$('extra').hidden=true;$('invoice-form').hidden=true;
+ try{if(!$('period').value)throw Error('対象期間を選択してください');const previous=$('employee')?.value;
+ const r=await API.api('/api/work-pay?'+filterQuery());if(version!==seq)return;data=r;
+ if(office&&!inv){const select=$('employee');select.innerHTML=r.roster.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.display_name)+'（'+esc(e.employment_type)+'）</option>').join('');if(r.roster.some(e=>e.id===previous))select.value=previous;}
+ render();msg('');$('result').hidden=false;
+ }catch(e){if(version===seq)msg(e.hint||e.message||'読み込めませんでした',true);}
+}
+function rowButton(label,action,id,emp){return '<button type="button" class="btn btn-secondary btn-sm" data-action="'+action+'" data-id="'+esc(id)+'" data-employee="'+esc(emp)+'">'+label+'</button>';}
+function render(){
+ if(!data)return;if(inv){renderInvoices();return;}
+ const employee=office?$('employee').value:data.roster[0]?.id;
+ const days=data.days.filter(d=>d.employee_id===employee);
+ const req=data.requests.filter(r=>r.employee_id===employee);
+ const planned=days.reduce((n,d)=>n+d.planned,0),actual=days.reduce((n,d)=>n+d.actual,0),allowed=days.reduce((n,d)=>n+d.allowed,0);
+ const alerts=days.reduce((n,d)=>n+d.alerts.length,0);
+ const allAlerts=office?'<p class="wp-muted">全対象者：'+data.roster.map(e=>esc(e.display_name)+' '+data.days.filter(d=>d.employee_id===e.id&&d.alerts.length).length+'日要確認').join(' ／ ')+'</p>':'';
+ const rows=days.map(d=>'<tr><td>'+esc(d.date)+'</td><td>'+(d.shift?(d.shift.start_min==null?'休み':fmt(d.shift.start_min)+'〜'+fmt(d.shift.end_min)):'未登録')+'</td><td>'+mins(d.planned)+'</td><td>'+mins(d.actual)+'</td><td class="'+(d.alerts.length?'wp-warn':'')+'">'+esc(d.alerts.join('・')||'正常')+'</td></tr>').join('');
+ const requests=req.map(r=>'<tr><td>'+esc(r.work_date)+'</td><td>'+fmt(r.start_min)+'〜'+fmt(r.end_min)+'</td><td style="white-space:normal">'+esc(r.reason)+'</td><td>'+esc(labels[r.status]||r.status)+(r.decision_note?'<br>'+esc(r.decision_note):'')+'</td><td class="wp-actions">'+(office&&r.status==='pending'?rowButton('承認','approve_extra',r.id,r.employee_id)+rowButton('差戻し','return_extra',r.id,r.employee_id):'')+'</td></tr>').join('');
+ $('result').innerHTML=allAlerts+'<div class="wp-kpi"><div>当初予定<b>'+mins(planned)+'</b></div><div>承認済予定<b>'+mins(allowed)+'</b></div><div>打刻実績<b>'+mins(actual)+'</b></div><div>要確認<b>'+alerts+'件</b></div></div><div class="wp-scroll"><table class="wp-table"><thead><tr><th>日付</th><th>シフト</th><th>予定</th><th>実績</th><th>状態</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="wp-muted">実績は切り捨てず集計しています。未確定打刻を含む確認用であり、給与額・割増賃金は既存の給与計算で確定します。</p><h3>時間外・追加稼働申請</h3><div class="wp-scroll"><table class="wp-table"><thead><tr><th>日付</th><th>予定時間</th><th>理由</th><th>状態</th><th>操作</th></tr></thead><tbody>'+(requests||'<tr><td colspan="5">申請なし</td></tr>')+'</tbody></table></div>';
+ $('shift-form').hidden=!employee||(!office&&days.some(d=>d.shift));$('extra').hidden=office||!employee;
+ if(!$('shift-form').hidden){
+ $('shift-title').textContent=office?'週間シフトを確認・設定':'週間シフト提出';
+ $('save-week').textContent=office?'確認して保存':'1週間分を提出';
+ $('week-rows').innerHTML=days.map(d=>{
+ let off=d.shift?d.shift.start_min===null:true;
+ return '<tr data-date="'+esc(d.date)+'"><td>'+esc(d.date)+'</td><td><select data-field="working"><option value="no"'+(off?' selected':'')+'>休み</option><option value="yes"'+(!off?' selected':'')+'>勤務</option></select></td><td><select data-field="start">'+options(0,1425)+'</select></td><td><select data-field="end">'+options(15,1440)+'</select></td><td><select data-field="break">'+Array.from({length:25},(_,i)=>'<option value="'+i*15+'">'+i*15+'</option>').join('')+'</select></td></tr>';}).join('');
+ Array.from($('week-rows').rows).forEach((r,i)=>{const s=days[i].shift;const fields=name=>r.querySelector('[data-field="'+name+'"]');fields('start').value=String(s?.start_min??540);fields('end').value=String(s?.end_min??1020);fields('break').value=String(s?.break_min??0);});
+ }
+ $('extra-date').value=$('extra-date').value||today();
+}
+function renderInvoices(){
+ const rows=data.roster.map(e=>{
+ const list=data.invoices.filter(r=>r.employee_id===e.id);
+ if(!list.length)return '<tr><td>'+esc(e.display_name)+'</td><td>—</td><td>—</td><td class="wp-warn">未提出</td><td>—</td></tr>';
+ return list.map(r=>'<tr><td>'+esc(e.display_name)+'</td><td>'+money(r.total_amount)+'</td><td>'+rowButton('PDFを開く','file',r.id,e.id)+'</td><td>'+esc(labels[r.status]||r.status)+(r.decision_note?'<br>'+esc(r.decision_note):'')+'</td><td><div class="wp-actions">'+(office&&r.status==='submitted'?rowButton('受領確認','accept_invoice',r.id,e.id)+rowButton('差戻し','return_invoice',r.id,e.id):'')+'</div></td></tr>').join('');
+ }).join('');
+ const missing=data.roster.filter(e=>!data.invoices.some(r=>r.employee_id===e.id&&['submitted','accepted'].includes(r.status))).length;
+ $('result').innerHTML='<div class="wp-kpi"><div>未提出・再提出<b>'+missing+'件</b></div><div>確認待ち<b>'+data.invoices.filter(r=>r.status==='submitted').length+'件</b></div><div>受領確認済<b>'+data.invoices.filter(r=>r.status==='accepted').length+'件</b></div></div><div class="wp-scroll"><table class="wp-table"><thead><tr><th>氏名</th><th>請求金額</th><th>PDF</th><th>状態</th><th>操作</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">対象者なし</td></tr>')+'</tbody></table></div>'+(office?'<p><a href="/office/billing.html">既存の請求・支払管理を開く</a></p><p class="wp-muted">受領確認は支払承認ではありません。支払先・請求金額を照合して既存画面で登録してください。</p>':'');
+ $('invoice-form').hidden=office||!data.roster.length||data.invoices.some(r=>['submitted','accepted'].includes(r.status));$('invoice-month').value=$('period').value;
+}
+async function run(fn){if(busy)return;busy=true;document.querySelectorAll('form button,.wp-actions button').forEach(b=>b.disabled=true);try{await fn();await load();msg('処理が完了しました。');}catch(e){msg(e.hint||e.message||'処理できませんでした',true);}finally{busy=false;document.querySelectorAll('form button,.wp-actions button').forEach(b=>b.disabled=false);}}
+$('week-form').addEventListener('submit',e=>{e.preventDefault();run(()=>{const days=Array.from($('week-rows').rows).map(r=>{const v=k=>r.querySelector('[data-field="'+k+'"]').value;return v('working')==='no'?{start_min:null,end_min:null,break_min:0}:{start_min:Number(v('start')),end_min:Number(v('end')),break_min:Number(v('break'))};});return call('save_week',{week:monday($('period').value),employeeId:$('employee')?.value,days});});});
+$('extra-form').addEventListener('submit',e=>{e.preventDefault();run(()=>call('request_extra',{date:$('extra-date').value,start:Number($('extra-start').value),end:Number($('extra-end').value),reason:$('extra-reason').value}));});
+$('upload-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const file=$('invoice-file').files[0];if(!file||file.size>10485760||!file.name.toLowerCase().endsWith('.pdf'))throw Error('10MB以下のPDFを選択してください');const sign=await call('upload',{size:file.size});const put=await fetch(sign.uploadUrl,{method:'PUT',headers:{'Content-Type':'application/pdf','x-upsert':'false'},body:file});if(!put.ok)throw Error('アップロードに失敗しました');await call('submit',{id:sign.id,month:$('invoice-month').value,total:Number($('invoice-total').value),name:file.name});$('upload-form').reset();});});
+$('result').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;const {action,id,employee}=b.dataset;
+ if(action==='file'){try{const r=await API.api('/api/work-pay?'+filterQuery({file:id}));const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.click();}catch(e){msg(e.hint||e.message,true);}return;}
+ const returned=action.startsWith('return_');let note=returned?prompt('差戻し理由を入力してください'):'';if(returned&&!note?.trim())return;
+ if(!returned&&!confirm(inv?'この請求書を受領確認しますか？':'時間外・追加稼働申請を承認しますか？'))return;
+ run(()=>call(inv?'decide_invoice':'decide_extra',{employeeId:employee,id,status:returned?'returned':inv?'accepted':'approved',note}));});
+ $('extra-start').innerHTML=options(0,1425);$('extra-end').innerHTML=options(15,1440);$('extra-start').value='1020';$('extra-end').value='1080';
+ $('filters').innerHTML='<label>'+(inv?'請求対象月':'週（月曜〜日曜）')+'<input id="period" type="'+(inv?'month':'date')+'" value="'+(inv?month0:monday(today()))+'"></label>'+(office&&!inv?'<label>メンバー<select id="employee"></select></label>':'')+'<button id="refresh" class="btn btn-secondary" type="button">更新</button>';
+ $('period').addEventListener('change',()=>{if(!inv&&$('period').value)$('period').value=monday($('period').value);load();});$('employee')?.addEventListener('change',render);$('refresh').addEventListener('click',load);
+ KPLayout.init({active:office?(inv?'office_billing':'timecard'):(inv?'contracts':'timecard'),roles:['member','admin','owner']}).then(ctx=>{if(ctx)load();}).catch(e=>msg(e.message,true));
+})();
+</script></body></html>
