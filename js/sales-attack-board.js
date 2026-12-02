@@ -5,6 +5,7 @@
   const filters = ["q", "owner", "region", "industry", "service", "campaign", "next"];
   const initial = new URLSearchParams(location.search);
   let stage = stages.some(([key]) => key === initial.get("stage")) ? initial.get("stage") : "unsent";
+  let followup = stage === "sent" && initial.get("followup") === "due";
   let currentPage = Math.max(1, Number(initial.get("page")) || 1);
   let seq = 0;
   let statsOpen = false;
@@ -45,6 +46,7 @@
     const url = new URL(location.href);
     url.searchParams.set("stage", stage);
     url.searchParams.delete("scope");
+    if (followup) url.searchParams.set("followup", "due"); else url.searchParams.delete("followup");
     for (const k of filters) {
       if (values[k] || k === "owner") url.searchParams.set(k, values[k]);
       else url.searchParams.delete(k);
@@ -99,18 +101,20 @@
     const request = ++seq;
     const [sort, order] = sortPicker.value.split(":");
     renderStages();
+    el("due-calls").setAttribute("aria-pressed", String(followup));
     queue.classList.add("loading");
     queue.setAttribute("aria-busy", "true");
     el("qa-start").hidden = true;
     el("count").textContent = "";
     el("pager").replaceChildren();
     try {
-      const data = await API.listSalesCompanyPage({ ...values, view: "attack", stage, page: currentPage, sort, order });
+      const data = await API.listSalesCompanyPage({ ...values, view: "attack", stage, followup: followup ? "due" : "", page: currentPage, sort, order });
       if (request !== seq) return;
       currentPage = data.page;
       updateUrl();
       renderFilters(data);
       renderStages(data.counts);
+      el("due-calls").textContent = `本日のテレアポ・期限超過（${data.dueCallCount ?? 0}社）`;
       quickRows = data.companies || [];
       el("qa-start").hidden = stage !== "unsent" || !data.total;
       renderRows(quickRows);
@@ -135,9 +139,17 @@
     && !c.meetingStatus && !["replied", "meeting", "proposal", "won"].includes(c.status);
   const phoneOf = c => String(c.phone || "").replace(/[^0-9+]/g, "");
 
+  const dueFormCall = c => c.stage === "sent" && c.lastChannelKey === "form" && !c.meetingStatus
+    && !c.lpAppliedAt && !c.lpCandidate && c.nextDue && c.nextDue <= new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
+    && ["フォーム送信後の架電", "再電話", "折り返し確認"].includes(c.next);
+
   function rowActions(c) {
     if (c.stage === "unsent") return c.attackReady ? button("attack", "フォームアタック", true) : "";
-    if (c.stage === "sent") return c.attackReady ? button("attack", "フォームアタック") : "";
+    if (c.stage === "sent") {
+      if (dueFormCall(c)) return button("followup-call", "送信履歴を見て電話", true);
+      if (c.next === "商談を予定する") return button("meeting", "商談を予定する", true);
+      return c.attackReady ? button("attack", "フォームアタック") : "";
+    }
     if (c.stage === "scheduled") return button("meeting", "商談予定を見る", true);
     if (c.stage === "done" || c.status === "won") return "";
     if (c.meetingStatus === "scheduling") return button("meeting", "日程調整を見る", true);
@@ -227,6 +239,25 @@
     });
   }
 
+  async function openFormCall(id, name) {
+    try {
+      const record = await API.getSalesCompany(id);
+      const c = record.company;
+      const latest = (record.approaches || []).filter(a => a.sentAt)
+        .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0];
+      if (c.ngReason || c.hidden || !["attacked", "untouched", "reattack_wait"].includes(c.status)
+          || (record.meetings || []).some(m => ["scheduling", "scheduled", "done"].includes(m.status))
+          || record.lp?.appliedAt || record.lp?.candidate || latest?.channel !== "form"
+          || !c.nextDue || c.nextDue > new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
+          || !["フォーム送信後の架電", "再電話", "折り返し確認"].includes(c.next)) {
+        window.alert("返信・商談・営業停止・予定変更などがあるため、企業の最新状態を確認してください。");
+        load();
+        return;
+      }
+      openCallLog(id, name, { ...latest, phone: c.phone || c.contacts?.phone || "" });
+    } catch (error) { window.alert(errText(error, "送信履歴を取得できませんでした")); }
+  }
+
   async function openCompany(id, showMeeting = false, follow = false) {
     if (!(await openDetail(id))) return;
     if (showMeeting) openMeeting();
@@ -261,10 +292,17 @@
     el("f-" + k).addEventListener("change", event => { values[k] = event.target.value; resetPage(); });
   }
   sortPicker.addEventListener("change", resetPage);
+  el("due-calls").addEventListener("click", () => {
+    followup = !followup;
+    stage = "sent";
+    if (followup) sortPicker.value = "next:asc";
+    resetPage();
+  });
   stagePicker.addEventListener("click", event => {
     const nextStage = event.target.closest("[data-stage]")?.dataset.stage;
-    if (!nextStage || stage === nextStage) return;
+    if (!nextStage || (stage === nextStage && !followup)) return;
     stage = nextStage;
+    followup = false;
     resetPage();
   });
   queue.addEventListener("click", event => {
@@ -275,6 +313,7 @@
     const { id, name } = row.dataset;
     if (action === "attack") openAttack(id);
     else if (action === "call") openCallLog(id, name);
+    else if (action === "followup-call") void openFormCall(id, name);
     else openCompany(id, action === "meeting", action === "follow");
   });
   el("pager").addEventListener("click", event => {
