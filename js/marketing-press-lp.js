@@ -34,7 +34,8 @@ function render(){
  $("reason").textContent=selected?(lpState?.reason||(!lpState?"LP保存先を確認できません。HTML出力のみ利用できます。":"")):"";
  const link=safeUrl(row?.url);
  $("public-link").hidden=!link;$("copy-url").hidden=!link;
- if(link){$("public-link").href=link;}else{$("public-link").removeAttribute("href");}
+ $("share-link").hidden=!link;
+ if(link){$("public-link").href=link;const next=new URL("/marketing/",location.origin);next.searchParams.set("step","distribution");next.searchParams.set("lp",link);$("share-link").href=next.pathname+next.search;}else{$("public-link").removeAttribute("href");$("share-link").removeAttribute("href");}
 }
 function edited(){dirty=true;$("approved").checked=false;$("error").textContent="";render();}
 function setForm(d){
@@ -96,9 +97,9 @@ $("photo").addEventListener("change",async()=>{
   const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
   let data=canvas.toDataURL("image/jpeg",.82);if(data.length>900000)data=canvas.toDataURL("image/jpeg",.60);if(data.length>900000)throw Error("image too large");if(seq!==revision)return;photo=data;edited();
  }catch{if(seq===revision){$("error").textContent="写真を読み込めませんでした。別の画像を選択してください。";$("photo").value="";}}
- finally{URL.revokeObjectURL(url);photoBusy=false;render();}
+ finally{URL.revokeObjectURL(url);if(seq===revision){photoBusy=false;render();}}
 });
-$("remove-photo").onclick=()=>{revision++;photo="";$("photo").value="";edited();};
+$("remove-photo").onclick=()=>{revision++;photoBusy=false;photo="";$("photo").value="";edited();};
 for(const mode of ["desktop","mobile"])$(mode).onclick=()=>{$("preview").classList.toggle("mobile",mode==="mobile");$("desktop").setAttribute("aria-pressed",String(mode==="desktop"));$("mobile").setAttribute("aria-pressed",String(mode==="mobile"));};
 $("download").onclick=()=>{
  const d=read();if(busy||photoBusy||!selected||!$("approved").checked||!str(d.title)||!str(d.summary)||!str(d.cta)||!safeUrl(d.url)){render();return;}
