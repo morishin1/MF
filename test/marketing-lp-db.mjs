@@ -8,7 +8,15 @@ const [t,u,pr,other]=[1,2,3,4].map(n=>"00000000-0000-4000-8000-00000000000"+n);
 try{
  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create table public.tenants(id uuid primary key)");
  await db.exec(read("proposal_marketing_pr_drafts.sql"));
+ await db.exec("alter default privileges in schema public grant all on tables to service_role");
  await db.exec(read("proposal_marketing_lps.sql"));
+ const privileges = (await db.query(`select
+   has_table_privilege('service_role','gw_marketing_lps','update') as edit,
+   has_table_privilege('service_role','gw_marketing_lps','delete') as remove,
+   has_table_privilege('service_role','gw_marketing_lp_publication_log','insert') as log,
+   has_table_privilege('service_role','gw_marketing_lp_publication_log','update') as rewrite_log,
+   has_table_privilege('service_role','gw_marketing_lp_publication_log','truncate') as clear_log`)).rows[0];
+ assert.deepEqual(privileges,{edit:true,remove:false,log:true,rewrite_log:false,clear_log:false});
  await db.query("insert into tenants values ($1),($2)",[t,other]);await db.query("insert into auth.users values ($1),($2)",[u,other]);
  await db.query("insert into gw_marketing_pr_drafts(id,tenant_id,created_by,updated_by) values ($1,$2,$3,$3)",[pr,t,u]);
  const insert=(site,slug,def=true,tenant=t,owner=u)=>db.query("insert into gw_marketing_lps(tenant_id,created_by,pr_id,site_id,slug,is_default,draft) values($1,$2,$3,$4,$5,$6,'{}') returning id",[tenant,owner,pr,site,slug,def]);

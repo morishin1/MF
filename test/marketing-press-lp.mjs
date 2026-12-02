@@ -38,7 +38,11 @@ const config=publicConfig("corp",env);
 assert.equal(publicUrl(config,"corp-event"),"https://8grp.co.jp/lp/corp-event");
 assert.equal(publicConfig("corp",{...env,VERCEL_ENV:"preview"}),null);
 assert.equal(publicConfig("corp",{...env,MARKETING_LP_ENABLED_SITES:""}),null);
-assert.equal(publicConfig("space",{...env,MARKETING_LP_ENABLED_SITES:"space"}),null);
+for(const site of ["space","enger","mugen","machi"]){
+ assert.equal(publicConfig(site,env),null);
+ assert.equal(publicConfig(site,{...env,MARKETING_LP_ENABLED_SITES:site}).site,site);
+}
+assert.equal(publicConfig("unknown",{...env,MARKETING_LP_ENABLED_SITES:"unknown"}),null);
 assert.equal(publicUrl(config,"../event"),null);
 assert.equal(publicDocument({draft}),null);
 assert.equal(publicDocument({published:null,draft}),null);

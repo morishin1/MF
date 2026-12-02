@@ -49,7 +49,13 @@ assert.equal(await act("save",{draft:{...draft,title:"非公開の編集"}}),200
 assert.equal(row.hasChanges,true);assert.doesNotMatch((await invoke(pub,url)).text,/非公開の編集/);
 assert.equal(await act("save",{version:1,draft}),409);
 assert.equal(await act("save",{draft,slug:"moved-page"}),409);
-assert.equal((await invoke(pub,url.replace("site=corp","site=space"))).statusCode,404);
+const inactive=await invoke(pub,url.replace("site=corp","site=space"));
+assert.equal(inactive.statusCode,404);
+assert.equal(inactive.headers["X-GW-LP-Source"],"space");
+assert.doesNotMatch(inactive.text,/架空の展示会/);
+process.env.VERCEL_ENV="preview";
+assert.equal((await invoke(pub,url)).headers["X-GW-LP-Source"],undefined);
+process.env.VERCEL_ENV="production";
 assert.equal(await act("publish"),200);assert.match((await invoke(pub,url)).text,/非公開の編集/);
 globalThis.fetch=async()=>new Response("fixture outage",{status:503});assert.equal(await act("unpublish"),200);assert.equal(row.state,"stop_failed");assert.equal(row.url,null);assert.equal((await invoke(pub,url)).statusCode,404);
 globalThis.fetch=async()=>new Response(null,{status:404,headers:{"x-gw-lp-site":"corp"}});assert.equal(await act("verify"),200);assert.equal(row.state,"stopped");

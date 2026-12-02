@@ -1,6 +1,6 @@
 // Public adapter endpoint. The fixed site and slug select only the approved snapshot.
 import {admin} from "../../lib/supabase.js";
-import {LP_TABLE,publicConfig,publicDocument,publicUrl} from "../../lib/marketing-lp.js";
+import {LP_TABLE,routeConfig,publicConfig,publicDocument,publicUrl} from "../../lib/marketing-lp.js";
 import {validSlug} from "../../js/marketing-lp-sites.js";
 export default async function handler(req,res){
  res.setHeader("Cache-Control","private, no-store, max-age=0");
@@ -10,9 +10,11 @@ export default async function handler(req,res){
  const reply=(status,body,type="text/plain; charset=utf-8")=>{res.statusCode=status;res.setHeader("Content-Type",type);res.end(req.method==="HEAD"?"":body);};
  if(!["GET","HEAD"].includes(req.method)){res.setHeader("Allow","GET, HEAD");return reply(405,"Method not allowed");}
  const q=new URL(req.url||"/","https://localhost").searchParams,site=q.get("site"),slug=q.get("slug");
- const config=publicConfig(site);
- if(!config||!validSlug(slug))return reply(404,"ページが見つかりません");
+ if(!routeConfig(site)||!validSlug(slug))return reply(404,"ページが見つかりません");
  res.setHeader("X-GW-LP-Source",site);
+ // Verify the installed site route while publication is still disabled.
+ const config=publicConfig(site);
+ if(!config)return reply(404,"ページが見つかりません");
  try{
   const {data,error}=await admin().from(LP_TABLE).select("published,published_version").eq("tenant_id",config.tenant).eq("site_id",site).eq("slug",slug).not("published_at","is",null).maybeSingle();
   if(error)return reply(503,"現在ページを表示できません");

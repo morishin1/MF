@@ -1,10 +1,10 @@
 // Only these brand origins can be used to build or verify a public URL.
 export const sites = Object.freeze({
  corp: {name:"エイト公式サイト", origin:"https://8grp.co.jp", adapter:true},
- space: {name:"EIGHT SPACE", origin:"https://8sp.jp"},
- enger: {name:"ENGER", origin:"https://enger.jp"},
- mugen: {name:"無限道場", origin:"https://mugendojo.jp"},
- machi: {name:"AIまち", origin:"https://ai-machi.jp"}
+ space: {name:"EIGHT SPACE", origin:"https://8sp.jp", adapter:true},
+ enger: {name:"ENGER", origin:"https://enger.jp", adapter:true},
+ mugen: {name:"無限道場", origin:"https://mugendojo.jp", adapter:true},
+ machi: {name:"AIまち", origin:"https://ai-machi.jp", adapter:true}
 });
 const reserved = new Set(["index","index-html","admin","api","assets","preview","feed","news","food","robots","sitemap","published"]);
 export function validSlug(value) {

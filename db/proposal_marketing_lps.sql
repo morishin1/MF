@@ -23,7 +23,7 @@ create table public.gw_marketing_lps (
 create unique index gw_lp_default_idx on public.gw_marketing_lps(pr_id,site_id) where is_default;
 create index gw_marketing_lps_owner_idx on public.gw_marketing_lps(tenant_id,created_by,updated_at desc);
 alter table public.gw_marketing_lps enable row level security;
-revoke all on public.gw_marketing_lps from public, anon, authenticated;
+revoke all on public.gw_marketing_lps from public, anon, authenticated, service_role;
 grant select,insert,update on public.gw_marketing_lps to service_role;
 create table public.gw_marketing_lp_publication_log (
  lp_id uuid not null references public.gw_marketing_lps(id) on delete cascade,
@@ -32,7 +32,7 @@ create table public.gw_marketing_lp_publication_log (
  primary key(lp_id,version)
 );
 alter table public.gw_marketing_lp_publication_log enable row level security;
-revoke all on public.gw_marketing_lp_publication_log from public, anon, authenticated;
+revoke all on public.gw_marketing_lp_publication_log from public, anon, authenticated, service_role;
 grant select,insert on public.gw_marketing_lp_publication_log to service_role;
 create function public.gw_log_lp_state() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
