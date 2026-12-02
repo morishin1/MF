@@ -19,7 +19,7 @@
   contact_name:"問い合わせ担当",contact_email:"問い合わせメール",
   contact_tel:"問い合わせ電話",url:"詳細URL",company_url:"会社URL",
   event_on:"開催・開始日",event_date:"時期（文字列）",venue_name:"会場名",
-  venue_address:"会場住所",target:"対象者",partner:"提携先",sections:"自由セクション",fee_type:"参加費区分",event_start:"開始時刻",features:"特徴・ポイント"};
+  venue_address:"会場住所",target:"対象者",partner:"提携先",sections:"自由セクション",fee_type:"参加費区分",event_start:"開始時刻",event_end:"終了時刻",fee_amount:"参加費",fee_tax:"税区分",features:"特徴・ポイント"};
  const LABEL_RULES=[
   [/^(?:タイトル|見出し|リリースタイトル)$/,"title"],
   [/^(?:サブタイトル|副題)$/,"subtitle"],
@@ -285,6 +285,12 @@
      }
      if(target&&Object.hasOwn(LEN,target)){assign(target,value);continue;}
      if(/^(?:未定|要確認|公開前に入力)$/.test(value)){warnings.push(label+"は要確認");continue;}
+     if(label==="開催時間"&&/^\d{1,2}:\d{2}\s*[〜～–-]\s*\d{1,2}:\d{2}$/.test(value)){
+      const times=value.split(/\s*[〜～–-]\s*/);
+      if(times.every(t=>/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(t))){fields.event_start=times[0].padStart(5,"0");fields.event_end=times[1].padStart(5,"0");continue;}
+     }
+     const paid=label==="参加費"&&/^([0-9,]+)円[（(](税込|税別)[）)]$/.exec(value);
+     if(paid&&Number(paid[1].replaceAll(",",""))>0){fields.fee_type="paid";fields.fee_amount=paid[1].replaceAll(",","");fields.fee_tax=paid[2]==="税別"?"excl":"incl";continue;}
      if(label==="参加費"&&value==="無料"){fields.fee_type="free";continue;}
      if(label==="開催時間"&&/^\d\d:\d\d$/.test(value)){fields.event_start=value;continue;}
      if(/会社|問い合わせ/.test(title)){warnings.push(label+"は元原稿で確認してください");continue;}

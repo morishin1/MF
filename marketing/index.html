@@ -154,7 +154,7 @@
       <h1 class="of-title">マーケティング</h1>
       <p class="of-sub">PRを作る → 各サイト・SNSへ展開 → 公開 → アクセス分析 → 改善。</p>
     </div>
-    <div class="mkt-step-links"><a class="of-btn sec" href="lp.html"><span class="material-symbols-outlined" aria-hidden="true">web</span> LP管理</a><button type="button" class="of-btn" data-marketing-step="pr">＋ PR・LPを作成</button></div>
+    <div class="mkt-step-links"><a class="of-btn sec" href="lp.html"><span class="material-symbols-outlined" aria-hidden="true">web</span> LP管理</a><button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button></div>
   </div>
 
   <div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div>
@@ -173,8 +173,8 @@
     <form id="lp-list-form" class="mkt-step-links"><label>状態 <select id="lp-list-filter"><option value="">すべて</option><option value="draft">下書き</option><option value="review">確認待ち</option><option value="live">公開済み</option><option value="stopped">公開停止</option><option value="failed">確認失敗</option></select></label>
     <label>事業 <select id="lp-list-site"><option value="">すべて</option></select></label>
     <label>LP名 <input type="search" id="lp-list-search" maxlength="120"></label><button class="of-btn sec">検索</button>
-    <button type="button" class="of-btn" data-marketing-step="pr">＋ PR・LPを作成</button><a href="lp.html">保存済み原稿から作成</a></form>
-    <p id="lp-list-status" role="status"></p><div id="lp-list-rows"></div><button type="button" id="lp-list-prev" hidden>前へ</button><button type="button" id="lp-list-more" hidden>次へ</button>
+    <button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button><a href="lp.html">保存済み原稿から作成</a></form>
+    <p id="lp-list-status" role="status"></p><button type="button" id="lp-list-review" class="of-btn sec" hidden>選択した下書きを確認待ちにする</button><p id="lp-list-result" role="status"></p><div id="lp-list-rows"></div><button type="button" id="lp-list-prev" hidden>前へ</button><button type="button" id="lp-list-more" hidden>次へ</button>
   </section>
   <section class="mkt-primary-panel" id="mkt-panel-dashboard" role="tabpanel" aria-labelledby="mkt-tab-dashboard">
     <div class="mkh-p0-filterbar" role="group" aria-label="マーケティング絞り込み">
@@ -391,6 +391,7 @@
     const t=e.target.closest('[data-marketing-step]');
     if(!t || !t.closest("#wrap"))return;
     if(t.tagName==="BUTTON"){
+      if(t.dataset.newOriginal&&!window.MarketingHandoffComposer.startNew())return;
       selectPrimaryStep(t.dataset.marketingStep);
     }
   });

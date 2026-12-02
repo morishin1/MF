@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from "node:util";
 import {json,readJson,methodNotAllowed,dbSetupHint} from "../../lib/http.js";
 import {requireUser} from "../../lib/auth.js";
 import {gwContext,accessOf} from "../../lib/gw.js";
@@ -61,7 +62,7 @@ export default async function handler(req,res){
   if(search)query=query.ilike("draft->>title","%"+search.slice(0,120).replace(/[\\%_]/g,"\\$&")+"%");
   const {data,error}=await query.order("updated_at",{ascending:false}).order("id").range(page*25,page*25+25);
   if(error)return fail(error);
-  return json(res,200,{items:data.slice(0,25).map(r=>shape(r,ctx.tenantId)),more:data.length>25});
+  return json(res,200,{canSave:production,items:data.slice(0,25).map(r=>shape(r,ctx.tenantId)),more:data.length>25});
  }
  const prId=get?q.get("pr"):body?.pr,lpId=get?q.get("id"):body?.id;
  if(!UUID.test(prId||"")||(lpId&&!UUID.test(lpId)))return json(res,400,{error:"invalid_reference"});
@@ -69,6 +70,8 @@ export default async function handler(req,res){
  if(pe)return fail(pe);if(!pr)return json(res,404,{error:"not_found"});
  const requestedSite=(get?q.get("site"):body.site)||pr.production?.site_id||"corp";
  if(!Object.hasOwn(sites,requestedSite))return json(res,400,{error:"invalid_site"});
+ const requestId=body?.requestId;
+ if(requestId&&!UUID.test(requestId))return json(res,400,{error:"invalid_reference"});
  const extra=get?q.get("new")==="1":body.additional===true;
  let old=null;
  if(lpId||!extra){
@@ -85,6 +88,7 @@ export default async function handler(req,res){
  const reply=row=>json(res,200,{ready:true,canSave:production,canPublish,canUnpublish:production&&role,item:shape(row,ctx.tenantId),
   reason:!production?"確認環境は読み取り専用です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":null});
  if(get)return reply(old);
+ if(old&&body.action==="save"&&requestId===old.id&&body.version===null&&old.version===1&&old.slug===body.slug&&isDeepStrictEqual(old.draft,sanitizeLP(body.draft,true)))return reply(old);
  if((old&&body.version!==old.version)||(!old&&body.version!==null))return json(res,409,conflict);
  async function mutate(previous,patch){
   const {data,error}=await owned(sb.from(LP_TABLE).update({...patch,version:previous.version+1,updated_at:new Date().toISOString()})).eq("pr_id",prId).eq("id",previous.id).eq("version",previous.version).select(FIELDS).maybeSingle();
@@ -101,7 +105,13 @@ export default async function handler(req,res){
    const data=await mutate(old,{draft,slug,site_id:requestedSite,draft_version:old.version+1,...(old.state==="review"?{state:"draft"}:{})});
    return data&&reply(data);
   }
-  const {data,error}=await sb.from(LP_TABLE).insert({tenant_id:ctx.tenantId,created_by:user.id,pr_id:prId,site_id:site,slug,is_default:!extra,draft}).select(FIELDS).single();
+  const {data,error}=await sb.from(LP_TABLE).insert({...(requestId?{id:requestId}:{}),tenant_id:ctx.tenantId,created_by:user.id,pr_id:prId,site_id:site,slug,is_default:!extra,draft}).select(FIELDS).single();
+  if(error?.code==="23505"&&requestId){
+   const prior=await owned(sb.from(LP_TABLE).select(FIELDS)).eq("id",requestId).eq("pr_id",prId).eq("site_id",site).eq("slug",slug).maybeSingle();
+   if(prior.error)return fail(prior.error);
+   if(prior.data?.version===1&&isDeepStrictEqual(prior.data.draft,draft))return reply(prior.data);
+  }
+  if(error?.code==="23505")return json(res,409,{error:"route_conflict",hint:"同じ原稿の既定LPまたは同じURLが存在します。一覧から開くか「別のLP」を選び、例えば "+slug.slice(0,77).replace(/-$/,"")+"-2 に変更してください。"});
   return error?fail(error):reply(data);
  }
  if(!old)return json(res,409,{error:"save_first"});

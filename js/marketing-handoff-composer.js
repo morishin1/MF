@@ -354,6 +354,11 @@ async function createOutputs(){
  }catch(e){state.error="共通原稿は保存済みです。"+(e?.body?.hint||"LPを作成できませんでした。設定を確認して同じボタンから再試行できます。");}
  finally{state.busy=false;render();}
 }
+function startNew(){
+ if(state.busy||(state.dirty&&!window.confirm("未保存の入力を破棄して新しい原稿を作成しますか？")))return false;
+ window.MarketingWordImportUI?.clear();production=null;requestId=null;
+ Object.assign(state,{tab:0,stage:"edit",draft:init(),bodyOverride:"",id:null,version:null,savedSignature:null,dirty:false,error:"",notice:"",registeredAt:null});render();return true;
+}
 function renderEditing(){
  const importRoot=h("div","mpr-import-mount");root.append(importRoot);
  window.MarketingWordImportUI?.mount(importRoot,{
@@ -429,7 +434,7 @@ function complete(){
  card.append(external);
  window.MarketingImagePreview?.render(card,state.draft.images,!!state.registeredAt);
  renderBody(card);
- card.append(action("新しいPRを作成","mpr-primary",()=>{window.MarketingWordImportUI?.clear();production=null;requestId=null;Object.assign(state,{tab:0,stage:"edit",draft:init(),bodyOverride:"",id:null,version:null,savedSignature:null,dirty:false,error:"",notice:"",registeredAt:null});render();}));
+ card.append(action("新しいPRを作成","mpr-primary",startNew));
  root.append(card);
  if(window.MarketingSitePublication?.mount){
   const publication=h("section");root.append(publication);
@@ -453,7 +458,7 @@ function renderSavedList(){
   for(const item of state.items.slice((savedPage-1)*20,savedPage*20)){
    const row=h("article","mk-item"),head=h("div","mk-body");
    const icon=h("span","material-symbols-outlined","campaign");icon.setAttribute("aria-hidden","true");
-   head.append(icon,h("b","",item.payload?.draft?.title||"無題"),h("p","mk-note",item.status==="registered"?"社内本登録済み（外部公開は別途確認）":item.status==="draft"?"下書き":"状態未確認"));
+   head.append(icon,h("b","",item.payload?.draft?.title||"無題"),h("p","mk-note",item.status==="registered"?"社内本登録済み（外部公開は別途確認）":item.status==="draft"?(item.payload?.production?.outputs==="lp"?"LP専用の共通原稿":"下書き"):"状態未確認"));
    head.append(action("原稿を開く","of-btn sec",()=>{if(state.dirty||state.busy)return;openSaved(item);onSavedOpen?.();},state.dirty||!item.payload?.draft));
    row.append(head);savedRoot.append(row);
   }
@@ -470,7 +475,7 @@ function render(){
  if(disposePublication){disposePublication();disposePublication=null;}
  root.replaceChildren();
  const head=h("div","mpr-head");
- const left=h("div");left.append(h("h2","","PR TIMES用の原稿を作成"));
+ const left=h("div");left.append(h("h2","",production?.outputs==="lp"?"LP用の共通原稿を作成":"PR TIMES用の原稿を作成"));
  left.append(h("p","","項目ごとに入力し、最後にプレビューで確認して社内本登録へ。"));
  head.append(left);root.append(head);
  if(state.apiChecked){
@@ -496,6 +501,7 @@ function render(){
  root.append(h("p","mpr-footnote","『本登録』は社内PR原稿の登録です。PR TIMESへの入稿・SNSへの投稿・画像アップロードとは別です。"));
 }
 window.MarketingHandoffComposer={
+ startNew,
  mount(el){root=el;render();load();},
  mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;renderSavedList();},
  reload(){if(!state.busy)return load();},

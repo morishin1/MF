@@ -8,7 +8,7 @@ if(typeof document==="undefined")return;
 const $=id=>document.getElementById("lp-"+id);
 if(!$("workspace"))return;
 let items=[],selected=null,photo="",revision=0,dirty=false,lpState=null,busy=false,photoBusy=false;
-let additional=false;
+let additional=false,requestId=null;
 for(const [key,brand] of Object.entries(sites))$("site").add(new Option(brand.name,key));
 const ids=["theme","title","subtitle","summary","body","cta","url","company","alt","seoTitle","description"];
 const featureFields=[];
@@ -54,7 +54,7 @@ function setForm(d){
  featureFields.forEach((f,i)=>{f.title.value=d.features?.[i]?.title||"";f.body.value=d.features?.[i]?.body||"";});
 }
 async function choose(item,id=null,extra=false){
- additional=extra;
+ additional=extra;requestId=crypto.randomUUID();
  revision++;selected=item;photo="";dirty=false;lpState=null;photoBusy=false;
  $("photo").value="";$("approved").checked=false;$("error").textContent="";
  if(!item){$("source-note").textContent="原稿を選択してください。";render();return;}
@@ -75,7 +75,7 @@ async function write(action){
  if(action==="publish"&&(!lpState?.canPublish||dirty||!$("approved").checked||$("publish").disabled))return;
  if(action==="unpublish"&&(!lpState?.canUnpublish||!lpState?.item?.publishedAt||!window.confirm("公開を停止しますか？ 公開URLから閲覧できなくなります。")))return;
  if(action==="publish"&&!window.confirm("この保存版を "+plannedUrl($("site").value,$("slug").value)+" で一般公開しますか？"))return;
- const body={action,pr:selected.id,id:lpState?.item?.id,additional,site:$("site").value,slug:$("slug").value,version:lpState?.item?.version??null};
+ const body={action,pr:selected.id,id:lpState?.item?.id,...(!lpState?.item?{requestId}:{}),additional,site:$("site").value,slug:$("slug").value,version:lpState?.item?.version??null};
  if(action==="save")body.draft=read();else body.confirmed=true;
  busy=true;$("error").textContent="";render();
  try{

@@ -114,5 +114,5 @@ const writeLink=nodes.get('siteArticleActions').children[0];
 check(writeLink.href==='/admin-site-news.html?from=marketing&new=1&kind='+encodeURIComponent('お知らせ')+'&contentType=news','owner article action uses shared editor, fixed site and verified kind');
 api.selectCategory('column');check(nodes.get('siteArticleActions').children[0].href.includes(encodeURIComponent('エイトコラム')),'column shares editor with explicit default kind');
 check(mounts===1,'navigation never remounts composer');
-check(calls.length===2&&calls.every(x=>x.method==='GET'),'all navigation uses only initial synthetic GETs');
+check(calls.length===3&&calls.some(x=>x.path==='/api/marketing/lps?metric=live')&&calls.every(x=>x.method==='GET'),'all navigation uses only initial synthetic GETs');
 console.log(`${checks} marketing list real-page VM navigation checks passed (not rendered-browser verification)`);
