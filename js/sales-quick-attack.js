@@ -122,6 +122,14 @@ ENGERのご案内
         ${subject ? `<div class="qa-subject"><div><b>件名</b><p id="qa-subject-view">${esc(subject)}</p></div>
           <button type="button" class="btn btn-secondary btn-sm" data-qa="subject" aria-label="件名をコピー">コピー</button></div>` : ""}
         <div class="qa-preview" id="qa-preview">${esc(body)}</div>
+        <details class="qa-settings">
+          <summary>AIで企業別の営業文を作る</summary>
+          <label for="qa-evidence">公開情報（求人・事業内容・参照URL。個人情報や非公開情報は入力しない）</label>
+          <textarea id="qa-evidence" rows="3" maxlength="2000" placeholder="企業の公開情報を記入（任意）">${esc(current.evidence || "")}</textarea>
+          ${button("ai-draft", "AIで個別文面を生成")}
+          ${current.hypothesis ? `<p class="qa-note">${esc(current.hypothesis)}</p>` : ""}
+        </details>
+        <p class="sl-muted">送信前に営業可能な窓口か、営業禁止・利用条件・文面の事実を確認してください。送信後は5営業日後に架電予定を作成します。</p>
         <details class="qa-editor">
           <summary>全文を見る・編集</summary>
           <label for="qa-subject">件名</label><input id="qa-subject" value="${esc(subject)}" maxlength="300">
@@ -161,6 +169,7 @@ ENGERのご案内
       destinationUrl: template.destinationUrl || undefined,
     });
     current.approach = response.approach;
+    current.hypothesis = "";
     current.subject = renderText(template.subject, response.trackingUrl);
     current.body = renderText(template.body, response.trackingUrl);
     current.copied = false;
@@ -263,6 +272,42 @@ ENGERのご案内
     get("qa-open-only").hidden = false;
   }
 
+  async function personalizeDraft() {
+    syncEditor();
+    const snapshot = current;
+    if (!snapshot.approach || !snapshot.body.trim()) return;
+    snapshot.evidence = get("qa-evidence")?.value.trim() || "";
+    let evidence = snapshot.evidence;
+    if (snapshot.company.siteUrl && !evidence) {
+      // Use the existing public website lookup on explicit request, and only its description.
+      try {
+        const found = await API.lookupSalesUrl(snapshot.company.siteUrl);
+        if (found.ok && found.description) evidence = `${snapshot.company.siteUrl}\n${found.description}`;
+      } catch { /* No verified description: do not invent details. */ }
+    }
+    const response = await API.api("/api/sales/approaches", { method: "POST", body: {
+      action: "personalize", companyId: snapshot.company.id, channel: "form",
+      draftId: snapshot.approach.id, service: snapshot.service,
+      subject: snapshot.subject, body: snapshot.body, evidence,
+    } });
+    if (current !== snapshot || !dialog.open) return;
+    snapshot.evidence = evidence;
+    snapshot.hypothesis = response.hypothesis || "";
+    if (response.doNotSend) {
+      snapshot.copied = false;
+      render();
+      message("AIが営業非推奨と判断しました。送らずに窓口・営業禁止条件を確認してください。");
+      return;
+    }
+    if (!response.body) throw new Error("文面が生成されませんでした");
+    snapshot.subject = response.subject || snapshot.subject;
+    snapshot.body = response.body;
+    snapshot.copied = false;
+    render();
+    get("qa-body")?.closest("details")?.setAttribute("open", "");
+    message("AI文案を生成しました。課題仮説・事実・リンクを確認してから送信してください。");
+  }
+
   async function record(sent) {
     syncEditor();
     if (sent) {
@@ -353,7 +398,7 @@ ENGERのご案内
     }
     const handlers = {
       retry: () => openCompany(current.picked), skip: next, sent: () => record(true),
-      "fail-save": () => record(false), "form-url": saveUrl,
+      "fail-save": () => record(false), "form-url": saveUrl, "ai-draft": personalizeDraft,
     };
     if (handlers[action]) void operate(handlers[action]);
   });
