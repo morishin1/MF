@@ -774,11 +774,20 @@ function bizDaysLater(n) {
   return d.toISOString().slice(0, 10);
 }
 let callTarget = null;
-function openCallLog(id, name) {
+function openCallLog(id, name, prior = null) {
   callTarget = { id, name };
+  const dial = String(prior?.phone || "").replace(/[^0-9+]/g, "");
   openActionModal(`
-      <h2>電話した</h2>
+      <h2>${prior ? "フォーム送信後のテレアポ" : "電話した"}</h2>
       <p class="sl-sub" style="margin:-8px 0 12px;">${esc(name || "")}</p>
+      ${prior ? `<div class="card" style="margin-bottom:12px">
+        <strong>送信済み：${esc(fmt(prior.sentAt))}</strong>
+        <p>${esc(prior.service || "")} ／ ${esc(prior.employeeName || "")}</p>
+        <p>お世話になります。株式会社エイトです。先日、御社のお問い合わせフォームからご案内をお送りした件でお電話しました。${esc(prior.service || "ご提案")}のご担当者様はいらっしゃいますでしょうか。</p>
+        <details><summary>実際に送信した文面</summary><p>${esc(prior.subject || "")}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(prior.body || "")}</p></details>
+        ${/\d/.test(dial) ? `<a class="btn btn-primary btn-sm" href="tel:${esc(dial)}">電話する</a>` : "<p>電話番号未登録。企業詳細で確認してください。</p>"}
+        <p class="sl-muted">営業を断られた場合は企業詳細から営業禁止を設定してください。</p>
+      </div>` : ""}
       <label>結果</label>
       <div id="cl-results">${CALL_RESULTS.map(([k, l]) => `
         <label class="sl-chip"><input type="radio" name="cl-result" value="${k}" onchange="pickCallResult('${k}')">${esc(l)}</label>`).join("")}</div>
