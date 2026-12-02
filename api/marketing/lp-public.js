@@ -1,21 +1,28 @@
-// Public HTML only; never returns PR data, owner IDs, internal fields, or LP drafts.
+// Public adapter endpoint. The fixed site and slug select only the approved snapshot.
 import {admin} from "../../lib/supabase.js";
-import {UUID,LP_TABLE,publicConfig,publicDocument} from "../../lib/marketing-lp.js";
+import {LP_TABLE,publicConfig,publicDocument,publicUrl} from "../../lib/marketing-lp.js";
+import {validSlug} from "../../js/marketing-lp-sites.js";
 export default async function handler(req,res){
  res.setHeader("Cache-Control","private, no-store, max-age=0");
  res.setHeader("X-Content-Type-Options","nosniff");
  res.setHeader("Referrer-Policy","no-referrer");
- res.setHeader("X-Frame-Options","DENY");
  res.setHeader("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-top-navigation-by-user-activation");
  const reply=(status,body,type="text/plain; charset=utf-8")=>{res.statusCode=status;res.setHeader("Content-Type",type);res.end(req.method==="HEAD"?"":body);};
  if(!["GET","HEAD"].includes(req.method)){res.setHeader("Allow","GET, HEAD");return reply(405,"Method not allowed");}
- const config=publicConfig();
- const id=new URL(req.url||"/","https://localhost").searchParams.get("id");
- if(!config||!UUID.test(id||""))return reply(404,"ページが見つかりません");
+ const q=new URL(req.url||"/","https://localhost").searchParams,site=q.get("site"),slug=q.get("slug");
+ const config=publicConfig(site);
+ if(!config||!validSlug(slug))return reply(404,"ページが見つかりません");
+ res.setHeader("X-GW-LP-Source",site);
  try{
-  const {data,error}=await admin().from(LP_TABLE).select("published").eq("tenant_id",config.tenant).eq("id",id).not("published_at","is",null).maybeSingle();
+  const {data,error}=await admin().from(LP_TABLE).select("published,published_version").eq("tenant_id",config.tenant).eq("site_id",site).eq("slug",slug).not("published_at","is",null).maybeSingle();
   if(error)return reply(503,"現在ページを表示できません");
-  const html=publicDocument(data);
+  const imageUrl="https://gw.8grp.co.jp/api/marketing/lp-public?"+new URLSearchParams({site,slug,asset:"image"});
+  if(q.get("asset")==="image"){
+   const photo=data?.published?.photo;
+   if(typeof photo!=="string"||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))return reply(404,"写真がありません");
+   return reply(200,Buffer.from(photo.slice(23),"base64"),"image/jpeg");
+  }
+  const html=publicDocument(data,{imageUrl:data?.published?.photo?imageUrl:null,url:publicUrl(config,slug),version:data?.published_version,brand:config.brand});
   if(!html)return reply(404,"ページが見つかりません");
   return reply(200,html,"text/html; charset=utf-8");
  }catch{return reply(503,"現在ページを表示できません");}

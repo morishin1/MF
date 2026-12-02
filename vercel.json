@@ -172,10 +172,6 @@
   ],
   "rewrites": [
     {
-      "source": "/lp/:id",
-      "destination": "/api/marketing/lp-public?id=:id"
-    },
-    {
       "source": "/hr",
       "destination": "/hr/index.html"
     },

@@ -31,6 +31,9 @@ import { findProcedure } from "../../lib/onboard-kit.js";
 import { normalizeCalendarPlan } from "../../lib/calendar-work.js";
 import { cleanRecur, recurLabel, needsAccept, canComplete } from "../../lib/task-flow.js";
 
+import { taskEvent } from "../../lib/task-log.js";
+import { normalizeCalendarQuantity } from "../../lib/calendar-quantity.js";
+
 const PRIORITIES = ["low", "normal", "high"];
 const STATUSES = ["todo", "doing", "done", "cancelled"];
 
@@ -152,7 +155,7 @@ export default async function handler(req, res) {
     if (!row.value.title) return json(res, 400, { error: "invalid_body", detail: "title は必須です" });
     if (body?.calendarPlan !== undefined) {
       if (!ctx.employee || body.recur) return json(res, 403, { error: "calendar_plan_forbidden" });
-      row.value.assignee_id = ctx.employee.id;
+      row.value.assignee_id ??= ctx.employee.id;
     }
 
     // 担当は同じ会社の名簿の人だけ。他社の id を渡されても通さない
@@ -172,6 +175,10 @@ export default async function handler(req, res) {
       .single();
     if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_insert_failed", detail: error.message });
 
+    if (body.calendarPlan) await taskEvent({
+      tenantId: ctx.tenantId, taskId: data.id, actor: { id: user.id, name: ctx.employee.display_name },
+      kind: "created", detail: { to: data.assignee_id, calendarPlan: body.calendarPlan },
+    });
     // 自分で自分に立てたメモに通知はいらない
     if (data.assignee_id && data.assignee_id !== ctx.employee?.id) {
       const from = ctx.employee?.display_name || "社内";
@@ -209,23 +216,31 @@ export default async function handler(req, res) {
     if (!task) return json(res, 404, { error: "task_not_found" });
 
     if (body.calendarPlan !== undefined) {
-      if (!ctx.employee || task.assignee_id !== ctx.employee.id ||
-          (body.assigneeId !== undefined && body.assigneeId !== ctx.employee.id) || body.recur) {
+      const owner = task.created_by === user.id;
+      const target = body.assigneeId ?? task.assignee_id;
+      if (!ctx.employee || (!owner && (task.assignee_id !== ctx.employee.id || target !== task.assignee_id)) || body.recur) {
         return json(res, 403, { error: "calendar_plan_forbidden" });
       }
+      if (target !== task.assignee_id && !(await isPeer(ctx.tenantId, target))) return json(res, 400, { error: "unknown_assignee" });
       const plan = normalizeCalendarPlan(body.calendarPlan);
       if (!plan) return json(res, 400, { error: "invalid_calendar_plan", hint: "実施日時と公開範囲を確認してください" });
-      const row = task.created_by === user.id ? normalize({ title: body.title, body: body.body, category: body.category, dueOn: body.dueOn, calendarPlan: body.calendarPlan }, { partial: true }) : { value: plan };
+      const row = task.created_by === user.id ? normalize({ title: body.title, body: body.body, category: body.category, dueOn: body.dueOn, plannedQuantity: body.plannedQuantity, plannedQuantityUnit: body.plannedQuantityUnit, calendarPlan: body.calendarPlan }, { partial: true }) : { value: plan };
       if (row.error) return json(res, 400, row);
       if (row.value.title === "") return json(res, 400, { error: "invalid_body", hint: "件名を入力してください" });
       let query = sbAdmin.from("gw_tasks")
-        .update({ ...row.value, updated_at: new Date().toISOString() })
-        .eq("id", task.id).eq("tenant_id", ctx.tenantId).eq("assignee_id", ctx.employee.id)
+        .update({ ...row.value, assignee_id: target, ...(target !== task.assignee_id && { accepted_at: null }), updated_at: new Date().toISOString() })
+        .eq("id", task.id).eq("tenant_id", ctx.tenantId)
         .eq("is_template", false).in("status", ["todo", "doing", "done"]);
+      query = task.assignee_id ? query.eq("assignee_id", task.assignee_id) : query.is("assignee_id", null);
       if (body.expectedUpdatedAt) query = query.eq("updated_at", body.expectedUpdatedAt);
       const { data, error } = await query.select(FIELDS).maybeSingle();
       if (error) return json(res, 500, { error: "db_update_failed" });
       if (!data) return json(res, 409, { error: "task_changed", hint: "タスクが変更されました。画面を開き直してください" });
+      await taskEvent({
+        tenantId: ctx.tenantId, taskId: task.id, actor: { id: user.id, name: ctx.employee.display_name },
+        kind: target === task.assignee_id ? "edited" : "assigned",
+        detail: { from: task.assignee_id, to: target, calendarPlan: body.calendarPlan },
+      });
       return json(res, 200, { task: shape(data, user.id, ctx, await creatorNames([data])) });
     }
 
@@ -466,7 +481,9 @@ function normalize(body, { partial = false } = {}) {
   if (has("calendarPlan")) {
     const plan = normalizeCalendarPlan(body.calendarPlan);
     if (!plan) return { error: "invalid_calendar_plan", hint: "実施日時と公開範囲を確認してください" };
-    Object.assign(v, plan);
+    const quantity = normalizeCalendarQuantity(body);
+    if (quantity.error) return quantity;
+    Object.assign(v, plan, quantity.value);
   }
   if (has("status")) {
     if (!STATUSES.includes(body.status)) return { error: "invalid_status", detail: STATUSES.join(", ") };

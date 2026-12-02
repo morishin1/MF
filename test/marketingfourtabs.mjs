@@ -47,7 +47,7 @@ const partial=ui.getModel({sources:[{key:"plan",state:"ok"},{key:"site_news",sta
 check(partial.partial&&partial.total===1&&partial.counts.published===0,"unauthorized source excluded and partial marked");
 ui.render(div,{sources:[{key:"plan",state:"ok"},{key:"site_news",state:"forbidden"}],items:[{origin:"plan",medium:"sns",state:{key:"review"}}]});
 check(view(div).includes("一部ソースは未取得"),"partial aggregation caveat visible");
-check(["dashboard","pr","distribution","list","analytics"].every(k=>page.includes('id="mkt-tab-'+k+'"')&&page.includes('id="mkt-panel-'+k+'"')),"five primary tab/panel pairs");
+check(["dashboard","pr","lp","distribution","list","analytics"].every(k=>page.includes('id="mkt-tab-'+k+'"')&&page.includes('id="mkt-panel-'+k+'"')),"six primary tab/panel pairs");
 check(page.includes("const initial = PRList.fromUrl(q0)"),"dashboard default plus older deep-link handling");
 check(page.includes('window.MarketingHandoffDashboard.renderSplit({'),"overview receives original production response");
 check(page.indexOf('id="marketing-home-charts"')<page.indexOf('id="marketing-omnichannel"'),"first view prioritizes source-backed status, not fake GA4");

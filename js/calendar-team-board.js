@@ -37,9 +37,11 @@ function sync(people,render,scope){
  note.textContent="表示："+visible().length+"名／"+members.length+"名。時間と件名をカレンダー上で比較できます。予定を押すと詳細へ。『予定なし』は休暇・休日を意味しません（私用・本文メモは非公開）。";
 }
 function eventsOf(day,p,list,slot){
- return list.filter(e=>e.employeeId===p.id&&jstDay(e.startsAt)===day).filter(e=>{
+ const dayStart=Date.parse(day+"T00:00:00+09:00");
+ const dayEnd=dayStart+86400000;
+ return list.filter(e=>e.employeeId===p.id&&Date.parse(e.startsAt)<dayEnd&&Date.parse(e.endsAt)>dayStart).filter(e=>{
   if(!slot)return true;
-  const hour=e.allDay?0:Number(hm(e.startsAt).slice(0,2));
+  const hour=e.allDay||jstDay(e.startsAt)<day?0:Number(hm(e.startsAt).slice(0,2));
   return slot==="am"?hour<12:slot==="pm"?hour>=12&&hour<18:hour>=18;
  }).sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
 }
@@ -52,7 +54,7 @@ function cell(day,p,list,slot){
     '<b>'+esc(time(e))+'</b><span>'+esc(e.title||"業務予定")+'</span>'+(e.location?'<small>場所：'+esc(e.location)+'</small>':"")+'</button>';
  }
  if(rows.length>max)html+='<button type="button" class="ct-more" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'">+'+(rows.length-max)+'件を見る</button>';
- if(!rows.length)html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'">予定なし</button>';
+ html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'" data-ct-slot="'+(slot||"am")+'">＋ 割り振る</button>';
  return html+'</div>';
 }
 function render(mode,opt){
@@ -66,7 +68,7 @@ function render(mode,opt){
   html+=(mode==="week"?dates.map(d=>cell(d,p,opt.events)):parts.map(part=>cell(opt.day,p,opt.events,part[0]))).join("");
  }
  opt.root.innerHTML=html+'</div></div>';
- opt.root.querySelectorAll("[data-ct-date]").forEach(b=>b.addEventListener("click",()=>opt.open(b.dataset.ctDate,b.dataset.ctPerson,b.dataset.ctEvent||null)));
+ opt.root.querySelectorAll("[data-ct-date]").forEach(b=>b.addEventListener("click",()=>opt.open(b.dataset.ctDate,b.dataset.ctPerson,b.dataset.ctEvent||null,b.dataset.ctSlot)));
 }
 window.CalendarTeamBoard={sync,keep,render};
 })();

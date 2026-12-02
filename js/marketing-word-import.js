@@ -19,7 +19,7 @@
   contact_name:"問い合わせ担当",contact_email:"問い合わせメール",
   contact_tel:"問い合わせ電話",url:"詳細URL",company_url:"会社URL",
   event_on:"開催・開始日",event_date:"時期（文字列）",venue_name:"会場名",
-  venue_address:"会場住所",target:"対象者",partner:"提携先",features:"特徴・ポイント"};
+  venue_address:"会場住所",target:"対象者",partner:"提携先",sections:"自由セクション",fee_type:"参加費区分",event_start:"開始時刻",features:"特徴・ポイント"};
  const LABEL_RULES=[
   [/^(?:タイトル|見出し|リリースタイトル)$/,"title"],
   [/^(?:サブタイトル|副題)$/,"subtitle"],
@@ -218,18 +218,107 @@
   if(full.length>MAX_TEXT)throw Error("Wordの文章が長すぎます。8万文字以内にしてください。");
   return full;
  }
+ // Accepted front matter is a flat mapping of bounded scalar strings.
+ function parseMarkdown(input){
+  const raw=String(input).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
+  if(!raw.trim()||raw.length>MAX_TEXT||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(raw))throw Error("UTF-8の本文を8万文字以内で入力してください。");
+  const lines=raw.split("\n"),settings={},warnings=[],fields={},sections=[],features=[];
+  if(lines[0].trim()==="---"){
+   const end=lines.findIndex((s,i)=>i>0&&s.trim()==="---");
+   if(end<1||end>32)throw Error("front matterの区切りと行数を確認してください。");
+   const allowed={outputs:["both","press","lp"],site_id:["corp","space","enger","mugen","machi"],template:["event","service","career"]};
+   const seen=new Set();
+   for(const line of lines.splice(0,end+1).slice(1,-1)){
+    if(!line.trim()||/^#/.test(line))continue;
+    const m=/^([a-z][a-z0-9_]{0,39}):[ \t]*([A-Za-z0-9_-]{1,80}|"[A-Za-z0-9_-]{1,80}"|'[A-Za-z0-9_-]{1,80}')[ \t]*$/.exec(line);
+    if(!m||seen.has(m[1]))throw Error("front matterは重複のない単一行のキーと値で指定してください。");
+    const key=m[1],value=m[2].replace(/^['"]|['"]$/g,"");seen.add(key);
+    if(key==="slug"){
+     if(!/^(?=.{3,80}$)[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))throw Error("slugは3〜80文字の小文字英数字とハイフンで指定してください。");
+    }else if(!Object.hasOwn(allowed,key)){warnings.push("未対応の設定："+key);continue;}
+    else if(!allowed[key].includes(value))throw Error(key+" の値を確認してください。");
+    settings[key]=value;
+   }
+  }
+  const blocks=[];let block={title:"",lines:[]};
+  for(const line of lines){
+   const m=/^(#{1,2})\s+(.+?)\s*$/.exec(line);
+   if(!m){block.lines.push(line);continue;}
+   blocks.push(block);block={title:m[2],lines:[]};
+   if(m[1]==="#"&&!fields.title){fields.title=m[2];block.title="";}
+  }
+  blocks.push(block);
+  function assign(key,value){
+   if(!value)return;
+   if(/^(?:未定|要確認|公開前に入力|TBD)$/i.test(value)){warnings.push((FIELD_LABELS[key]||key)+"は要確認");return;}
+   if(fields[key]){sections.push({title:FIELD_LABELS[key]||key,body:value});return;}
+   fields[key]=value;
+  }
+  for(const {title,lines:bodyLines} of blocks){
+   const body=bodyLines.join("\n").trim();if(!body)continue;
+   const key=mapLabel(title);
+   if(!title){
+    if(!fields.title){const plain=body.split("\n");assign("title",plain.shift());assign("summary",plain.join("\n").trim());}
+    else assign("summary",body);
+   }else if(key==="features"||/^(?:3つの|三つの)(?:特徴|ポイント)$/.test(title)){
+    let point=null;
+    for(const line of bodyLines){
+     const match=/^(?:###\s+|[-*+]\s+|\d+[.)]\s+)(.+)$/.exec(line);
+     if(match||(!point&&line.trim())){
+      const pair=(match?.[1]||line).split(/[：:](?!\/)/);
+      point={title:pair.shift().trim(),body:pair.join("：").trim()};features.push(point);
+     }else if(point)point.body=(point.body+"\n"+line).trim();
+    }
+   }else if(key&&Object.hasOwn(LEN,key)&&!["contact_name","event_on"].includes(key)){
+    assign(key,body);
+   }else if(/^(?:CTA|会社情報|会社概要|問い合わせ先|お問い合わせ|開催概要|開催情報|提供情報)$/i.test(title)){
+    const rest=[];
+    for(const line of bodyLines){
+     const pair=/^\s*(?:[-*+]\s+)?([^:：]{1,30})[:：]\s*(.*?)\s*$/.exec(line);
+     if(!pair){rest.push(line);continue;}
+     const [,label,value]=pair;
+     if(title.toUpperCase()==="CTA"&&label==="文言"){if(value.length>50)throw Error("CTA文言は50文字までです。");settings.cta=value;continue;}
+     let target=title.toUpperCase()==="CTA"&&label==="URL"?"url":mapLabel(label);
+     if(target==="contactSection"&&value.includes("@"))target="contact_email";
+     if(target==="event_on"){
+      const date=dayFromText(value);assign(date?"event_on":"event_date",date||value);continue;
+     }
+     if(target&&Object.hasOwn(LEN,target)){assign(target,value);continue;}
+     if(/^(?:未定|要確認|公開前に入力)$/.test(value)){warnings.push(label+"は要確認");continue;}
+     if(label==="参加費"&&value==="無料"){fields.fee_type="free";continue;}
+     if(label==="開催時間"&&/^\d\d:\d\d$/.test(value)){fields.event_start=value;continue;}
+     if(/会社|問い合わせ/.test(title)){warnings.push(label+"は元原稿で確認してください");continue;}
+     rest.push(line);
+    }
+    if(rest.join("\n").trim())sections.push({title,body:rest.join("\n").trim()});
+   }else if(/^(画像|写真)$/.test(title))warnings.push("画像欄を検出しました。利用を確認した写真をLPで選択してください。");
+   else sections.push({title,body});
+  }
+  if(/!\[[^\]]*\]\(/.test(raw))warnings.push("画像参照は取得しません。公開用の写真を別途選択してください。");
+  if(features.length){fields.features=features.slice(0,3);sections.push(...features.slice(3));}
+  if(sections.length)fields.sections=sections;
+  for(const [key,max] of Object.entries(LEN))if((fields[key]?.length||0)>max)throw Error(FIELD_LABELS[key]+"は"+max+"文字までです。");
+  if(features.some(f=>f.title.length>120||f.body.length>3000)||sections.length>20||sections.some(s=>s.title.length>120||s.body.length>6000)||sections.reduce((n,s)=>n+s.title.length+s.body.length,0)>20000)throw Error("特徴・自由セクションの件数または文字数が上限を超えています。原稿を分けてください。");
+  for(const key of ["url","company_url"])if(fields[key]){
+   let u;try{u=new URL(fields[key]);}catch{}
+   if(!u||u.protocol!=="https:"||u.username||u.password){warnings.push(FIELD_LABELS[key]+"はHTTPSのURLを入力してください");delete fields[key];}
+  }
+  for(const key of ["title","summary","url"])if(!fields[key])warnings.push(FIELD_LABELS[key]+"が未入力です");
+  return {fields,settings,raw,warnings,filename:"貼り付けたMarkdown",chars:raw.length};
+ }
  async function parseFile(file){
   if(!file||typeof file.arrayBuffer!=="function")throw Error("Wordファイルを選択してください。");
   if(file.size>MAX_BYTES)throw Error("ファイルサイズは8MB以内にしてください。");
   const name=String(file.name||"");
   if(/\.doc$/i.test(name))throw Error("旧形式の.docには対応していません。.docxに保存し直してください。");
-  if(!/\.(docx|txt|md)$/i.test(name))throw Error("対応形式はWord（.docx）、テキスト（.txt/.md）です。");
+  if(!/\.(docx|txt|md|markdown)$/i.test(name))throw Error("対応形式はWord（.docx）、テキスト（.txt/.md）です。");
   const buffer=await file.arrayBuffer();
   const text=/\.docx$/i.test(name)?textFromXml(await unzipDocument(buffer)):
     new TextDecoder("utf-8",{fatal:true}).decode(buffer);
-  const result=parseText(text,{title:name.replace(/\.(docx|txt|md)$/i,"")});
+  if(text.length>MAX_TEXT||text.includes("\u0000"))throw Error("本文の形式・文字数（8万文字以内）を確認してください。");
+  const result=/\.(md|markdown)$/i.test(name)?parseMarkdown(text):parseText(text,{title:name.replace(/\.(docx|txt|md|markdown)$/i,"")});
   if(!result.raw)throw Error("読み取れる文章がありません。");
   return {...result,filename:name,chars:text.length};
  }
- return {parseFile,parseText,textFromXml,fieldLabels:FIELD_LABELS};
+ return {parseFile,parseText,parseMarkdown,textFromXml,fieldLabels:FIELD_LABELS};
 });

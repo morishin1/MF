@@ -290,6 +290,34 @@
     "js/nippo-schedule.js": {
       "version": "20261202results",
       "hash": "c0342b1d7966ff51"
+    },
+    "js/calendar-team-board.js": {
+      "version": "20261202assign",
+      "hash": "ad28bf3541f152e6"
+    },
+    "js/marketing-word-import.js": {
+      "version": "20261203md1",
+      "hash": "1a751ecf0d3e4f0b"
+    },
+    "js/marketing-word-import-ui.js": {
+      "version": "20261203md1",
+      "hash": "391d49c74bb63d74"
+    },
+    "js/marketing-handoff-composer.js": {
+      "version": "20261203md1",
+      "hash": "e5ed2c5b3a363fe3"
+    },
+    "js/marketing-pr-list.js": {
+      "version": "20261203md1",
+      "hash": "c7a38175ea35ee9a"
+    },
+    "js/marketing-manual-share.js": {
+      "version": "20261203md1",
+      "hash": "241dc0c7a88a943f"
+    },
+    "js/marketing-press-lp.js": {
+      "version": "20261203md1",
+      "hash": "8ca2d8a27a4b04a3"
     }
   }
 }

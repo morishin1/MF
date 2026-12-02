@@ -4,6 +4,8 @@ import {requireUser} from "../../lib/auth.js";
 import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
+import {isDeepStrictEqual} from "node:util";
+import {productionSettings} from "../../js/marketing-lp-sites.js";
 const TABLE="gw_marketing_pr_drafts",SQL="db/proposal_marketing_pr_drafts.sql";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS=new Set(["service","product","event","campaign","partnership","research","corporate","other"]);
@@ -64,6 +66,10 @@ function sanitize(raw){
   bodies[name]=value;
  }
  const clean={draft:d,body_override:override,media:bodies};
+ if(raw.production!==undefined){
+  clean.production=productionSettings(raw.production);
+  if(!clean.production)return null;
+ }
  return Buffer.byteLength(JSON.stringify(clean))<=120000?clean:null;
 }
 function secureUrl(value){
@@ -123,14 +129,36 @@ export default async function handler(req,res){
   return json(res,200,{ready:true,items:(data||[]).map(toPublic)});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
+ if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
  const body=await readJson(req);
+ if(body?.action==="record_press"){
+  const url=body.url,date=body.date;
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||!secureUrl(url)||typeof url!=="string"||
+     !/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#]+$/.test(url)||typeof date!=="string"||
+     !/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+   return json(res,400,{error:"invalid_press_record",hint:"PR TIMESの掲載URLと配信日を確認してください。"});
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("status","registered").eq("version",body.version);
+  const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  const updated=await owned(sb.from(TABLE).update({payload:{...old.data.payload,press_record:{url,date}},version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
+  if(updated.error)return errorOut(updated.error);
+  return updated.data?json(res,200,{ready:true,item:toPublic(updated.data)}):json(res,409,{error:"conflict"});
+ }
  if(body?.action!=="save"&&body?.action!=="register")return json(res,400,{error:"invalid_action"});
  if(body.action==="save"){
   const payload=sanitize(body.payload);
   if(!payload)return json(res,400,{error:"invalid_payload",hint:"入力内容のサイズ・形式を確認してください"});
   if(!body.id){
-   const {data,error}=await sb.from(TABLE).insert({tenant_id:ctx.tenantId,created_by:user.id,updated_by:user.id,status:"draft",payload})
+   if(body.requestId&&!UUID.test(body.requestId))return json(res,400,{error:"invalid_reference"});
+   const {data,error}=await sb.from(TABLE).insert({...(body.requestId?{id:body.requestId}:{}),tenant_id:ctx.tenantId,created_by:user.id,updated_by:user.id,status:"draft",payload})
     .select("id,version,status,payload,created_at,updated_at,registered_at").single();
+   if(error?.code==="23505"&&body.requestId){
+    const prior=await sb.from(TABLE).select("id,version,status,payload,created_at,updated_at,registered_at").eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.requestId).maybeSingle();
+    if(prior.error)return errorOut(prior.error);
+    if(!prior.data||prior.data.version!==1||!isDeepStrictEqual(prior.data.payload,payload))return json(res,409,{error:"conflict"});
+    return json(res,200,{ready:true,item:toPublic(prior.data)});
+   }
    if(error)return errorOut(error);
    return json(res,200,{ready:true,item:toPublic(data)});
   }
@@ -155,6 +183,7 @@ export default async function handler(req,res){
   return json(res,409,{error:"conflict",hint:"草案が変更・本登録されています。読み直してください。"});
  const validPayload=sanitize(before.payload);
  if(!validPayload)return json(res,422,{error:"invalid_payload",hint:"保存された内容が読み取れません"});
+ if(validPayload.production?.outputs==="lp")return json(res,422,{error:"lp_only",hint:"LP専用原稿はPR配信の対象外です。"});
  const invalid=validateRegistration(validPayload);
  if(invalid)return json(res,422,invalid);
  const {data,error}=await sb.from(TABLE)
