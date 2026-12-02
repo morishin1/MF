@@ -762,6 +762,7 @@ const CALL_RESULTS = [
   ["no_person", "担当者不在", "再電話", 1],
   ["callback", "折り返し待ち", "折り返し確認", 1],
   ["declined", "興味なし・断り", "様子見", 20],
+  ["stop", "今後の営業連絡お断り", "営業停止", 0],
 ];
 function bizDaysLater(n) {
   const d = new Date(Date.now() + 9 * 3600000);
@@ -786,7 +787,7 @@ function openCallLog(id, name, prior = null) {
         <p>お世話になります。株式会社エイトです。先日、御社のお問い合わせフォームからご案内をお送りした件でお電話しました。${esc(prior.service || "ご提案")}のご担当者様はいらっしゃいますでしょうか。</p>
         <details><summary>実際に送信した文面</summary><p>${esc(prior.subject || "")}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(prior.body || "")}</p></details>
         ${/\d/.test(dial) ? `<a class="btn btn-primary btn-sm" href="tel:${esc(dial)}">電話する</a>` : "<p>電話番号未登録。企業詳細で確認してください。</p>"}
-        <p class="sl-muted">営業を断られた場合は企業詳細から営業禁止を設定してください。</p>
+        <p class="sl-muted">今後の営業連絡を断られた場合は、結果「今後の営業連絡お断り」を選ぶと営業禁止に設定します。</p>
       </div>` : ""}
       <label>結果</label>
       <div id="cl-results">${CALL_RESULTS.map(([k, l]) => `
@@ -816,10 +817,15 @@ async function submitCallLog(btn) {
   if (!r) { msg.textContent = "結果を選んでください"; return; }
   const memo = el("cl-memo").value.trim();
   try {
-    await KPLayout.busy(btn, "記録中…", () => API.addSalesEvent({
-      id: callTarget.id, kind: "call", detail: `結果：${r[1]}${memo ? `\n${memo}` : ""}`,
-      nextAction: el("cl-next").value.trim() || null, nextActionOn: el("cl-next-on").value || null,
-    }));
+    await KPLayout.busy(btn, "記録中…", async () => {
+      if (k === "stop") await API.updateSalesCompany({
+        id: callTarget.id, ngReason: "no_sales", ngNote: memo || "電話で今後の営業連絡をお断りされた",
+      });
+      await API.addSalesEvent({
+        id: callTarget.id, kind: "call", detail: `結果：${r[1]}${memo ? `\n${memo}` : ""}`,
+        nextAction: el("cl-next").value.trim() || null, nextActionOn: k === "stop" ? null : el("cl-next-on").value || null,
+      });
+    });
     closeAction();
     if (detailOpenId === callTarget.id) await reloadDetail();
     else detailHost.onChange();
