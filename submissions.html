@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="css/app.css?v=20261114portal2"><link rel="stylesheet" href="css/layout.css?v=20261114portal2"><link rel="stylesheet" href="css/member-design.css?v=20261114portal2"><link rel="stylesheet" href="css/my-documents.css?v=20261114member3">
 <script>try{if(JSON.parse(localStorage.getItem('kp_layout')||'null')?.appRole)document.documentElement.classList.add('kp-has-sidebar');}catch{}</script>
 </head><body class="gw-member-ui"><div class="wrap">
-<h1 class="kp-greet">提出書類</h1><p class="kp-greet-sub">必要な書類と提出状況を確認し、この画面からアップロードできます。</p><div id="my-document-register" aria-live="polite"></div>
+<h1 class="kp-greet">提出書類</h1><p class="kp-greet-sub">必要な書類と提出状況を確認し、この画面からアップロードできます。</p><p id="contractor-invoice-entry" hidden><a class="btn btn-primary" href="/work-pay.html?mode=invoices">業務委託の請求書提出</a></p><div id="my-document-register" aria-live="polite"></div>
 </div>
 <script src="js/api-client.js?v=20261114portal2"></script><script src="js/device.js?v=20261114portal2"></script><script src="js/layout.js?v=20261201calendar"></script><script src="js/member-portal-nav.js?v=20261114member3"></script><script src="js/my-documents-ui.js?v=20261114member3"></script>
-<script>KPLayout.init({active:'contracts',roles:['member','admin','owner']}).then(ctx=>{if(!ctx)return;MemberPortalNav.mount('submissions');MyDocumentsUI.mount({element:document.getElementById('my-document-register'),view:'submissions'});});</script>
+<script>KPLayout.init({active:'contracts',roles:['member','admin','owner']}).then(ctx=>{if(!ctx)return;MemberPortalNav.mount('submissions');API.api('/api/work-pay?mode=invoices&eligible=1').then(r=>{if(r.eligible)document.getElementById('contractor-invoice-entry').hidden=false;}).catch(()=>{});MyDocumentsUI.mount({element:document.getElementById('my-document-register'),view:'submissions'});});</script>
 </body></html>

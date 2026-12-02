@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {validShift,reconcile,monday} from '../lib/weekly-work-pay.js';
+const date='2026-12-07',now=Date.parse('2026-12-08T12:00:00+09:00');
+const shift={status:'confirmed',start_min:540,end_min:780,break_min:0};
+const entry=(start,end,breaks=[])=>({work_date:date,clock_in:date+'T'+start+':00+09:00',clock_out:date+'T'+end+':00+09:00',breaks,status:'closed'});
+assert(monday(date));assert(!monday('2026-12-08'));
+assert(validShift(shift));assert(!validShift({...shift,end_min:781}));assert(validShift({start_min:null,end_min:null,break_min:0}));
+assert.equal(reconcile(date,shift,[entry('09:00','13:00')],[],now).actual,240);
+let x=reconcile(date,shift,[entry('09:00','13:07')],[],now);
+assert.equal(x.actual,247);assert(x.alerts.includes('予定超過'));
+x=reconcile(date,shift,[entry('09:00','13:07')],[{status:'approved',start_min:780,end_min:795}],now);
+assert.equal(x.allowed,255);assert(!x.alerts.includes('予定超過'));assert.equal(x.actual,247);
+x=reconcile(date,null,[entry('09:00','10:00')],[],now);assert(x.alerts.includes('予定外勤務'));assert(x.alerts.includes('シフト未登録'));
+x=reconcile(date,shift,[],[],now);assert(x.alerts.includes('打刻確認'));
+x=reconcile(date,{...shift,end_min:900,break_min:60},[entry('09:00','15:00',[{start:date+'T12:00:00+09:00',end:date+'T13:00:00+09:00'}])],[],now);assert.equal(x.actual,300);assert.equal(x.allowed,300);
+console.log('weekly-work-pay selfcheck passed');
