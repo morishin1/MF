@@ -144,10 +144,10 @@ ENGERのご案内
         ${button("fail-save", "記録して次へ", true)} ${button("fail-back", "戻る")}
       </div>` : ""}
       ${controls(`
-        ${ready && url ? `<a id="qa-copy" class="btn ${copied ? "btn-secondary" : "btn-primary"}" data-qa="copy" href="${esc(url)}"
+        ${ready && url && !current.aiBlocked ? `<a id="qa-copy" class="btn ${copied ? "btn-secondary" : "btn-primary"}" data-qa="copy" href="${esc(url)}"
           target="_blank" rel="noopener noreferrer">本文をコピーしてフォームを開く</a>` : ""}
         <a id="qa-open-only" class="btn btn-secondary" href="${esc(url)}" target="_blank" rel="noopener noreferrer" hidden>フォームを開く</a>
-        <button id="qa-sent" type="button" class="btn btn-primary" data-qa="sent"${copied && url && ready ? "" : " hidden"}>送信完了を記録して次へ</button>
+        <button id="qa-sent" type="button" class="btn btn-primary" data-qa="sent"${copied && url && ready && !current.aiBlocked ? "" : " hidden"}>送信完了を記録して次へ</button>
         ${!showFailure && reasonOptions.length ? button("fail", "送れなかった") : ""}
         ${button("skip", "後で対応")}
       `)}
@@ -170,6 +170,7 @@ ENGERのご案内
     });
     current.approach = response.approach;
     current.hypothesis = "";
+    current.aiBlocked = false;
     current.subject = renderText(template.subject, response.trackingUrl);
     current.body = renderText(template.body, response.trackingUrl);
     current.copied = false;
@@ -250,6 +251,7 @@ ENGERのご案内
 
   async function copyBody() {
     syncEditor();
+    if (current.aiBlocked) return message("送信できません。営業可否を確認してください。");
     if (!current.body.trim()) {
       message("本文を入力してください。");
       return;
@@ -293,9 +295,12 @@ ENGERのご案内
     if (current !== snapshot || !dialog.open) return;
     snapshot.evidence = evidence;
     snapshot.hypothesis = response.hypothesis || "";
+    snapshot.aiBlocked = Boolean(response.doNotSend);
     if (response.doNotSend) {
       snapshot.copied = false;
+      snapshot.showFailure = true;
       render();
+      if (get("qa-reason") && (snapshot.detail.sendFailReasons || []).some(r => r.key === "ng_notice")) get("qa-reason").value = "ng_notice";
       message("AIが営業非推奨と判断しました。送らずに窓口・営業禁止条件を確認してください。");
       return;
     }
@@ -311,7 +316,7 @@ ENGERのご案内
   async function record(sent) {
     syncEditor();
     if (sent) {
-      if (!current.approach || !current.copied || !current.body.trim()) return;
+      if (!current.approach || !current.copied || !current.body.trim() || current.aiBlocked) return;
       await API.markSalesAttackSent({
         id: current.approach.id, channel: "form", templateId: current.template.id, campaignId: current.campaignId,
         service: current.service, body: current.body, subject: current.subject,
