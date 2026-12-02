@@ -126,7 +126,8 @@ function table(name) {
       const g = [];
       const r2 = {
         eq: (k, v) => { g.push([k, v]); return r2; },
-        is: () => r2, select(c) { cols = c ?? cols; return r2; },
+        in: (k, values) => { g.push([k, values]); return r2; },
+        is: (k, v) => { g.push([k, v]); return r2; }, select(c) { cols = c ?? cols; return r2; },
         single: () => apply(),
         maybeSingle: () => apply(),
         then: (fn) => apply().then(fn),
@@ -134,7 +135,7 @@ function table(name) {
       function apply() {
         const e2 = e || colErr(cols);
         if (e2) return wrap({ data: null, error: e2 });
-        const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => x[k] === v));
+        const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => Array.isArray(v) ? v.includes(x[k]) : x[k] === v));
         for (const h of hit) Object.assign(h, row);
         db.writes.push({ op: "update", table: name, row, hit: hit.length });
         return wrap({ data: project(hit[0] || null, cols), error: null });
@@ -145,7 +146,7 @@ function table(name) {
       const g = [];
       const r2 = { eq: (k, v) => { g.push([k, v]); return r2; }, select: () => r2,
                    then: (fn) => {
-                     const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => x[k] === v));
+                     const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => Array.isArray(v) ? v.includes(x[k]) : x[k] === v));
                      db.rows[name] = (db.rows[name] || []).filter((x) => !hit.includes(x));
                      return wrap({ data: hit, error: null }).then(fn);
                    } };
@@ -238,6 +239,31 @@ function setup(over = {}) {
     gw_actions: [], gw_procedures: [], gw_procedure_items: [], gw_nippo: [],
   };
 }
+
+const calendarPlan = { startsAt: "2026-12-02T09:00:00+09:00", endsAt: "2026-12-04T10:00:00+09:00", visibility: "shared" };
+await ok("同じ会社の相手に件数付きの複数日タスクを作成", async () => {
+  setup();
+  const r = await post({ title: "割り振り", assigneeId: "emp-taro", calendarPlan, plannedQuantity: 3, plannedQuantityUnit: "件" });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.task.assignee_id, "emp-taro");
+  assert.equal(db.rows.gw_tasks.at(-1).planned_quantity, 3);
+  assert.equal(db.rows.gw_task_events.at(-1).actor_id, signedIn.id);
+});
+await ok("作成者が元のタスクを再割当し、担当者と期限・件数を保持", async () => {
+  setup({ task: { created_by: "u-hanako", accepted_at: "2026-12-01", planned_quantity: 4 } });
+  const r = await patch({ id: TASK_ID, assigneeId: "emp-taro", calendarPlan });
+  assert.equal(r.statusCode, 200);
+  assert.equal(db.rows.gw_tasks.length, 1);
+  assert.equal(db.rows.gw_tasks[0].assignee_id, "emp-taro");
+  assert.equal(db.rows.gw_tasks[0].planned_quantity, 4);
+  assert.equal(db.rows.gw_tasks[0].accepted_at, null);
+});
+await ok("依頼された人からの再割当と、別会社への割当を拒否", async () => {
+  setup();
+  assert.equal((await patch({ id: TASK_ID, assigneeId: "emp-taro", calendarPlan })).statusCode, 403);
+  assert.equal((await post({ title: "他社", assigneeId: "outside", calendarPlan })).statusCode, 400);
+  assert.equal(db.rows.gw_tasks.length, 1);
+});
 
 console.log("=== タスク：依頼 → 受諾 → 完了 ===\n");
 console.log("— 受けるまでは「未確認の依頼」—");
