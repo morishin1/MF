@@ -183,6 +183,7 @@ async function list(req, res, ctx, userId) {
       plannedTasks: (planned?.data || []).slice(0, 300).map(({ created_by, ...item }) => ({
         ...item, byMe: created_by === userId,
       })),
+      taskQuantityAvailable: planned?.quantityAvailable === true,
       plannedTasksState: planned?.error ? "unavailable" : planned?.data?.length > 300 ? "incomplete" : "available",
     } : {}),
   });

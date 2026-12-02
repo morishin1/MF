@@ -290,6 +290,10 @@
     "js/nippo-schedule.js": {
       "version": "20261202results",
       "hash": "c0342b1d7966ff51"
+    },
+    "js/calendar-team-board.js": {
+      "version": "20261202assign",
+      "hash": "ad28bf3541f152e6"
     }
   }
 }
