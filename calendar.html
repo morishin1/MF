@@ -586,7 +586,7 @@
     };
     return {...e,employeeName:e.employeeName||e.name||"社員",own:e.employeeId===myEmployeeId};
   }).filter(e=>e.title&&e.category!=="private");}
-  function eventsOn(s){return localEvents().filter(e=>(jstDay(e.startsAt)===s||(jstDay(e.startsAt)<s&&Date.parse(e.endsAt)>Date.parse(s+"T00:00:00+09:00")))&&(scope!=="team"||CalendarTeamBoard.keep(e))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));}
+  function eventsOn(s){return localEvents().filter(e=>(jstDay(e.startsAt)===s||(e.source==="task"&&jstDay(e.startsAt)<s&&Date.parse(e.endsAt)>Date.parse(s+"T00:00:00+09:00")))&&(scope!=="team"||CalendarTeamBoard.keep(e))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));}
   function message(t,err=false){el("cal-message").textContent=t||"";el("cal-message").style.color=err?"#a83b2d":"";}
   function header(){
     let title=view==="month"?current.toLocaleDateString("ja-JP",{year:"numeric",month:"long"}):
