@@ -67,6 +67,7 @@
 
 <div class="wrap">
   <h1 class="kp-greet">勤怠・申請</h1>
+  <p id="weekly-shift-entry" hidden><a class="btn btn-secondary" href="/work-pay.html?mode=shifts">週間シフト・時間外申請</a></p>
   <p class="kp-greet-sub">
     出勤・休憩・退勤を押すだけです。時刻はサーバの時計で記録します。
   </p>
@@ -191,6 +192,7 @@
     .then((ctx) => { if (ctx) start(ctx); });
 
   async function start(ctx) {
+    API.api("/api/work-pay?mode=shifts&eligible=1").then(r=>{if(r.eligible)document.getElementById("weekly-shift-entry").hidden=false;}).catch(()=>{});
     if (!ctx.me?.gw?.employee) {
       el("gate").innerHTML =
         `<div class="banner warn"><span class="material-symbols-outlined">person_alert</span>
