@@ -113,6 +113,7 @@ export default async function handler(req,res){
   return json(res,500,{error:"db_error",hint:"処理できませんでした。再確認してください。"});
  };
  if(req.method==="GET"){
+  const canSave=process.env.VERCEL_ENV!=="preview";
   const q=new URL(req.url||"/","https://localhost").searchParams;
   const id=q.get("id");
   let query=sb.from(TABLE).select("id,version,status,payload,created_at,updated_at,registered_at")
@@ -122,11 +123,11 @@ export default async function handler(req,res){
    const {data,error}=await query.eq("id",id).maybeSingle();
    if(error)return errorOut(error);
    if(!data)return json(res,404,{error:"not_found"});
-   return json(res,200,{ready:true,item:toPublic(data)});
+   return json(res,200,{ready:true,canSave,item:toPublic(data)});
   }
   const {data,error}=await query.order("updated_at",{ascending:false}).limit(40);
   if(error)return errorOut(error);
-  return json(res,200,{ready:true,items:(data||[]).map(toPublic)});
+  return json(res,200,{ready:true,canSave,items:(data||[]).map(toPublic)});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});

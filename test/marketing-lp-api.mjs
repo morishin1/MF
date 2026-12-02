@@ -31,7 +31,10 @@ const act=async(action,fields={})=>{
  const r=await invoke(handler,"/api/marketing/lps",{pr:prId,action,site:"corp",slug:"demo-page",id:row?.id,version:row?.version??null,confirmed:true,...fields});
  const data=JSON.parse(r.text);if(r.statusCode===200)row=data.item;return r.statusCode;
 };
-assert.equal(await act("save",{draft}),200);assert.equal(row.url,null);
+const creation="00000000-0000-4000-8000-000000000009";
+assert.equal(await act("save",{draft,requestId:creation}),200);assert.equal(row.url,null);
+assert.equal(await act("save",{draft,requestId:creation,id:null,version:null}),200);
+assert.equal(db.rows.gw_marketing_lps.length,1);
 assert.equal((await invoke(pub,url)).statusCode,404);
 user=other;assert.equal(await act("save",{draft}),404);user=owner;
 tenantId=other;assert.equal(await act("publish"),404);tenantId=tenant;

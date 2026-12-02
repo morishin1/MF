@@ -21,7 +21,7 @@ const init=()=>({
  contact_email:"",contact_hours:"",images:[],sections:[]
 });
 const state={tab:0,stage:"edit",draft:init(),bodyOverride:"",id:null,version:null,ready:false,
- apiChecked:false,items:[],busy:false,savedSignature:null,dirty:false,error:"",notice:"",
+ readOnly:false,apiChecked:false,items:[],busy:false,savedSignature:null,dirty:false,error:"",notice:"",
  editingBody:false,registeredAt:null};
 const defaults=()=>({outputs:"both",site_id:"corp",template:"event",slug:"",cta:""});
 let production=null,requestId=null;
@@ -222,6 +222,7 @@ function onError(err){
 }
 async function save(){
  if(state.busy)return false;
+ if(state.readOnly){state.error="確認環境では編集内容のプレビューとHTML出力ができます。";render();return false;}
  if(!state.ready||!window.API?.api){state.error="保存先が未準備です。SQL適用・マーケティング権限を確認してください。";render();return false;}
  if(state.registeredAt){state.error="本登録済みの原稿は上書きできません。";render();return false;}
  // Capture the exact request before awaiting; later edits must never become "saved".
@@ -241,7 +242,7 @@ async function save(){
 }
 async function register(){
  if(state.busy)return;
- if(!state.ready||!state.id||!state.version||state.dirty||state.savedSignature!==signature()){
+ if(!state.ready||state.readOnly||!state.id||!state.version||state.dirty||state.savedSignature!==signature()){
   state.error="本登録の前に最新の下書きを保存してください。";render();return;
  }
  if(!check()){render();return;}
@@ -280,7 +281,7 @@ async function load(){
  let issue=null;
  try{
   const data=await API.api("/api/marketing/pr-drafts");
-  state.ready=!!data?.ready;state.items=data.items||[];
+  state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=data.items||[];
  }catch(err){
   issue=err;state.ready=false;
   state.notice=err?.body?.error==="not_ready"?"PR原稿の保存先が未準備です。管理者に確認してください。":"保存先の接続・権限を確認してください。";
@@ -331,7 +332,7 @@ function renderProduction(parent){
    }),frame);card.querySelector(".mpr-lp-preview")?.remove();display.className="mpr-lp-preview";card.append(display);
   }catch{state.error="LPプレビューを読み込めません。";render();}
  }));
- card.append(action("選択した下書きを作成・保存","mpr-primary",createOutputs,!state.ready));
+ card.append(action("選択した下書きを作成・保存","mpr-primary",createOutputs,!state.ready||state.readOnly));
  parent.append(card);
 }
 async function createOutputs(){
@@ -382,7 +383,7 @@ function renderEditing(){
  if(state.tab<sections.length-1){
   actions.append(action("次へ： "+sections[state.tab+1],"mpr-primary",()=>{state.tab++;render();}));
  }else{
-  actions.append(action(state.busy?"保存中…":"下書き保存","mpr-secondary",()=>save(),state.busy||!state.ready));
+  actions.append(action(state.busy?"保存中…":"下書き保存","mpr-secondary",()=>save(),state.busy||!state.ready||state.readOnly));
   actions.append(action("プレビューを見る","mpr-primary",()=>{if(check()){state.stage="preview";render();}else render();},state.busy));
  }
  root.append(actions);
@@ -404,7 +405,7 @@ function preview(){
   !state.ready?"保存先未接続：プレビューのみ利用できます。":
   state.savedSignature===signature()&&!state.dirty?"下書き保存済み":"未保存のプレビュー");
  card.append(status);
- if(state.ready&&!state.registeredAt){
+ if(state.ready&&!state.readOnly&&!state.registeredAt){
   const actions=h("div","mpr-actions");
   actions.append(action(state.busy?"保存中…":"下書き保存","mpr-secondary",()=>save(),state.busy));
   if(production?.outputs!=="lp")actions.append(action("内容を確認して本登録","mpr-primary",()=>register(),
@@ -412,7 +413,7 @@ function preview(){
   card.append(actions);
   if(!state.id||state.dirty)card.append(h("p","mpr-hint","先に下書きを保存すると本登録ボタンが有効になります。"));
  }else{
-  card.append(h("p","mpr-hint","本登録には社内保存機能の準備が必要です。公開やSNS投稿は行われません。"));
+  card.append(h("p","mpr-hint",state.readOnly?"確認環境では社内保存・本登録を行えません。":"本登録には社内保存機能の準備が必要です。公開やSNS投稿は行われません。"));
  }
  root.append(card);
 }
@@ -430,7 +431,7 @@ function complete(){
   try{const saved=await API.api("/api/marketing/pr-drafts",{method:"POST",body:{action:"record_press",id:state.id,version:state.version,url:url.value,date:date.value}});
    rememberSaved(saved.item);state.version=saved.item.version;state.notice="PR TIMESの掲載結果を保存しました。";
   }catch(e){onError(e);}finally{state.busy=false;render();}
- }));
+ },state.readOnly));
  card.append(external);
  window.MarketingImagePreview?.render(card,state.draft.images,!!state.registeredAt);
  renderBody(card);
@@ -480,7 +481,7 @@ function render(){
  head.append(left);root.append(head);
  if(state.apiChecked){
   const bar=h("div","mpr-draft-bar");
-  bar.append(h("span","",state.ready?"社内保存に接続済み":"社内保存は準備中（プレビューは利用できます）"));
+  bar.append(h("span","",state.readOnly?"確認環境：編集・プレビュー・HTML出力を利用できます（社内保存・公開は停止中）":state.ready?"社内保存に接続済み":"社内保存は準備中（プレビューは利用できます）"));
   if(state.ready&&state.items.length){
    const select=h("select");select.setAttribute("aria-label","保存されたPRを開く");
    const o=h("option","","過去の下書きを開く");o.value="";select.append(o);
