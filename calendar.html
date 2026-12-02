@@ -361,6 +361,9 @@
   html.cal-home-embed .cal-rail,html.cal-home-embed #cal-panel { display:none!important; }
   @media(max-width:1060px){.cal-overview{grid-template-columns:minmax(0,1fr)}.cal-rail{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px}}
   @media(max-width:620px){.cal-rail{grid-template-columns:minmax(0,1fr)}.cal-time-grid{grid-template-columns:36px repeat(var(--cal-days),minmax(0,1fr));--cal-hour:42px}}
+.cal-memo-links{position:fixed;z-index:1500;padding:.65rem;background:white;color:#183453;border:1px solid #bccada;border-radius:8px;box-shadow:0 3px 12px #0002;max-width:min(24rem,92vw);max-height:45vh;overflow:auto}
+.cal-memo-links a{display:block;padding:.25rem;overflow-wrap:anywhere}
+.cal-switch[hidden]{display:none}
 </style>
 </head>
 <body class="gw-member-ui">
@@ -452,6 +455,18 @@
     </footer>
   </section>
 </div>
+<dialog id="assign-dialog" class="cal-form">
+  <form id="assign-form" class="cal-form-fields">
+    <h2 id="assign-heading">仕事を割り振る</h2>
+    <label>タスク<select id="assign-source"><option value="">新規タスク</option></select></label>
+    <label>件名<input id="assign-title" required maxlength="200"></label>
+    <label>開始日<input id="assign-date" type="date" required></label>
+    <label>終了日<input id="assign-end-date" type="date" required></label>
+    <div class="cal-time-pair"><label>開始<input id="assign-start" type="time" required></label><label>終了<input id="assign-end" type="time" required></label></div>
+    <p id="assign-msg" role="status"></p>
+    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button type="submit" class="btn btn-primary">割り振る</button></div>
+  </form>
+</dialog>
 <dialog id="cal-edit" class="cal-form" hidden aria-labelledby="cal-formtitle">
   <header class="cal-form-head">
     <h2 id="cal-formtitle">予定・タスクを追加</h2>
@@ -518,7 +533,7 @@
 </div>
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
-<script src="/js/calendar-team-board.js?v=20261114portal2"></script>
+<script src="/js/calendar-team-board.js?v=20261202assign"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -571,7 +586,7 @@
     };
     return {...e,employeeName:e.employeeName||e.name||"社員",own:e.employeeId===myEmployeeId};
   }).filter(e=>e.title&&e.category!=="private");}
-  function eventsOn(s){return localEvents().filter(e=>jstDay(e.startsAt)===s&&(scope!=="team"||CalendarTeamBoard.keep(e))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));}
+  function eventsOn(s){return localEvents().filter(e=>(jstDay(e.startsAt)===s||(jstDay(e.startsAt)<s&&Date.parse(e.endsAt)>Date.parse(s+"T00:00:00+09:00")))&&(scope!=="team"||CalendarTeamBoard.keep(e))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));}
   function message(t,err=false){el("cal-message").textContent=t||"";el("cal-message").style.color=err?"#a83b2d":"";}
   function header(){
     let title=view==="month"?current.toLocaleDateString("ja-JP",{year:"numeric",month:"long"}):
@@ -668,6 +683,7 @@
     }finally{railBusy=false;control.disabled=false;}
   }
   async function load(){
+    hideMemo();
     const seq=++serial,[start,end]=range();
     header();message("読み込み中…");el("cal-grid").innerHTML="";
     try{
@@ -676,6 +692,7 @@
         if(seq!==serial)return;
         if(d.eventsStatus==="unavailable")throw Error("予定の読み取りを確認できません。0件とは扱いません");
         quantityAvailable=d.quantityAvailable===true;
+        taskQuantityAvailable=d.taskQuantityAvailable===true;
         const own=(d.events||[]).filter(e=>e.source==="self"&&e.category!=="private");
         // Google個人予定は本人画面にだけ重ねる（社内DBへの登録・共有はしない）。
         const syncedIds=new Set(own.map(e=>String(e.gcal_event_id||"")).filter(Boolean));
@@ -772,7 +789,7 @@
   function renderTimeGrid(days){
     const dayRows=days.map(day=>eventsOn(day));
     const timed=dayRows.flat().filter(item=>!item.allDay);
-    const start=Math.min(9,...timed.map(item=>Math.floor(timeMinute(item.startsAt)/60)));
+    const start=Math.min(9,...timed.map(item=>jstDay(item.startsAt)===jstDay(item.endsAt)?Math.floor(timeMinute(item.startsAt)/60):0));
     const end=Math.max(17,...timed.map(item=>jstDay(item.endsAt)===jstDay(item.startsAt)?Math.ceil(timeMinute(item.endsAt)/60):24));
     const hours=Array.from({length:end-start},(_,index)=>index+start);
     const parts=hours.length*60;
@@ -784,7 +801,7 @@
       const groups=[];
       let lastEnd=0, lanes=[];
       for(const item of rows){
-        const from=item.allDay?start*60:timeMinute(item.startsAt);
+        const from=item.allDay||jstDay(item.startsAt)<day?start*60:timeMinute(item.startsAt);
         const to=item.allDay?from+60:jstDay(item.endsAt)!==day?end*60:Math.max(from+15,timeMinute(item.endsAt));
         if(!groups.length||from>=lastEnd){groups.push([]);lanes=[];lastEnd=0;}
         const place=lanes.findIndex(value=>value<=from), lane=place<0?lanes.length:place;
@@ -817,7 +834,99 @@
     else openDayDrawer(s);
   }
 
-  function openTeamCell(s,p,eventId){selected=s;openDayDrawer(s,p,eventId);renderDayEvents();}
+  let assignmentPerson=null, assignmentTasks=[], assignmentRequest=0;
+  async function startAssignment(date,person,slot){
+    const member=employees.find(row=>row.id===person);
+    if(!member)return;
+    const request=++assignmentRequest;
+    assignmentPerson=person;
+    assignmentTasks=[];
+    const form=el("assign-form"), source=el("assign-source");
+    form.reset();
+    source.replaceChildren(new Option("新規タスク",""));
+    el("assign-title").readOnly=false;
+    el("assign-heading").textContent=member.name+"さんに仕事を割り振る";
+    el("assign-date").value=date;el("assign-end-date").value=date;
+    const hour=slot==="pm"?13:slot==="evening"?18:9;
+    el("assign-start").value=pad(hour)+":00";
+    el("assign-end").value=pad(hour+1)+":00";
+    el("assign-msg").textContent="";
+    el("assign-dialog").showModal();
+    try{
+      const data=await API.listTasks("all");
+      if(request!==assignmentRequest)return;
+      assignmentTasks=(data.tasks||[]).filter(t=>t.byMe&&!t.is_template&&["todo","doing"].includes(t.status));
+      for(const t of assignmentTasks)source.add(new Option(t.title,t.id));
+    }catch{if(request===assignmentRequest)el("assign-msg").textContent="既存タスクを取得できません。新規登録は利用できます。";}
+  }
+  el("assign-source").onchange=()=>{
+    const task=assignmentTasks.find(t=>t.id===el("assign-source").value);
+    el("assign-title").value=task?.title||"";
+    el("assign-title").readOnly=Boolean(task);
+  };
+  el("assign-form").onsubmit=async event=>{
+    event.preventDefault();
+    const form=event.currentTarget, day=el("assign-date").value;
+    const startsAt=at(day,el("assign-start").value), endsAt=at(el("assign-end-date").value,el("assign-end").value);
+    if(endsAt<=startsAt){el("assign-msg").textContent="終了を開始より後に設定してください。";return;}
+    if(form.inert)return;
+    form.inert=true;
+    const task=assignmentTasks.find(t=>t.id===el("assign-source").value);
+    const fields={assigneeId:assignmentPerson,calendarPlan:{startsAt,endsAt,visibility:"shared"}};
+    try{
+      if(task)await API.updateTask({...fields,id:task.id,expectedUpdatedAt:task.updated_at});
+      else await API.createTask({...fields,title:el("assign-title").value.trim(),category:"work"});
+      el("assign-dialog").close();
+      await load();notifyHomeSchedule();
+    }catch(error){el("assign-msg").textContent=error.hint||error.message;}
+    finally{form.inert=false;}
+  };
+  el("assign-dialog").oncancel=e=>{if(el("assign-form").inert)e.preventDefault();};
+  function openTeamCell(s,p,eventId,slot){if(slot){startAssignment(s,p,slot);return;}selected=s;openDayDrawer(s,p,eventId);renderDayEvents();}
+  const memoLinks=document.createElement("div");
+  memoLinks.className="cal-memo-links";
+  memoLinks.hidden=true;
+  document.body.append(memoLinks);
+  let memoTimer, memoTrigger;
+  function hideMemo(){clearTimeout(memoTimer);memoLinks.hidden=true;memoTrigger=null;}
+  function closeMemoSoon(){memoTimer=setTimeout(hideMemo,220);}
+  function showMemo(trigger){
+    clearTimeout(memoTimer);
+    if(!trigger||scope!=="mine"){hideMemo();return false;}
+    const row=events.find(e=>String(e.id)===trigger.dataset.calEventId);
+    const matches=String(row?.body||"").match(/https?:\/\/[^\s<>"'　、。]+/gi)||[];
+    memoLinks.replaceChildren();
+    for(const raw of new Set(matches)){
+      let url;
+      try{url=new URL(raw);}catch{continue;}
+      const link=document.createElement("a");
+      link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent=url.href;memoLinks.append(link);
+    }
+    if(!memoLinks.childElementCount){hideMemo();return false;}
+    memoTrigger=trigger;
+    memoLinks.hidden=false;
+    const box=trigger.getBoundingClientRect();
+    memoLinks.style.left=Math.max(4,Math.min(box.left,innerWidth-memoLinks.offsetWidth-4))+"px";
+    memoLinks.style.top=(box.bottom+memoLinks.offsetHeight<innerHeight?box.bottom:Math.max(4,box.top-memoLinks.offsetHeight))+"px";
+    return true;
+  }
+  const memoTarget=e=>e.target.closest("[data-cal-event-id]");
+  el("wrap").addEventListener("pointerover",e=>{if(e.pointerType==="mouse"&&memoTarget(e))showMemo(memoTarget(e));});
+  el("wrap").addEventListener("pointerout",e=>{if(memoTarget(e))closeMemoSoon();});
+  memoLinks.onpointerenter=()=>clearTimeout(memoTimer);
+  memoLinks.onpointerleave=closeMemoSoon;
+  document.addEventListener("pointerdown",e=>{if(!memoLinks.contains(e.target)&&!memoTarget(e))hideMemo();});
+  memoLinks.addEventListener("focusin",()=>clearTimeout(memoTimer));
+  el("wrap").addEventListener("focusin",e=>{if(memoTarget(e))showMemo(memoTarget(e));});
+  document.addEventListener("focusin",e=>{if(!memoLinks.contains(e.target)&&!memoTarget(e))hideMemo();});
+  document.addEventListener("keydown",e=>{
+    if(memoLinks.hidden)return;
+    if(e.key==="Escape"){memoTrigger?.focus();hideMemo();}
+    if(e.key==="Tab"&&!e.shiftKey&&e.target===memoTrigger){e.preventDefault();memoLinks.firstElementChild.focus();}
+  });
+  let touchTrigger=null;
+  el("wrap").addEventListener("pointerdown",e=>{touchTrigger=e.pointerType==="touch"?memoTarget(e):null;});
   function openSingleEvent(id){
     const e=localEvents().find(x=>String(x.id)===String(id));
     if(!e)return;
@@ -829,7 +938,12 @@
     const trigger=event.target.closest("[data-cal-event-id]");
     if(!trigger||!el("wrap").contains(trigger)||event.target.closest(".cal-list-actions, .cal-dayrow button"))return;
     event.preventDefault();event.stopPropagation();
-    openSingleEvent(trigger.dataset.calEventId);
+    if(touchTrigger===trigger&&showMemo(trigger)){
+      const edit=document.createElement("button");edit.type="button";edit.textContent="詳細を開く";
+      edit.onclick=()=>{hideMemo();openSingleEvent(trigger.dataset.calEventId);};
+      memoLinks.append(edit);touchTrigger=null;return;
+    }
+    hideMemo();openSingleEvent(trigger.dataset.calEventId);
   },true);
   el("wrap").addEventListener("keydown",event=>{
     if(event.key!=="Enter"&&event.key!==" ")return;
@@ -1166,9 +1280,10 @@
       window.parent.postMessage({type:"gw:calendar-saved"},location.origin);
   }
   let formKind="event";
+  let taskQuantityAvailable=false;
   function newEvent(){openForm();}
   function setFormKind(kind){
-    if(kind==="task"&&!taskPlanReady)return;
+    el("cal-formmsg").textContent=kind==="task"&&!taskPlanReady?"タスクの取得状況は未確認です。保存時に確認します。":"";
     formKind=kind;
     for(const type of ["event","task"]){
       const button=el("f-kind-"+type);
@@ -1176,7 +1291,10 @@
       button.setAttribute("aria-pressed",String(kind===type));
     }
     el("f-due-wrap").hidden=kind!=="task"||editing?.byMe===false;
-    el("f-quantity-wrap").hidden=kind!=="event";
+    const canStoreQuantity=kind==="task"?taskQuantityAvailable:quantityAvailable;
+    el("f-quantity-wrap").hidden=kind==="task"&&(!canStoreQuantity||editing?.byMe===false);
+    el("f-quantity").disabled=!canStoreQuantity;
+    el("cal-quantity-note").textContent=canStoreQuantity?"":"数字の保存は現在利用できません。";
     el("f-place-wrap").hidden=kind!=="event";
     if(!editing && !el("f-title").value.trim()) el("cal-formtitle").textContent="予定・タスクを追加";
     checkFormOverlap();
@@ -1194,7 +1312,7 @@
     el("cal-formtitle").textContent=entry?(mode==="task"?"タスクを編集":"予定を編集"):"予定・タスクを追加";
     el("cal-formmsg").textContent=locked?"依頼されたタスクの実施日時を設定できます。":"";
     el("cal-form-kind").hidden=Boolean(entry);
-    el("f-kind-task").disabled=!taskPlanReady;
+    el("f-kind-task").disabled=false;
     el("cal-form-options").hidden=!entry;
     el("cal-delete").hidden=!entry||locked;
     el("f-complete-wrap").hidden=!entry?.starts_at;
@@ -1260,8 +1378,14 @@
     const task=formKind==="task";
     const fields=task?{title,category,body,dueOn:el("f-due").value||null,calendarPlan:{startsAt,endsAt,visibility}}:
       {title,category,body,location:el("f-place").value.trim()||null,visibility,startsAt,endsAt};
-    try{if(!task&&quantityAvailable)Object.assign(fields,CalendarQuantity.parse(el("f-quantity").value));}
-    catch(error){el("cal-formmsg").textContent=error.message;return;}
+    try{
+      if(task?taskQuantityAvailable&&original?.byMe!==false:quantityAvailable){
+        Object.assign(fields,CalendarQuantity.parse(el("f-quantity").value));
+      }else if(!original&&el("f-quantity").value.trim()){
+        el("cal-formmsg").textContent="入力した件数を保存できません。件数と種類を確認してください。";return;
+      }
+    }
+    catch(error){el("cal-quantity-note").textContent=error.message;el("f-quantity").focus();el("cal-formmsg").textContent=error.message;return;}
     busy=true;button.disabled=true;el("cal-edit").inert=true;el("cal-formmsg").textContent="保存中…";
     try{
       if(original){
