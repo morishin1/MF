@@ -3,6 +3,7 @@ import {json,readJson,methodNotAllowed,dbSetupHint} from "../../lib/http.js";
 import {requireUser} from "../../lib/auth.js";
 import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
+import {fetchLpPageviews} from "../../lib/ga4.js";
 import {UUID,LP_TABLE,sanitizeLP,publishable,publicConfig} from "../../lib/marketing-lp.js";
 import {sites,validSlug,plannedUrl} from "../../js/marketing-lp-sites.js";
 
@@ -85,6 +86,15 @@ export default async function handler(req,res){
  const connected=config?.tenant===ctx.tenantId;
  const sourceApproved=pr.status==="registered"||pr.production?.outputs==="lp";
  const canPublish=Boolean(production&&role&&connected&&sourceApproved);
+ if(get&&q.get("metric")==="pageviews"){
+  if(!role)return json(res,403,{error:"forbidden"});
+  if(!lpId||!old||!connected||old.state!=="live"||!old.verified_at)return json(res,409,{error:"no_verified_url"});
+  const url=new URL(plannedUrl(site,old.slug));
+  const project=await sb.from("gw_web_projects").select("ga4_property_id").eq("tenant_id",ctx.tenantId)
+   .eq("domain",url.hostname).eq("enabled",true).not("ga4_property_id","is",null).maybeSingle();
+  if(project.error)return json(res,503,{error:"analytics_unavailable"});
+  return json(res,200,await fetchLpPageviews(project.data?.ga4_property_id,url));
+ }
  const reply=row=>json(res,200,{ready:true,canSave:production,canPublish,canUnpublish:production&&role,item:shape(row,ctx.tenantId),
   reason:!production?"確認環境は読み取り専用です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":null});
  if(get)return reply(old);

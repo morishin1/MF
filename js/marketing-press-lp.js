@@ -9,6 +9,7 @@ const $=id=>document.getElementById("lp-"+id);
 if(!$("workspace"))return;
 let items=[],selected=null,photo="",revision=0,dirty=false,lpState=null,busy=false,photoBusy=false;
 let additional=false,requestId=null;
+let pvRequest=0;
 for(const [key,brand] of Object.entries(sites))$("site").add(new Option(brand.name,key));
 const ids=["theme","title","subtitle","summary","body","cta","url","company","alt","seoTitle","description"];
 const featureFields=[];
@@ -45,6 +46,10 @@ function render(){
  const link=safeUrl(row?.url);
  $("public-link").hidden=!link;$("copy-url").hidden=!link;
  $("share-link").hidden=!link;
+ $("pv").hidden=!link||!lpState.canUnpublish;
+ if($("pv").hidden||$("pv-result").dataset.lp!==row?.id){
+  pvRequest++;$("pv").disabled=false;$("pv-result").hidden=true;$("pv-result").textContent="";
+ }
  if(link){$("public-link").href=link;const next=new URL("/marketing/",location.origin);next.searchParams.set("step","distribution");next.searchParams.set("lpId",row.id);next.searchParams.set("pr",selected.id);$("share-link").href=next.pathname+next.search;}else{$("public-link").removeAttribute("href");$("share-link").removeAttribute("href");}
 }
 function edited(){dirty=true;$("approved").checked=false;$("error").textContent="";render();}
@@ -112,6 +117,21 @@ $("save").onclick=()=>write("save");
 $("publish").onclick=()=>write("publish");
 $("unpublish").onclick=()=>write("unpublish");
 $("reload").onclick=()=>{if(!dirty||window.confirm("未保存の編集を破棄し、保存内容を読み込みますか？"))choose(selected,lpState?.item?.id,additional);};
+$("pv").onclick=async()=>{
+ const row=lpState?.item;
+ if(!row?.url||!lpState.canUnpublish)return;
+ const token=++pvRequest, result=$("pv-result");
+ result.dataset.lp=row.id;result.hidden=false;result.textContent="GA4に照会中…";$("pv").disabled=true;
+ try{
+  const data=await API.api("/api/marketing/lps?"+new URLSearchParams({metric:"pageviews",pr:selected.id,id:row.id}));
+  if(token!==pvRequest)return;
+  const messages={unconfigured:"この公開先のGA4は未接続です。",unmeasured:"このURLのPVは未計測です。",unavailable:"GA4から取得できません。閲覧権限と接続を確認してください。"};
+  result.textContent=data.state==="measured"&&Number.isSafeInteger(data.pageviews)
+   ?"このURLの直近30日間のPV（GA4）　"+data.pageviews.toLocaleString("ja-JP")+"件"
+   :messages[data.state]||"計測結果を確認できません。";
+ }catch{if(token===pvRequest)result.textContent="計測結果を取得できません。";}
+ finally{if(token===pvRequest)$("pv").disabled=false;}
+};
 $("copy-url").onclick=async()=>{const url=safeUrl(lpState?.item?.url);if(!url)return;try{await navigator.clipboard.writeText(url);$("error").textContent="公開URLをコピーしました。";}catch{$("error").textContent="公開LPを開いてアドレスをコピーしてください。";}};
 $("source").addEventListener("change",()=>{
  const item=items.find(i=>i.id===$("source").value)||null;
