@@ -302,6 +302,30 @@
     "js/calendar-handoffs.js": {
       "version": "20261203list",
       "hash": "fcac37bae2fadc16"
+    },
+    "js/marketing-word-import.js": {
+      "version": "20261203md1",
+      "hash": "064a563488e4a8cd"
+    },
+    "js/marketing-word-import-ui.js": {
+      "version": "20261203md1",
+      "hash": "391d49c74bb63d74"
+    },
+    "js/marketing-handoff-composer.js": {
+      "version": "20261203md1",
+      "hash": "4d1c0fd7aa5942dc"
+    },
+    "js/marketing-pr-list.js": {
+      "version": "20261203md1",
+      "hash": "c7a38175ea35ee9a"
+    },
+    "js/marketing-manual-share.js": {
+      "version": "20261203md1",
+      "hash": "241dc0c7a88a943f"
+    },
+    "js/marketing-press-lp.js": {
+      "version": "20261203lp2",
+      "hash": "3416bd226950e2d9"
     }
   }
 }
