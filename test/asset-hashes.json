@@ -288,16 +288,20 @@
       "hash": "80b33d254d727019"
     },
     "js/nippo-schedule.js": {
-      "version": "20261202results",
-      "hash": "c0342b1d7966ff51"
+      "version": "20261203handoff",
+      "hash": "173e3231ad0c6bf8"
     },
     "js/calendar-team-board.js": {
-      "version": "20261202assign",
-      "hash": "ad28bf3541f152e6"
+      "version": "20261203handoff",
+      "hash": "50f8b4972d4420ed"
     },
     "js/company-phones.js": {
       "version": "20261203contracts",
       "hash": "e13233c439af45f4"
+    },
+    "js/calendar-handoffs.js": {
+      "version": "20261203",
+      "hash": "16a6c604c4780fc3"
     }
   }
 }

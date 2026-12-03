@@ -18,6 +18,7 @@
 // あちらは visibility が private でない行だけを、しかも中身を削って返す。
 // 同じ入口にすると、うっかり全項目を返してしまう余地が残る（044）。
 
+import { previewUsesLiveCalendar } from "../../lib/calendar-handoff-guard.js";
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext } from "../../lib/gw.js";
@@ -248,6 +249,11 @@ async function update(req, res, ctx) {
     .eq("id", body.id)
     .eq("tenant_id", ctx.tenantId)
     .eq("employee_id", ctx.employee.id);
+  if (body.moveOnly) {
+    if (previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューでは日時を変更できません。"});
+    if (!Number.isFinite(Date.parse(body.expectedUpdatedAt))) return json(res,400,{error:"version_required"});
+    query = query.eq("source","self").neq("work_status","done");
+  }
   if (body.expectedUpdatedAt) query = query.eq("updated_at", body.expectedUpdatedAt);
   const { data, error } = await query.select(write.fields).maybeSingle();
   if (isCalendarQuantityMissing(error)) return json(res, 503, quantityUnavailable());

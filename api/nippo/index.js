@@ -364,7 +364,7 @@ async function submit(req, res, user, ctx, body) {
   }
   const bound = await bindReportSchedule({
     sb: userClient(req), ctx, date, items: fields.work_items,
-    existing: existing?.work_items, rawItems: body?.workItems,
+    existing: existing?.work_items, rawItems: body?.workItems, reconcileDraft: !existing?.submitted_at,
   });
   if (bound.error) return json(res, bound.status, { error: bound.error,
     hint: "予定の参照を確認できません。入力を残し、予定と保存済み日報を確認してください" });

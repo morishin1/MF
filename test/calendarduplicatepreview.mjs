@@ -27,7 +27,8 @@ try {
   assert.doesNotMatch(html, /<(?:script|link)[^>]*(?:src|href)=|\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB)\b/);
   assert.doesNotMatch(html, /<a\b[^>]*href=|<form[^>]*action=|https?:\/\//);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
-  assert.equal(scripts.length, 5);
+  assert.equal(scripts.length, 6);
+  assert(html.includes(readFileSync(join(root, "js/calendar-handoffs.js"), "utf8")));
   scripts.forEach(script => new Script(script));
   const window = {};
   runInNewContext(scripts[0], { window, Date });

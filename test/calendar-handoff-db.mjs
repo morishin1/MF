@@ -1,0 +1,77 @@
+// Exercise the production migration in a fresh, in-memory PostgreSQL instance.
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const db=new PGlite();
+const sql=await readFile(new URL("../supabase/migrations/20261203032319_calendar_team_handoffs.sql",import.meta.url),"utf8");
+await db.exec(`
+ create role anon; create role authenticated; create role service_role bypassrls;
+ create schema auth;
+ create function auth.uid() returns uuid language sql as 'select nullif(current_setting(''test.user'',true),'''')::uuid';
+ create table tenants(id uuid primary key);
+ create table gw_employees(id uuid primary key, tenant_id uuid references tenants, user_id uuid, display_name text, status text, left_on date);
+ create function gw_employee_id(uuid) returns uuid language sql as 'select id from public.gw_employees where tenant_id=$1 and user_id=auth.uid()';
+ create table gw_tasks(id uuid primary key default gen_random_uuid(), tenant_id uuid, assignee_id uuid, created_by uuid,
+  title text, category text, due_on date, status text default 'todo', updated_at timestamptz default now(),
+  is_template boolean default false, template_id uuid, occ_key text, focus_date date, focus_rank integer, accepted_at timestamptz,
+  done_condition text, purpose text, planned_starts_at timestamptz, planned_ends_at timestamptz, calendar_visibility text);
+ create table gw_task_events(tenant_id uuid,task_id uuid,kind text,actor_id uuid,actor_name text,detail jsonb);
+ create table gw_calendar_events(tenant_id uuid,employee_id uuid,starts_at timestamptz,ends_at timestamptz);
+ grant usage on schema auth to authenticated,service_role;
+ grant all on all tables in schema public to service_role;
+ grant select, update, insert on gw_tasks to authenticated; grant select on gw_employees to authenticated;
+`);
+await db.exec(sql);
+const q=async(s,args=[]) => (await db.query(s,args)).rows;
+const uid=()=>crypto.randomUUID();
+const tenant=uid(), second=uid();
+const [a,b,c,d,other]=Array.from({length:5},()=>({id:uid(),user:uid()}));
+await q("insert into tenants values ($1),($2)",[tenant,second]);
+for(const who of [a,b,c,d,other])await q("insert into gw_employees(id,tenant_id,user_id,display_name,status) values($1,$2,$3,'fixture',$4)",[who.id,who===other?second:tenant,who.user,who===d?"left":"active"]);
+await db.exec("set role service_role");
+const call=(actor,action,id,data={},op=uid())=>q("select gw_calendar_handoff($1,$2,$3,$4,$5,$6::jsonb)",[tenant,actor.user,action,id,op,JSON.stringify(data)]);
+const read=async id=>(await q("select *,updated_at::text as version from gw_tasks where id=$1",[id]))[0];
+const make=async()=>{const id=uid();await q("insert into gw_tasks(id,tenant_id,assignee_id,created_by,title,due_on) values($1,$2,$3,$4,'同じ件名','2099-03-03')",[id,tenant,a.id,a.user]);return read(id);};
+const request=(task,recipient,extra={})=>({task:task.id,expected:task.version,recipient:recipient.id,...extra});
+const task=await make();
+const id=uid(),op=uid();
+await call(a,"request",id,request(task,b),op);
+await call(a,"request",id,request(task,b),op);
+assert.equal((await read(task.id)).assignee_id,a.id);
+await assert.rejects(call(c,"accept",id,{revision:1}),/forbidden/);
+await assert.rejects(call(a,"request",uid(),request(task,c)),/unique/);
+await assert.rejects(call(a,"request",uid(),request(task,d)),/invalid_recipient/);
+await assert.rejects(call(a,"request",uid(),request(task,other)),/invalid_recipient/);
+await assert.rejects(call(a,"accept",id,{revision:1}),/forbidden/);
+const start="2099-03-01T00:00:00Z",end="2099-03-01T01:30:00Z";
+await call(b,"counter",id,{revision:1,startsAt:start,endsAt:end,note:"午後に変更"});
+assert.equal((await read(task.id)).assignee_id,a.id);
+await assert.rejects(call(b,"accept",id,{revision:2}),/forbidden/);
+await assert.rejects(call(a,"accept",id,{revision:1}),/conflict/);
+await q("insert into gw_calendar_events values($1,$2,$3,$4)",[tenant,b.id,start,end]);
+await assert.rejects(call(a,"accept",id,{revision:2}),/slot_unavailable/);
+assert.equal((await read(task.id)).assignee_id,a.id);
+await db.exec("delete from gw_calendar_events");
+const acceptOp=uid();
+await call(a,"accept",id,{revision:2},acceptOp);await call(a,"accept",id,{revision:2},acceptOp);
+let t=await read(task.id);assert.equal(t.assignee_id,b.id);assert.equal(t.title,"同じ件名");assert.equal(t.planned_starts_at.toISOString(),new Date(start).toISOString());
+assert.equal((await q("select * from gw_task_events where task_id=$1",[t.id])).length,3);
+const returnId=uid();
+await assert.rejects(call(b,"request",uid(),request(t,c,{kind:"return"})),/invalid_recipient/);
+await call(b,"request",returnId,request(t,a,{kind:"return",note:"依頼元で確認"}));
+await call(a,"accept",returnId,{revision:1});
+t=await read(task.id);assert.equal(t.assignee_id,a.id);assert.equal(t.planned_starts_at,null);assert.equal(Number(t.box_duration),5400000);assert.equal(t.box_visibility,"shared");
+const decline=uid();await call(a,"request",decline,request(t,c));await call(c,"decline",decline,{revision:1});assert.equal((await read(t.id)).assignee_id,a.id);
+const stale=uid();await call(a,"request",stale,request(t,c));await q("update gw_tasks set title='変更' where id=$1",[t.id]);
+await assert.rejects(call(c,"accept",stale,{revision:1}),/conflict/);await call(a,"cancel",stale,{revision:1});
+const dead=uid();t=await read(t.id);await call(a,"request",dead,request(t,b));await q("update gw_employees set status='left' where id=$1",[b.id]);
+await assert.rejects(call(b,"accept",dead,{revision:1}),/forbidden/);assert.equal((await read(t.id)).assignee_id,a.id);
+await assert.rejects(q("update gw_tasks set assignee_id=$1 where id=$2",[c.id,t.id]),/consent_required/);
+await q("select set_config('test.user',$1,false)",[a.user]);
+await db.exec("set role authenticated");
+await assert.rejects(q("select * from gw_task_handoffs"),/permission denied/);
+await assert.rejects(call(a,"accept",dead,{revision:1}),/permission denied/);
+await assert.rejects(q("update gw_tasks set assignee_id=$1 where id=$2",[c.id,t.id]),/consent_required/);
+await db.close();
+console.log("PASS handoff migration, consent, retry, version conflict, occupied slot, return, saved duration, tenant and permissions");

@@ -308,6 +308,13 @@
   .cal-overview>section,.cal-rail,.cal-rail-card { min-width:0; }
   .cal-rail { display:grid; gap:12px; }
   .cal-rail-card { padding:13px; background:#fff; border:1px solid var(--border); border-radius:11px; }
+  .cal-rail-card summary {cursor:pointer;font-weight:650;padding:2px 0 6px}
+  .work-row {display:grid;gap:4px;border-top:1px solid var(--border);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+  .work-actions {display:flex;gap:5px;flex-wrap:wrap}
+  .work-actions button,#person-rows button {font:inherit;border:1px solid var(--border);background:white;border-radius:5px;padding:3px 7px;cursor:pointer}
+  #person-rows {max-height:15rem;overflow:auto;display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .work-over {outline:3px solid #246dab!important;outline-offset:-3px;background-color:#e6f2ff!important}
+  .work-dragging [data-drop-day],.work-dragging #work-box,.work-dragging [data-person] {box-shadow:inset 0 0 0 1px #84a9cb}
   .cal-rail-card h2 { font-size:15px; margin:0 0 8px; }
   .cal-rail-card p { margin:6px 0; font-size:12px; }
   .cal-rail-card footer { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px; font-size:12px; }
@@ -404,6 +411,10 @@
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
     <aside class="cal-rail" aria-label="自分の業務">
+      <details class="cal-rail-card" id="work-box" open><summary>タスクBOX <span id="box-count"></span></summary><div id="box-rows"></div></details>
+      <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
+      <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
+      <p id="handoff-status" role="status"></p>
       <section class="cal-rail-card">
         <h2>今日の業務</h2>
         <div id="cal-work-today" aria-live="polite"><p class="muted">読み込み中…</p></div>
@@ -455,16 +466,20 @@
     </footer>
   </section>
 </div>
-<dialog id="assign-dialog" class="cal-form">
+<dialog id="assign-dialog" class="cal-form" aria-labelledby="assign-heading">
   <form id="assign-form" class="cal-form-fields">
-    <h2 id="assign-heading">仕事を割り振る</h2>
-    <label>タスク<select id="assign-source"><option value="">新規タスク</option></select></label>
-    <label>件名<input id="assign-title" required maxlength="200"></label>
-    <label>開始日<input id="assign-date" type="date" required></label>
-    <label>終了日<input id="assign-end-date" type="date" required></label>
-    <div class="cal-time-pair"><label>開始<input id="assign-start" type="time" required></label><label>終了<input id="assign-end" type="time" required></label></div>
+    <h2 id="assign-heading">仕事の受け渡し</h2>
+    <label id="assign-source-label">タスク<select id="assign-source"></select></label>
+    <label id="assign-title-label">件名<input id="assign-title" required maxlength="200"></label>
+    <label id="assign-person-label">相手<select id="assign-person"></select></label>
+    <label id="assign-due-label">業務の期限<input id="assign-due" type="date"></label>
+    <label id="assign-unscheduled-label"><input id="assign-unscheduled" type="checkbox"> 日時未定で依頼する</label>
+    <div id="assign-times"><label>開始（日本時間）<input id="assign-start" type="datetime-local"></label>
+    <label>終了（日本時間）<input id="assign-end" type="datetime-local"></label></div>
+    <label id="assign-note-label">引継事項・返却理由<input id="assign-note" maxlength="1000"></label>
+    <label id="assign-consent-label"><input id="assign-consent" type="checkbox"> 件名・本文・リンクを選んだ相手に共有できることを確認しました</label>
     <p id="assign-msg" role="status"></p>
-    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button type="submit" class="btn btn-primary">割り振る</button></div>
+    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button id="assign-submit" type="submit" class="btn btn-primary">依頼を送る</button></div>
   </form>
 </dialog>
 <dialog id="cal-edit" class="cal-form" hidden aria-labelledby="cal-formtitle">
@@ -490,6 +505,7 @@
     <details class="cal-optional"><summary>場所・メモ</summary><div id="f-place-wrap"><label for="f-place">場所</label><input id="f-place" maxlength="200"></div><label for="f-body">メモ</label><textarea id="f-body" rows="3" maxlength="2000"></textarea></details>
     <label id="f-complete-wrap" class="cal-form-check" hidden><input id="f-complete" type="checkbox">完了</label>
     <p id="cal-overlap" role="status" hidden></p>
+    <div id="work-edit-actions" class="work-actions"></div>
     <div class="cal-form-options" id="cal-form-options" hidden>
       <button type="button" class="btn btn-secondary btn-sm" onclick="addFromForm('event')">＋ 予定</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="addFromForm('task')">＋ タスク</button>
@@ -533,7 +549,8 @@
 </div>
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
-<script src="/js/calendar-team-board.js?v=20261202assign"></script>
+<script src="/js/calendar-team-board.js?v=20261203handoff"></script>
+<script src="/js/calendar-handoffs.js?v=20261203"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -612,8 +629,9 @@
   let taskPlanReady=true, todayWork=[], openRequests=[], railSerial=0, railBusy=false;
   async function loadRail(){
     if(isHomeEmbed) return;
+    const refreshHandoffs=handoffs.refresh();
     const sequence=++railSerial, today=todayKey(), tomorrow=dateKey(add(localDate(today),1));
-    const [schedule,tasks]=await Promise.allSettled([scheduleWork(today,tomorrow),API.listTasks("mine")]);
+    const [schedule,tasks]=await Promise.allSettled([scheduleWork(today,tomorrow),API.listTasks("mine"),refreshHandoffs]);
     if(sequence!==railSerial) return;
     if(schedule.status==="fulfilled" && schedule.value.eventsStatus!=="unavailable"){
       const payload=schedule.value;
@@ -797,7 +815,7 @@
     const axis='<div aria-hidden="true">'+hours.map(hour=>'<div class="cal-hour-label">'+pad(hour)+':00</div>').join("")+'</div>';
     const columns=days.map((day,index)=>{
       const rows=dayRows[index], slots=hours.map(hour=>
-        `<button class="cal-slot" type="button" aria-label="${esc(officeDayLabel(day)+" "+pad(hour)+":00に登録")}" onclick="selectDate('${day}',${hour})"></button>`);
+        `<button class="cal-slot" data-drop-day="${day}" data-drop-hour="${hour}" type="button" aria-label="${esc(officeDayLabel(day)+" "+pad(hour)+":00に登録")}" onclick="selectDate('${day}',${hour})"></button>`);
       const groups=[];
       let lastEnd=0, lanes=[];
       for(const item of rows){
@@ -824,7 +842,7 @@
     el("oc-month-heading").textContent=days.length===1?"今日のタイムライン":"週間スケジュール";
     el("cal-grid").innerHTML='<div class="cal-time-grid" data-days="'+days.length+'" style="--cal-days:'+days.length+'"><div class="cal-day-head"></div>'+heads.join("")+axis+columns.join("")+'</div>';
   }
-  function render(){header();CalendarTeamBoard.sync(employees,render,scope);el("cal-panel").hidden=scope==="team";if(view==="month")renderMonth();else if(view==="week")renderWeek();else renderDay();renderDayEvents();renderEventList();}
+  function render(){header();CalendarTeamBoard.sync(employees,render,scope);el("cal-panel").hidden=scope==="team";if(view==="month")renderMonth();else if(view==="week")renderWeek();else renderDay();renderDayEvents();renderEventList();handoffs.mark();}
   function selectDate(s,hour){
     if(busy||batchSaving||!/^\d{4}-\d{2}-\d{2}$/.test(s))return;
     selected=s;
@@ -834,54 +852,10 @@
     else openDayDrawer(s);
   }
 
-  let assignmentPerson=null, assignmentTasks=[], assignmentRequest=0;
-  async function startAssignment(date,person,slot){
-    const member=employees.find(row=>row.id===person);
-    if(!member)return;
-    const request=++assignmentRequest;
-    assignmentPerson=person;
-    assignmentTasks=[];
-    const form=el("assign-form"), source=el("assign-source");
-    form.reset();
-    source.replaceChildren(new Option("新規タスク",""));
-    el("assign-title").readOnly=false;
-    el("assign-heading").textContent=member.name+"さんに仕事を割り振る";
-    el("assign-date").value=date;el("assign-end-date").value=date;
-    const hour=slot==="pm"?13:slot==="evening"?18:9;
-    el("assign-start").value=pad(hour)+":00";
-    el("assign-end").value=pad(hour+1)+":00";
-    el("assign-msg").textContent="";
-    el("assign-dialog").showModal();
-    try{
-      const data=await API.listTasks("all");
-      if(request!==assignmentRequest)return;
-      assignmentTasks=(data.tasks||[]).filter(t=>t.byMe&&!t.is_template&&["todo","doing"].includes(t.status));
-      for(const t of assignmentTasks)source.add(new Option(t.title,t.id));
-    }catch{if(request===assignmentRequest)el("assign-msg").textContent="既存タスクを取得できません。新規登録は利用できます。";}
+  function startAssignment(date,person,slot){
+    if(person===myEmployeeId){scope="mine";selected=date;current=localDate(date);load().then(()=>openForm(null,slot==="pm"?13:slot==="evening"?18:9));return;}
+    handoffs.open({mode:"request",person,day:date,hour:slot==="pm"?13:slot==="evening"?18:9});
   }
-  el("assign-source").onchange=()=>{
-    const task=assignmentTasks.find(t=>t.id===el("assign-source").value);
-    el("assign-title").value=task?.title||"";
-    el("assign-title").readOnly=Boolean(task);
-  };
-  el("assign-form").onsubmit=async event=>{
-    event.preventDefault();
-    const form=event.currentTarget, day=el("assign-date").value;
-    const startsAt=at(day,el("assign-start").value), endsAt=at(el("assign-end-date").value,el("assign-end").value);
-    if(endsAt<=startsAt){el("assign-msg").textContent="終了を開始より後に設定してください。";return;}
-    if(form.inert)return;
-    form.inert=true;
-    const task=assignmentTasks.find(t=>t.id===el("assign-source").value);
-    const fields={assigneeId:assignmentPerson,calendarPlan:{startsAt,endsAt,visibility:"shared"}};
-    try{
-      if(task)await API.updateTask({...fields,id:task.id,expectedUpdatedAt:task.updated_at});
-      else await API.createTask({...fields,title:el("assign-title").value.trim(),category:"work"});
-      el("assign-dialog").close();
-      await load();notifyHomeSchedule();
-    }catch(error){el("assign-msg").textContent=error.hint||error.message;}
-    finally{form.inert=false;}
-  };
-  el("assign-dialog").oncancel=e=>{if(el("assign-form").inert)e.preventDefault();};
   function openTeamCell(s,p,eventId,slot){if(slot){startAssignment(s,p,slot);return;}selected=s;openDayDrawer(s,p,eventId);renderDayEvents();}
   const memoLinks=document.createElement("div");
   memoLinks.className="cal-memo-links";
@@ -968,7 +942,7 @@
     if(!item||busy||batchSaving)return;
     scope="mine";selected=todayKey();current=localDate(selected);
     const planned=[...events,...todayWork].find(row=>row.source==="task"&&row.id===item.id);
-    openForm(item.id,undefined,{item:planned||{...item,source:"task"},kind:"task"});
+    openForm(item.id,undefined,{item:{...item,...planned,needsAccept:true,source:"task"},kind:"task"});
     load();
   });
   let calPreviousFocus=null,calPreviousOverflow="";
@@ -1304,6 +1278,7 @@
     const entry=item||events.find(row=>row.id===id);
     if(id&&!entry)return;
     editing=entry||null;
+    handoffs.editActions(entry);
     const mode=kind||(entry?.source==="task"?"task":"event");
     if(mode==="task"&&!taskPlanReady){message("現在はタスクの実施日時を確認できません。",true);return;}
     const dialog=el("cal-edit"), locked=Boolean(entry?.source==="task"&&entry.byMe===false);
@@ -1333,6 +1308,7 @@
     el("f-quantity").disabled=!quantityAvailable;
     el("cal-quantity-note").textContent=quantityAvailable?"":"数字の保存は現在利用できません。";
     el("cal-save").disabled=false;
+    el("cal-save").textContent=entry?.needsAccept?"引き受けて予定に入れる":"保存";
     setFormKind(mode);
     dialog.hidden=false;
     if(!dialog.open)dialog.showModal();
@@ -1390,7 +1366,7 @@
     try{
       if(original){
         const change={id:original.id,expectedUpdatedAt:original.updated_at,...fields};
-        if(task)await API.updateTask(change);
+        if(task)await API.updateTask({...change,...(original.needsAccept&&{acceptAndPlan:true})});
         else await API.updateEvent(change);
       }else if(task)await API.createTask(fields);
       else await API.createEvent(fields);
@@ -1427,6 +1403,10 @@
       selected=requestedDate;
     }
   }
+  const handoffs=CalendarHandoffs.mount({el,esc,api:API,at,jstDay,hm,pad,
+    mine:()=>myEmployeeId,day:()=>selected,ownEvents:()=>scope==="mine"?events:[],
+    closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();},
+    embed:isHomeEmbed});
   // 初回データ取得より先に、ホーム指定の「全員・週」をボタンへ反映する。
   header();
   KPLayout.init({active:"schedule",roles:["member","admin","owner"]}).then(ctx=>{
