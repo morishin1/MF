@@ -138,6 +138,24 @@ await check("image metadata stays name/caption/size/key only (no image ID or URL
  payload.draft.sections=[{title:"",body:"",imageKey:"a0000000-0000-4000-8000-0000000000bb"}];
  assert.equal((await invoke("POST",{action:"save",payload})).statusCode,400);
 });
+await check("story answers persist and stale output cannot register",async()=>{
+ const model=globalThis.MarketingStory;
+ const answers={...model.blank(),theme:"AI研修",product:"実践講座",start:"試験講座を開催した"};
+ const generated=model.template(answers);
+ const payload=structuredClone(sample);
+ payload.draft.story={answers,word:generated.word,stale:true,mode:"template"};
+ const r=await invoke("POST",{action:"save",payload});
+ assert.equal(r.statusCode,200);
+ assert.deepEqual(r.body.item.payload.draft.story,payload.draft.story);
+ const bad=await invoke("POST",{action:"register",id:r.body.item.id,version:r.body.item.version,confirmed:true});
+ assert.equal(bad.statusCode,422);assert.equal(bad.body.error,"story_stale");
+ payload.draft.story.stale=false;
+ const saved=await invoke("POST",{action:"save",id:r.body.item.id,version:r.body.item.version,payload});
+ assert.equal(saved.statusCode,200);
+ assert.equal((await invoke("POST",{action:"register",id:saved.body.item.id,version:saved.body.item.version,confirmed:true})).statusCode,200);
+ payload.draft.story.answers.fake="not permitted";
+ assert.equal((await invoke("POST",{action:"save",payload})).statusCode,400);
+});
 console.log("Marketing PR save/register API: "+n+" security and lifecycle checks passed.");
 
 process.env.VERCEL_ENV="preview";

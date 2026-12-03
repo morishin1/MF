@@ -325,7 +325,7 @@ function renderProduction(parent){
   slug.oninput=()=>{production={...getProduction(),slug:slug.value.trim()};dirty();};label.append(slug);controls.append(label);
  }
  card.append(controls);
- if(values.outputs!=="lp")card.append(action("PR原稿を確認","mpr-secondary",()=>{state.stage="preview";render();}));
+ if(values.outputs!=="lp")card.append(action("PR原稿を確認","mpr-secondary",()=>{if(state.draft.story?.stale){state.error="ストーリーから原稿を作り直してください。";render();return;}state.stage="preview";render();}));
  if(values.outputs!=="press")card.append(action("LPを確認","mpr-secondary",async()=>{
   try{
    const {fromDraft,renderLP}=await import("./marketing-lp-template.js?v=20261203md1");
