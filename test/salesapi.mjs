@@ -523,7 +523,7 @@ await ok("送る前に専用URLを発行する。開き直しても同じURLを�
   assert.equal(l.body.companies[0].status, "untouched");
 });
 
-await ok("送信完了で履歴に残り、会社はアタック済・NEXTは「反応確認」3営業日後", async () => {
+await ok("送信完了で履歴に残り、会社はアタック済・NEXTはフォーム送信後の架電5営業日後", async () => {
   setup();
   const c = await newCompany();
   const { approach } = await sendAttack(c.id);
@@ -532,8 +532,8 @@ await ok("送信完了で履歴に残り、会社はアタック済・NEXTは「
   assert.match(approach.body, /営業文/);
   const co = db.rows.gw_sales_companies[0];
   assert.equal(co.status, "attacked");
-  assert.equal(co.next_action, "反応確認");
-  assert.equal(co.next_action_on, addBizDays(todayJst(), 3));
+  assert.equal(co.next_action, "フォーム送信後の架電");
+  assert.equal(co.next_action_on, addBizDays(todayJst(), 5));
   assert.ok(logged.some((l) => l.action === "sales.attack_sent"));
   const l = await list();
   assert.equal(l.body.companies[0].attackCount, 1);

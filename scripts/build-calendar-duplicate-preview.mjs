@@ -10,6 +10,8 @@ if (out === root) throw Error("Output must be a separate preview directory");
 const read = path => readFileSync(join(root, path), "utf8");
 const controller = read("js/calendar-duplicate.js");
 let html = read("calendar.html");
+// This downloadable demo keeps personal calendar preferences in memory only.
+html = html.replace(/<script data-calendar-preferences>[\s\S]*?<\/script>/, "");
 html = html.replace(/<link[^>]*>/g, "");
 html = html.replace("<title>カレンダー｜エイト</title>", "<title>カレンダー予定の複製｜確認用プレビュー</title>");
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
@@ -22,6 +24,7 @@ html = html.replace("元の予定は変更しません。新しい開始日ま�
 html = html.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/g, "$1（確認版では移動しません）");
 html = html.replace(/<script src="\/js\/api-client\.js[^\"]*"><\/script>\s*<script src="\/js\/layout(?:-marketing)?\.js[^\"]*"><\/script>/, `<script>${read("scripts/calendar-duplicate-preview-mock.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-team-board\.js[^\"]*"><\/script>/, `<script>${read("js/calendar-team-board.js")}</script>`);
+html = html.replace(/<script src="\/js\/calendar-handoffs\.js[^"]*"><\/script>/, () => `<script>${read("js/calendar-handoffs.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-quantity\.js[^\"]*"><\/script>/, `<script>${read("js/calendar-quantity.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-duplicate\.js[^\"]*"><\/script>/, `<script>${controller}</script>`);
 if (/<(?:script|link)[^>]*(?:src|href)=|\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/.test(html)) throw Error("Unexpected external resource or network call in preview");

@@ -1,18 +1,33 @@
 // All-member weekly/daily calendar. Only sanitized data returned by /api/schedule/team.
 (function(){
 "use strict";
-const state={query:"",department:"",person:""};
-let members=[],redraw=()=>{};
+const state={query:"",department:""};
+let members=[],redraw=()=>{},lastChoices="";
+let hiddenMembers=new Set(), storage=null, preferenceKey=null;
+function usePreferences(employeeId,store){
+  preferenceKey=employeeId?"gw.calendar.hidden-members."+employeeId:null;
+  storage=store;
+  hiddenMembers=new Set();
+  try{
+    const ids=preferenceKey&&JSON.parse(storage.getItem(preferenceKey));
+    if(Array.isArray(ids))hiddenMembers=new Set(ids.filter(id=>typeof id==="string"));
+  }catch{/* Keep the selection in memory if storage is unavailable. */}
+}
+function saveSelection(){
+  try{if(storage&&preferenceKey)storage.setItem(preferenceKey,JSON.stringify([...hiddenMembers]));}catch{}
+  redraw();
+}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jstDay=s=>new Date(new Date(s).getTime()+9*3600000).toISOString().slice(0,10);
 const hm=s=>new Date(new Date(s).getTime()+9*3600000).toISOString().slice(11,16);
 const time=e=>e.allDay?"終日":hm(e.startsAt)+"–"+hm(e.endsAt);
 const tone=id=>"ct-tone-"+(Math.max(0,members.findIndex(x=>x.id===id))%6);
-function visible(){
+function matching(){
   const q=state.query.toLocaleLowerCase("ja-JP");
   return members.filter(p=>(!state.department||p.department===state.department)&&
-    (!state.person||p.id===state.person)&&(!q||(p.name||"").toLocaleLowerCase("ja-JP").includes(q)));
+    (!q||(p.name||"").toLocaleLowerCase("ja-JP").includes(q)));
 }
+function visible(){return matching().filter(p=>!hiddenMembers.has(p.id));}
 function keep(e){return visible().some(p=>p.id===e.employeeId);}
 function sync(people,render,scope){
  members=people||[];redraw=render;
@@ -21,19 +36,31 @@ function sync(people,render,scope){
  if(scope!=="team")return;
  if(!root.dataset.ready){
    root.innerHTML='<label>メンバー検索<input id="ct-search" type="search" placeholder="氏名で検索"></label>'+
-   '<label>部署<select id="ct-department"></select></label><label>表示する人<select id="ct-person"></select></label>';
+   '<label>部署<select id="ct-department"></select></label>'+
+   '<details class="ct-members"><summary>表示メンバーを選択</summary><div class="ct-picker">'+
+   '<div class="ct-picker-actions"><button type="button" id="ct-show">すべて選択</button><button type="button" id="ct-hide">すべて外す</button></div>'+
+   '<div id="ct-members-list" role="group" aria-label="表示メンバー"></div></div></details>';
    root.querySelector("#ct-search").addEventListener("input",e=>{state.query=e.target.value;redraw();});
    root.querySelector("#ct-department").addEventListener("change",e=>{state.department=e.target.value;redraw();});
-   root.querySelector("#ct-person").addEventListener("change",e=>{state.person=e.target.value;redraw();});
+   root.querySelector("#ct-members-list").addEventListener("change",e=>{
+     const input=e.target;
+     if(!input.matches("[data-member-id]"))return;
+     if(input.checked)hiddenMembers.delete(input.dataset.memberId);else hiddenMembers.add(input.dataset.memberId);
+     saveSelection();
+   });
+   root.querySelector("#ct-show").addEventListener("click",()=>{for(const p of matching())hiddenMembers.delete(p.id);saveSelection();});
+   root.querySelector("#ct-hide").addEventListener("click",()=>{for(const p of matching())hiddenMembers.add(p.id);saveSelection();});
    root.dataset.ready="1";
  }
  const deps=[...new Set(members.map(p=>p.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
  if(state.department&&!deps.includes(state.department))state.department="";
- if(state.person&&!members.some(p=>p.id===state.person))state.person="";
- const dep=root.querySelector("#ct-department"),person=root.querySelector("#ct-person");
+ const dep=root.querySelector("#ct-department"),list=root.querySelector("#ct-members-list");
  dep.innerHTML='<option value="">すべての部署</option>'+deps.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join("");
- person.innerHTML='<option value="">全員を表示</option>'+members.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||"社員")+'</option>').join("");
- dep.value=state.department;person.value=state.person;root.querySelector("#ct-search").value=state.query;
+ const choices=matching().map(p=>'<label><input type="checkbox" data-member-id="'+esc(p.id)+'"><span>'+esc(p.name||"社員")+
+   (p.department?' <small>'+esc(p.department)+'</small>':'')+'</span></label>').join("")||'<p>該当するメンバーはいません。</p>';
+ if(choices!==lastChoices){list.innerHTML=choices;lastChoices=choices;}
+ for(const input of list.querySelectorAll("[data-member-id]"))input.checked=!hiddenMembers.has(input.dataset.memberId);
+ dep.value=state.department;root.querySelector("#ct-search").value=state.query;
  note.textContent="表示："+visible().length+"名／"+members.length+"名。時間と件名をカレンダー上で比較できます。予定を押すと詳細へ。『予定なし』は休暇・休日を意味しません（私用・本文メモは非公開）。";
 }
 function eventsOf(day,p,list,slot){
@@ -54,12 +81,12 @@ function cell(day,p,list,slot){
     '<b>'+esc(time(e))+'</b><span>'+esc(e.title||"業務予定")+'</span>'+(e.location?'<small>場所：'+esc(e.location)+'</small>':"")+'</button>';
  }
  if(rows.length>max)html+='<button type="button" class="ct-more" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'">+'+(rows.length-max)+'件を見る</button>';
- html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'" data-ct-slot="'+(slot||"am")+'">＋ 割り振る</button>';
+ html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'" data-ct-slot="'+(slot||"am")+'">＋ 仕事を依頼</button>';
  return html+'</div>';
 }
 function render(mode,opt){
  const selected=visible(),dates=opt.dates||[],parts=[["am","午前 ～12時"],["pm","午後 12～18時"],["evening","夕方以降 18時～"]];
- if(!selected.length){opt.root.innerHTML='<p class="muted">該当するメンバーはいません。絞り込みを変更してください。</p>';return;}
+ if(!selected.length){opt.root.innerHTML='<p class="muted">'+(matching().length?'「表示メンバーを選択」で表示したい人にチェックを入れてください。':'該当するメンバーはいません。絞り込みを変更してください。')+'</p>';return;}
  let html='<div class="ct-scroll"><div class="ct-board '+(mode==="week"?"ct-week":"ct-day")+'" role="table" aria-label="メンバー別業務予定">'+
    '<div class="ct-head">メンバー</div>'+
    (mode==="week"?dates.map(d=>'<div class="ct-head">'+esc(opt.dayLabel(d))+'</div>'):parts.map(p=>'<div class="ct-head">'+p[1]+'</div>')).join("");
@@ -70,5 +97,5 @@ function render(mode,opt){
  opt.root.innerHTML=html+'</div></div>';
  opt.root.querySelectorAll("[data-ct-date]").forEach(b=>b.addEventListener("click",()=>opt.open(b.dataset.ctDate,b.dataset.ctPerson,b.dataset.ctEvent||null,b.dataset.ctSlot)));
 }
-window.CalendarTeamBoard={sync,keep,render};
+window.CalendarTeamBoard={sync,keep,render,usePreferences};
 })();
