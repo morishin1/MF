@@ -148,8 +148,8 @@
       "hash": "e215df761d7e21d2"
     },
     "js/layout.js": {
-      "version": "20261201calendar",
-      "hash": "340cb92c5d20bb41"
+      "version": "20261203phones",
+      "hash": "1ef5c126fd1d10d3"
     },
     "js/layout-marketing.js": {
       "version": "20261201calendar",
@@ -294,6 +294,10 @@
     "js/calendar-team-board.js": {
       "version": "20261203handoff",
       "hash": "50f8b4972d4420ed"
+    },
+    "js/company-phones.js": {
+      "version": "20261203contracts",
+      "hash": "e13233c439af45f4"
     },
     "js/calendar-handoffs.js": {
       "version": "20261203",

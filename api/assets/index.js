@@ -7,7 +7,9 @@
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
-import { userClient } from "../../lib/supabase.js";
+import { admin, userClient } from "../../lib/supabase.js";
+import { requireMfa } from "../../lib/mfa.js";
+import { isLeftEmployee } from "../../lib/left-gate.js";
 
 const KINDS = ["pc", "phone", "account", "key", "other"];
 const STATUSES = ["in_stock", "assigned", "returned", "disposed"];
@@ -17,11 +19,16 @@ const FIELDS =
 const WITH_NAMES = `${FIELDS}, assignee:gw_employees(id, display_name, department)`;
 
 export default async function handler(req, res) {
+  const phoneDirectory = req.method === "GET"
+    && new URL(req.url, "http://localhost").searchParams.get("view") === "company-phones";
+  if (phoneDirectory) res.setHeader("Cache-Control", "private, no-store");
+
   const user = await requireUser(req, res);
   if (!user) return;
 
   const ctx = await gwContext(user.id);
   if (!ctx.tenantId) return json(res, 403, { error: "no_membership" });
+  if (phoneDirectory) return listCompanyPhones(req, res, user, ctx);
 
   const sb = userClient(req);
 
@@ -60,13 +67,13 @@ export default async function handler(req, res) {
     const row = normalize(body, { partial: true });
     if (row.error) return json(res, 400, row);
 
-    const { data, error } = await sb
+    let update = sb
       .from("gw_assets")
       .update({ ...row.value, updated_at: new Date().toISOString() })
       .eq("id", body.id)
-      .eq("tenant_id", ctx.tenantId)
-      .select(WITH_NAMES)
-      .maybeSingle();
+      .eq("tenant_id", ctx.tenantId);
+    if (body.phoneContract !== undefined) update = update.eq("kind", "phone");
+    const { data, error } = await update.select(WITH_NAMES).maybeSingle();
     if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_update_failed", detail: error.message });
     if (!data) return json(res, 404, { error: "asset_not_found" });
     return json(res, 200, { asset: data });
@@ -91,6 +98,44 @@ export default async function handler(req, res) {
   return methodNotAllowed(res, ["GET", "POST", "PATCH", "DELETE"]);
 }
 
+async function listCompanyPhones(req, res, user, ctx) {
+  if (!["active", "leaving"].includes(ctx.employee?.status)
+      || ctx.roles.some((role) => ["labor_advisor", "tax_advisor"].includes(role))) {
+    return json(res, 403, { error: "forbidden", hint: "在籍中の社内メンバーが利用できます。" });
+  }
+  if (!(await requireMfa(req, res, ctx, user))) return;
+
+  // 同じ会社の携帯について、連絡先と回線契約の項目だけを返す。
+  const canManage = canManageHr(ctx);
+  let query = admin().from("gw_assets")
+    .select("id, name, identifier, status, phone_contract, assignee:gw_employees(id, tenant_id, display_name, status, left_on)")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("kind", "phone")
+    .not("identifier", "is", null);
+  query = canManage ? query.neq("status", "disposed") : query.eq("status", "assigned");
+  const { data, error } = await query.order("identifier").order("id").limit(500);
+  if (error) return json(res, 500, { error: "db_query_failed", hint: "社内携帯の一覧を取得できませんでした。" });
+
+  const phones = [];
+  for (const row of data || []) {
+    // 同じ台帳で管理するシリアル番号は、通話できる番号の一覧から外す。
+    const digits = row.identifier.normalize("NFKC").replace(/[-\s]/g, "");
+    const parts = /^(0[6789]0)(\d{4})(\d{4})$/.exec(digits);
+    if (!parts) continue;
+    const assignee = row.assignee?.tenant_id === ctx.tenantId ? row.assignee : null;
+    if (!canManage && (!assignee || !["active", "leaving"].includes(assignee.status) || isLeftEmployee(assignee))) continue;
+    phones.push({
+      id: row.id,
+      number: parts.slice(1).join("-"),
+      model: row.name === "社内携帯" ? null : row.name,
+      assigneeName: assignee?.display_name || null,
+      contract: normalizePhoneContract(row.phone_contract).value ?? null,
+      ...(canManage ? { assigneeId: assignee?.id || null, status: row.status } : {}),
+    });
+  }
+  return json(res, 200, { phones, canManage });
+}
+
 function normalize(body, { partial = false } = {}) {
   const v = {};
   const has = (k) => body[k] !== undefined;
@@ -105,6 +150,14 @@ function normalize(body, { partial = false } = {}) {
     if (!KINDS.includes(body.kind)) return { error: "invalid_kind", detail: KINDS.join(", ") };
     v.kind = body.kind;
   }
+  if (has("phoneContract")) {
+    if ((!partial || has("kind")) && body.kind !== "phone") {
+      return { error: "invalid_kind", hint: "回線契約は社内携帯に登録できます。" };
+    }
+    const contract = normalizePhoneContract(body.phoneContract);
+    if (contract.error) return contract;
+    v.phone_contract = contract.value;
+  }
   if (has("status")) {
     if (!STATUSES.includes(body.status)) return { error: "invalid_status", detail: STATUSES.join(", ") };
     v.status = body.status;
@@ -117,4 +170,38 @@ function normalize(body, { partial = false } = {}) {
     if (!body.assignedTo && !has("returnedOn")) v.returned_on = new Date().toISOString().slice(0, 10);
   }
   return { value: v };
+}
+
+function normalizePhoneContract(input) {
+  if (input == null) return { value: null };
+  const invalid = (hint) => ({ error: "invalid_phone_contract", hint });
+  if (typeof input !== "object" || Array.isArray(input)) return invalid("契約情報の形式を確認してください。");
+
+  const { carrier = "", plan = "", services = [], startsOn = "", endsOn = "",
+    invoiceMonth = "", elapsedMonths = null } = input;
+  if (typeof carrier !== "string" || carrier.length > 80 || typeof plan !== "string" || plan.length > 200
+      || !Array.isArray(services) || services.length > 20
+      || services.some((service) => typeof service !== "string" || service.length > 100)) {
+    return invalid("通信会社・プラン・契約の内訳の長さを確認してください。");
+  }
+
+  const validDay = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  if (![startsOn, endsOn].every((day) => day === "" || validDay(day))) {
+    return invalid("契約開始日と満了日を確認してください。");
+  }
+  if (startsOn && endsOn && startsOn > endsOn) return invalid("満了日は開始日以降にしてください。");
+  if (invoiceMonth !== "" && (typeof invoiceMonth !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(invoiceMonth))) {
+    return invalid("請求書の利用月を確認してください。");
+  }
+  if (elapsedMonths !== null && (!invoiceMonth || !Number.isSafeInteger(elapsedMonths) || elapsedMonths < 0)) {
+    return invalid("請求書の利用月と経過月数を入力してください。");
+  }
+
+  const value = {
+    carrier: carrier.trim(), plan: plan.trim(), services: services.map((service) => service.trim()).filter(Boolean),
+    startsOn, endsOn, invoiceMonth, elapsedMonths,
+  };
+  if (!(value.carrier || value.plan || value.services.length || startsOn || endsOn || invoiceMonth)) return { value: null };
+  return { value };
 }
