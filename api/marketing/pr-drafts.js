@@ -6,6 +6,8 @@ import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
 import {productionSettings} from "../../js/marketing-lp-sites.js";
+import "../../js/marketing-story.js";
+const Story=globalThis.MarketingStory;
 const TABLE="gw_marketing_pr_drafts",SQL="db/proposal_marketing_pr_drafts.sql";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS=new Set(["service","product","event","campaign","partnership","research","corporate","other"]);
@@ -63,6 +65,7 @@ function sanitize(raw){
  }else d.images=[];
  if(!validPRImageKeys(d.images))return null;
  d.sections=sanitizePRSections(src.sections,d.images);if(d.sections===null)return null;
+ if(src.story!==undefined){d.story=Story.sanitizeStory(src.story);if(!d.story)return null;}
  const override=raw.body_override==null?"":asText(raw.body_override,20000);
  if(override===null)return null;
  const media=raw.media&&typeof raw.media==="object"&&!Array.isArray(raw.media)?raw.media:{};
@@ -87,6 +90,7 @@ function secureUrl(value){
 }
 function validateRegistration(p){
  const d=p.draft,missing=[];
+ if(d.story?.stale)return {error:"story_stale",hint:"ストーリーから原稿を作り直して保存してください。"};
  if(!d.title.trim())missing.push("タイトル");
  if(!d.summary.trim())missing.push("概要");
  if(!d.company.trim())missing.push("会社・団体名");
@@ -140,6 +144,10 @@ export default async function handler(req,res){
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
  const body=await readJson(req);
+ if(body?.action==="story_generate"||body?.action==="story_extract"){
+  const result=await (await import("../../lib/marketing-story-ai.js")).storyAI(body);
+  return json(res,result.status,result.body);
+ }
  // List metadata never publishes or deletes a PR/LP.
  if(body?.action==="list_metadata"){
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||
