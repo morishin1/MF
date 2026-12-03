@@ -70,6 +70,7 @@ async function choose(item,id=null,extra=false){
  busy=true;render();
  try{
   lpState=await API.api("/api/marketing/lps?"+new URLSearchParams({pr:item.id,site:$("site").value,...(id?{id}:{}),...(extra?{new:"1"}:{})}));
+  if(lpState.item?.uploaded){location.replace("/marketing/uploaded-lp.html?"+new URLSearchParams({pr:item.id,id:lpState.item.id}));return;}
   if(lpState?.item?.draft){setForm(lpState.item.draft);$("site").value=lpState.item.site;$("slug").value=lpState.item.slug;}
  }catch(e){lpState=null;$("error").textContent="LP保存先を取得できません。HTML出力は利用できます。";}
  finally{busy=false;render();}

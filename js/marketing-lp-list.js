@@ -17,7 +17,7 @@ export function mountList(root){
    for(const row of result.items){
     const box=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("span"),link=document.createElement("a");
     box.className="mk-item";title.textContent=row.title||"無題";detail.textContent=[sites[row.site]?.name,states[row.state],row.hasChanges?"下書き更新あり":"",row.updatedAt?.slice(0,10)].filter(Boolean).join(" ／ ");
-    link.href="lp.html?"+new URLSearchParams({pr:row.pr,id:row.id});link.textContent="編集・確認";
+    link.href=(row.uploaded?"uploaded-lp.html?":"lp.html?")+new URLSearchParams({pr:row.pr,id:row.id});link.textContent="編集・確認";
     if(row.state==="draft"&&result.canSave){
      const check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label",(row.title||"無題")+"を選択");
      check.onchange=()=>{if(check.checked)selected.set(row.id,row);else selected.delete(row.id);$("review").hidden=!selected.size;};box.append(check);

@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="../css/marketing-pr-compact.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-word-import.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261204story1">
+<link rel="stylesheet" href="../css/marketing-file-manager.css?v=20261204files1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -155,7 +156,7 @@
       <h1 class="of-title">マーケティング</h1>
       
     </div>
-    <div class="mkt-step-links"><button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ 新規企画</button></div>
+    <div class="mkt-step-links"><button type="button" class="of-btn sec" data-marketing-step="pr" data-new-original="true">企画を作る</button><button type="button" class="of-btn" id="marketing-upload-top" disabled>＋ ファイルをアップロード</button></div>
   </div>
 
   <details class="mkcs-usage"><summary>連携状況・運用上の注意</summary><div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div><p>下書き保存・社内本登録は実データに保存されます。社内本登録はPR TIMESやSNSへの公開ではありません。効果計測は別途接続が必要です。</p></details>
@@ -173,7 +174,7 @@
     <form id="lp-list-form" class="mkt-step-links"><label>状態 <select id="lp-list-filter"><option value="">すべて</option><option value="draft">下書き</option><option value="review">確認待ち</option><option value="live">公開済み</option><option value="stopped">公開停止</option><option value="failed">確認失敗</option></select></label>
     <label>事業 <select id="lp-list-site"><option value="">すべて</option></select></label>
     <label>LP名 <input type="search" id="lp-list-search" maxlength="120"></label><button class="of-btn sec">検索</button>
-    <button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button><a href="lp.html">保存済み原稿から作成</a></form>
+    <button type="button" class="of-btn" id="marketing-upload-lp" disabled>＋ HTMLをアップロード</button><a href="lp.html">企画からLPを作成</a></form>
     <p id="lp-list-status" role="status"></p><button type="button" id="lp-list-review" class="of-btn sec" hidden>選択した下書きを確認待ちにする</button><p id="lp-list-result" role="status"></p><div id="lp-list-rows"></div><button type="button" id="lp-list-prev" hidden>前へ</button><button type="button" id="lp-list-more" hidden>次へ</button>
   </section>
   <section class="mkt-primary-panel" id="mkt-panel-dashboard" role="tabpanel" aria-labelledby="mkt-tab-dashboard">
@@ -202,10 +203,11 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-list" role="tabpanel" aria-labelledby="mkt-tab-list" hidden>
     <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR一覧</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-resume-pr" data-marketing-step="pr">企画編集</button></div></div>
+    <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
+  <details id="pr-original-details"><summary>過去の制作記録（参照）</summary>
     <div id="prodCategoryTabs" class="mkt-site-tabs" role="tablist" aria-label="コンテンツの種類"></div>
     <div id="siteArticleActions" class="mkt-step-links" aria-live="polite"></div>
-    <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
-  <details id="pr-original-details" open><summary>サイト原本・制作予定の詳細</summary><section id="pane-production" aria-label="原稿・制作予定の一覧">
+    <section id="pane-production" aria-label="原稿・制作予定の一覧">
     <div id="prodSiteTabs" class="mkt-site-tabs" role="tablist" aria-label="サイト記事・制作予定のサイト"></div>
     <details class="mkt-list-sources"><summary>取得元・表示範囲を確認</summary>
       <p class="mk-note">自社サイト記事は下書き・公開予定・直近30日の公開分（取得上限500件）、制作予定は最新300件です。未接続・権限なしの原本は含みません。</p>
@@ -298,9 +300,11 @@
 <script src="../js/marketing-word-import.js?v=20261203md1"></script>
 <script src="../js/marketing-word-import-ui.js?v=20261203md1"></script>
 <script src="../js/marketing-image-preview.js?v=20261114portal2"></script>
-<script src="../js/marketing-simple-pr-list.js?v=20261204story1"></script>
+<script src="../js/marketing-html-upload.js?v=20261204files1"></script>
+<script src="../js/marketing-file-manager.js?v=20261204files1"></script>
+<script src="../js/marketing-simple-pr-list.js?v=20261204files1"></script>
 <script src="../js/marketing-story.js?v=20261204story1"></script>
-<script src="../js/marketing-handoff-composer.js?v=20261204story1"></script>
+<script src="../js/marketing-handoff-composer.js?v=20261204files1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
 <script src="../js/marketing-pr-list.js?v=20261204story1"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
@@ -382,7 +386,7 @@
     for(const pane of document.querySelectorAll('.mkt-primary-panel')) {
       pane.hidden=pane.id!=='mkt-panel-'+step;
     }
-    if(step==="lp")import("../js/marketing-lp-list.js?v=20261203md1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
+    if(step==="lp")import("../js/marketing-lp-list.js?v=20261204files1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
     if(step==="list") S.tab="production";
     if(updateUrl)setUrl(true);
     const activeTab=el("mkt-tab-"+(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step));
@@ -942,10 +946,10 @@
   }
   function renderProd() {
     el("prodCategoryTabs").innerHTML = PRList.categories.map(([key,label,icon]) => `<button type="button" role="tab" id="content-type-${key}" aria-controls="pane-production savedPrList" aria-selected="${S.listCategory===key}" tabindex="${S.listCategory===key?0:-1}" data-category="${key}"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${esc(label)}</button>`).join("");
-    el("savedPrList").hidden = !["all","pr"].includes(S.listCategory);
+    el("savedPrList").hidden = false;
     window.MarketingHandoffComposer.setProduction?.(S.prod,S.prodErr,S.listSite);
     const details=el("pr-original-details");
-    if(details && details.dataset.category!==S.listCategory){details.open=S.listCategory!=="pr";details.dataset.category=S.listCategory;}
+    if(details && details.dataset.category!==S.listCategory){details.dataset.category=S.listCategory;}
     const articleKind = S.listCategory === "news" ? "お知らせ" : S.listCategory === "column" ? "エイトコラム" : null;
     el("siteArticleActions").replaceChildren();
     if(articleKind){
