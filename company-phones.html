@@ -20,11 +20,26 @@
     .phone-search { flex:1 1 220px; max-width:440px; }
     .phone-table.kp-items { min-width:0; }
     .phone-table th[scope="col"] { white-space:nowrap; }
+    .phone-table td { vertical-align:top; }
+    .phone-table .phone-detail { display:block; margin-top:3px; color:var(--muted); line-height:1.45; }
     .phone-number { white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .phone-dialog { box-sizing:border-box; width:min(420px, calc(100% - 24px)); padding:22px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--surface, #fff); }
+    .phone-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height:calc(100dvh - 32px); padding:22px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--surface, #fff); }
     .phone-dialog::backdrop { background:#0f172a66; }
     .phone-fields { display:grid; gap:12px; }
+    .phone-pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap:12px; }
+    .phone-contract-fields { margin:0; padding:12px; min-inline-size:0; border:1px solid var(--line); border-radius:8px; }
+    .phone-contract-fields legend { font-weight:700; }
+    .phone-contract-fields textarea { min-height:70px; resize:vertical; }
     .phone-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    @media (max-width: 640px) {
+      .phone-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      .phone-table tbody, .phone-table tbody td { display:block; }
+      .phone-table tbody tr { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:6px 10px; border-bottom:1px solid var(--line); padding:9px 0; }
+      .phone-table tbody td { padding:0; border:0; }
+      .phone-table .phone-contract-cell { grid-column:1 / -1; }
+      .phone-table .phone-contract-cell::before { display:block; content:attr(data-label); font-weight:700; color:var(--muted); margin-bottom:2px; }
+      .phone-table tbody td:last-child:has(button) { grid-column:2; }
+    }
   </style>
   <script>
     try {
@@ -42,7 +57,7 @@
     <div class="phone-toolbar">
       <div class="phone-search">
         <label for="phone-search">検索</label>
-        <input id="phone-search" type="search" placeholder="使用者・電話番号・機種で検索" disabled>
+        <input id="phone-search" type="search" placeholder="使用者・番号・機種・プランで検索" disabled>
       </div>
       <button id="phone-add" class="btn btn-primary" type="button" hidden>携帯を追加</button>
     </div>
@@ -68,6 +83,43 @@
         <label for="phone-model">機種（任意）</label>
         <input id="phone-model" type="text" maxlength="100">
       </div>
+      <fieldset class="phone-fields phone-contract-fields">
+        <legend>回線契約</legend>
+        <div class="phone-pair">
+          <div>
+            <label for="phone-carrier">通信会社</label>
+            <input id="phone-carrier" type="text" maxlength="80">
+          </div>
+          <div>
+            <label for="phone-plan">料金プラン</label>
+            <input id="phone-plan" type="text" maxlength="200">
+          </div>
+        </div>
+        <div>
+          <label for="phone-services">オプション・端末契約（1行に1項目）</label>
+          <textarea id="phone-services" rows="3" maxlength="2000"></textarea>
+        </div>
+        <div class="phone-pair">
+          <div>
+            <label for="phone-contract-start">契約開始日</label>
+            <input id="phone-contract-start" type="date">
+          </div>
+          <div>
+            <label for="phone-contract-end">契約満了日</label>
+            <input id="phone-contract-end" type="date">
+          </div>
+        </div>
+        <div class="phone-pair">
+          <div>
+            <label for="phone-invoice-month">請求書の利用月</label>
+            <input id="phone-invoice-month" type="month">
+          </div>
+          <div>
+            <label for="phone-elapsed-months">請求書記載の経過月数</label>
+            <input id="phone-elapsed-months" type="number" min="0" step="1">
+          </div>
+        </div>
+      </fieldset>
       <div id="phone-form-error" class="err-text" role="alert"></div>
     </div>
     <div class="phone-actions">
@@ -80,6 +132,6 @@
 <script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
 <script src="js/layout.js?v=20261203phones"></script>
-<script src="js/company-phones.js?v=20261203phones"></script>
+<script src="js/company-phones.js?v=20261203contracts"></script>
 </body>
 </html>
