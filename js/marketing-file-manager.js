@@ -27,7 +27,7 @@ function open({item=null,links=[],onSaved=()=>{}}={}){
  if(document.querySelector(".mf-file-dialog"))return;
  const dialog=el("dialog",undefined,"mf-file-dialog"),box=el("div",undefined,"mf-file-body");
  const head=el("div",undefined,"mf-file-head"),h=el("h2",item?"ファイル管理":"ファイルをアップロード");
- let busy=false,record=item,requestId=crypto.randomUUID(),uploadedLP=null,htmlDone=false,wordDone=false,changed=false;
+ let busy=false,record=item,requestId=crypto.randomUUID(),uploadedLP=null,htmlDone=false,wordDone=false,changed=false,pendingHtml=null,pendingWord=null;
  const close=()=>{if(busy)return;dialog.close();};
  head.append(h,button("閉じる ×",close));
  const title=el("input");title.maxLength=120;title.value=item?.payload?.draft?.title||"";title.placeholder="企画・PRタイトル";title.readOnly=!!item;
@@ -43,8 +43,8 @@ function open({item=null,links=[],onSaved=()=>{}}={}){
  const selectedLP=()=>links.find(x=>x.id===replace.value);
  const setSlug=()=>{const lp=selectedLP();slug.value=lp?.slug||"lp-"+requestId;slug.readOnly=!!lp;};
  setSlug();replace.onchange=setSlug;
- html.onchange=async()=>{htmlDone=false;uploadedLP=null;frame.hidden=true;detail.textContent="";const f=html.files[0];if(!f)return;if(f.size>H.MAX_BYTES){detail.textContent="10MB以内のHTMLを選んでください。";return;}const text=await f.text();if(!item&&!title.value)title.value=H.titleFromHtml(text,f.name);const issues=H.warnings(text);detail.textContent=f.name+"（"+(f.size/1000000).toFixed(2)+"MB）"+(issues.length?"／"+issues.join(" "):"");H.frameHtml(frame,text);frame.hidden=false;};
- word.onchange=()=>{wordDone=false;if(!item&&!title.value&&word.files[0])title.value=word.files[0].name.replace(/\.docx$/i,"").slice(0,120);};
+ html.onchange=async()=>{htmlDone=false;pendingHtml=null;uploadedLP=null;frame.hidden=true;detail.textContent="";const f=html.files[0];if(!f)return;if(f.size>H.MAX_BYTES){detail.textContent="10MB以内のHTMLを選んでください。";return;}const text=await f.text();if(!item&&!title.value)title.value=H.titleFromHtml(text,f.name);const issues=H.warnings(text);detail.textContent=f.name+"（"+(f.size/1000000).toFixed(2)+"MB）"+(issues.length?"／"+issues.join(" "):"");H.frameHtml(frame,text);frame.hidden=false;};
+ word.onchange=()=>{wordDone=false;pendingWord=null;if(!item&&!title.value&&word.files[0])title.value=word.files[0].name.replace(/\.docx$/i,"").slice(0,120);};
  const save=button("登録する",async()=>{
   if(busy)return;
   const hf=html.files[0],wf=word.files[0],recordPress=!!date.value||!!prUrl.value;
@@ -58,14 +58,14 @@ function open({item=null,links=[],onSaved=()=>{}}={}){
   status.textContent="保存中…";
   try{
    if(!record){const r=await post("/api/marketing/pr-drafts",{action:"save",requestId,payload:{draft:{kind:"service",title:title.value.trim(),company:"株式会社エイト",features:[],images:[]},body_override:"",media:{},production:{outputs:"both",site_id:"corp",slug:"",template:"service",cta:""}}});record=r.item;changed=true;title.readOnly=true;}
-   if(hf&&!htmlDone){const prepared=await signedUpload(record.id,"html",hf),lp=selectedLP();const r=await files({...prepared,title:title.value.trim(),slug:slug.value,...(lp?{lp:lp.id,lpVersion:lp.version}:{})});uploadedLP=r.lp;htmlDone=true;changed=true;}
-   if(wf&&!wordDone){const prepared=await signedUpload(record.id,"word",wf);const r=await files({...prepared,version:record.version});record=r.item;wordDone=true;changed=true;}
+   if(hf&&!htmlDone){const prepared=pendingHtml||(pendingHtml=await signedUpload(record.id,"html",hf)),lp=selectedLP();const r=await files({...prepared,title:title.value.trim(),slug:slug.value,...(lp?{lp:lp.id,lpVersion:lp.version}:{})});uploadedLP=r.lp;htmlDone=true;changed=true;}
+   if(wf&&!wordDone){const prepared=pendingWord||(pendingWord=await signedUpload(record.id,"word",wf));const r=await files({...prepared,version:record.version});record=r.item;wordDone=true;changed=true;}
    if(recordPress&&(record.payload?.press_record?.date!==date.value||record.payload?.press_record?.url!==prUrl.value)){const r=await files({action:"record_press",pr:record.id,version:record.version,date:date.value,url:prUrl.value,confirmed:true});record=r.item;changed=true;}
    status.textContent="登録しました。HTMLは下書きとして保存され、一般公開は行っていません。";
    if(uploadedLP){const a=el("a","LPの公開設定・確認");a.href="/marketing/uploaded-lp.html?"+new URLSearchParams({pr:record.id,id:uploadedLP.id});status.append("　",a);}
    save.hidden=true;
   }catch(e){status.textContent=error(e)+"　保存できた項目は保持しました。再試行できます。";}
-  finally{busy=false;save.disabled=false;for(const input of [html,word,title,slug,replace,date,prUrl])input.disabled=false;}
+  finally{busy=false;save.disabled=false;for(const input of [html,word,title,slug,replace,date,prUrl])input.disabled=false;if(htmlDone){html.disabled=true;replace.disabled=true;slug.disabled=true;}if(wordDone)word.disabled=true;}
  },true);
  box.append(head,el("p","ローカルで作ったHTML・Wordをそのまま保存します。どちらか一方でも登録できます。","mf-file-note"),label("企画タイトル",title),label("LP（HTML）",html),label("LP登録先",replace),label("URL用ページ名（8grp.co.jp/lp/）",slug),detail,frame,label("Word原稿（.docx）",word),label("PR配信日（任意）",date),label("PR TIMES URL（任意）",prUrl),status,save);
  if(item?.payload?.file_assets?.word)box.insertBefore(button("登録済みWordをダウンロード",()=>downloadWord(item).catch(e=>status.textContent=error(e))),date.parentElement);

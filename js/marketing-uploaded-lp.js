@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),pr=q.get("pr"),id=q.get("id");
 const H=window.MarketingHTMLUpload,M=window.MarketingFileManager;
-let state=null,viewed=false,busy=false;
+let state=null,viewed=false,busy=false,notice="";
 const err=e=>e?.body?.hint||e?.message||"処理できませんでした。";
 const status=text=>$("status").textContent=text;
 function draw(){
@@ -16,7 +16,7 @@ function draw(){
  $("verify").disabled=busy||!state.canUnpublish||!["verifying","failed","stopping","stop_failed"].includes(row.state);
  $("public").hidden=!row.url;if(row.url)$("public").href=row.url;
  $("download").disabled=busy||!row.uploaded;
- status((row.url?"公開URL確認済み":row.publishedAt?"公開確認待ち":row.state==="stopped"?"公開停止":"下書き")+"　"+(state.reason||""));
+ status(notice||((row.url?"公開URL確認済み":row.publishedAt?"公開確認待ち":row.state==="stopped"?"公開停止":"下書き")+"　"+(state.reason||"")));
 }
 async function get(){
  state=await API.api("/api/marketing/lps?"+new URLSearchParams({pr,id}));
@@ -28,9 +28,9 @@ async function get(){
 }
 async function write(action){
  if(busy||!state?.item||action==="publish"&&$("publish").disabled||!window.confirm(action==="publish"?"この保存版を一般公開しますか？":action==="unpublish"?"公開を停止しますか？":"公開状態を再確認しますか？"))return;
- busy=true;draw();
+ busy=true;notice="";draw();
  try{const row=state.item;state=await API.api("/api/marketing/lps",{method:"POST",body:{action,pr,id,site:row.site,slug:row.slug,version:row.version,confirmed:true}});$("approved").checked=false;}
- catch(e){status(err(e));return;}
+ catch(e){notice=err(e);return;}
  finally{busy=false;draw();}
 }
 $("approved").onchange=draw;$("publish").onclick=()=>write("publish");$("unpublish").onclick=()=>write("unpublish");$("verify").onclick=()=>write("verify");

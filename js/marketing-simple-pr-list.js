@@ -58,7 +58,6 @@ function mount(root,actions){
   root.replaceChildren();
   const bar=h("div","spr-toolbar"),search=h("input","spr-search");search.id="simple-pr-search";search.type="search";search.placeholder="PRタイトルで検索";search.setAttribute("aria-label","PRタイトルで検索");search.value=query;
   search.oninput=()=>{query=search.value;page=1;selected.clear();draw();};
-  if(model.fileFirst&&!archived)bar.append(button("＋ アップロード",()=>actions.upload(null,[]),pending||model.busy||model.dirty||model.readOnly||!model.ready,"of-btn"));
   bar.append(search,button(archived?"PR一覧へ戻る":"非表示のPR",()=>{archived=!archived;page=1;selected.clear();message="";draw();}),button("再読込",()=>actions.reload(),pending||model.busy));root.append(bar);
   const rr=rows(model,archived,query),pages=Math.max(1,Math.ceil(rr.length/20));page=Math.min(page,pages);
   const visible=rr.slice((page-1)*20,page*20), own=rr.filter(r=>r.item);
@@ -103,8 +102,8 @@ function mount(root,actions){
      else d.textContent=r.date?r.date.replaceAll("-","/"):r.planned?r.planned.replaceAll("-","/")+"（予定）":"未配信";
      const links=lpFor(r.item,model.lpItems||[]);
      if(links.length){
-      const first=links[0],href=safeUrl(first.url)||(first.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:r.item.id,id:first.id});
-      l.append(icon(first.url?"公開LPを開く":"LP下書きを開く","language",href,null));
+      const first=links[0],href=(first.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:r.item.id,id:first.id});
+      l.append(icon(first.url?"公開LPの管理・確認":"LP下書きを開く","language",href,null));
       if(links.length>1){const more=h("details","spr-lp-more");more.append(h("summary","",links.length+"件"));for(const lp of links){const a=h("a","",lp.title||lp.slug||"LP");a.href=safeUrl(lp.url)||(lp.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:r.item.id,id:lp.id});a.target="_blank";a.rel="noopener noreferrer";more.append(a);}l.append(more);}
      }else if(model.fileFirst&&!disabled)l.append(icon("HTMLをアップロード","upload_file",null,()=>actions.upload(r.item,links)));
      else l.append(icon(model.lpStatus==="ok"?"LP未登録":"LP確認中・取得不可","language",null,null,true));

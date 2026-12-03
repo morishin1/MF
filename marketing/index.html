@@ -327,6 +327,7 @@
   S.tab = initial.tab; S.biz = initial.biz;
   S.listCategory = initial.category; S.listSite = initial.site; S.listPage = initial.page;
   if (q0.get("tab") === "work") el("mk-worklist").open = true;
+  el("pr-original-details").open=q0.get("legacy")==="1"||(q0.get("tab")==="production"&&!q0.has("step"));
   const STEPS = PRList.steps;
   let primaryStep = initial.step;
   let dashboardPeriod = ["7","30","90"].includes(q0.get("period")) ? q0.get("period") : "30";
@@ -347,6 +348,7 @@
     if (S.biz) q.set("biz", S.biz);
     q.set("prSite", S.listSite);
     q.set("contentType", S.listCategory);
+    if(el("pr-original-details").open)q.set("legacy","1");
     if (S.listPage > 1) q.set("prPage", String(S.listPage));
     const url = `${location.pathname}?${q}`;
     if (url !== location.pathname + location.search) history[push?"pushState":"replaceState"](null, "", url);
@@ -369,6 +371,7 @@
     S.listCategory=restored.category; S.listSite=restored.site; S.listPage=restored.page;
     primaryStep=restored.step;
     if(q.get("tab")==="work") el("mk-worklist").open=true;
+    el("pr-original-details").open=q.get("legacy")==="1"||(q.get("tab")==="production"&&!q.has("step"));
     el("mkh-p0-period").value=dashboardPeriod;
     el("mkh-p0-biz").value=S.biz==="ec"?"":S.biz;
     selectPrimaryStep(primaryStep,{updateUrl:false});
@@ -945,7 +948,7 @@
     }
   }
   function renderProd() {
-    el("prodCategoryTabs").innerHTML = PRList.categories.map(([key,label,icon]) => `<button type="button" role="tab" id="content-type-${key}" aria-controls="pane-production savedPrList" aria-selected="${S.listCategory===key}" tabindex="${S.listCategory===key?0:-1}" data-category="${key}"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${esc(label)}</button>`).join("");
+    el("prodCategoryTabs").innerHTML = PRList.categories.map(([key,label,icon]) => `<button type="button" role="tab" id="content-type-${key}" aria-controls="pane-production" aria-selected="${S.listCategory===key}" tabindex="${S.listCategory===key?0:-1}" data-category="${key}"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${esc(label)}</button>`).join("");
     el("savedPrList").hidden = false;
     window.MarketingHandoffComposer.setProduction?.(S.prod,S.prodErr,S.listSite);
     const details=el("pr-original-details");
@@ -1028,7 +1031,7 @@
   document.addEventListener("marketing:open-production",e=>{
     const site=e.detail?.site||"";
     if(!PRList.sites.some(([key])=>key===site))return;
-    S.listCategory="all"; S.listSite=site; S.listPage=1;
+    S.listCategory="all"; S.listSite=site; S.listPage=1; el("pr-original-details").open=true;
     for(const id of ["pMedium","pState","pOwner"])el(id).value="";
     renderProd(); selectPrimaryStep("list");
   });
@@ -1319,7 +1322,7 @@
       el("mk-worklist").open = true;
       el("mk-raw-dashboard").open = true;
       S.tab=tab; S.biz=biz;
-      if(tab==="production"){S.listCategory="all";S.listSite=biz;S.listPage=1;}
+      if(tab==="production"){S.listCategory="all";S.listSite=biz;S.listPage=1;el("pr-original-details").open=true;}
       selectPrimaryStep(tab==="production"?"list":"pr");
       for (const id of ["fKind","fOwner","pMedium","pState","pOwner"]) el(id).value="";
       el("fState").value="open";

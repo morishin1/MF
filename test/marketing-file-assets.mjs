@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {assetPath,checkStored,validateAsset,uploadedDocument,uploadedCSP,MAX_BYTES} from "../lib/marketing-file-assets.js";
+import {assetPath,checkStored,validateAsset,uploadedDocument,uploadedCSP,MAX_BYTES,sha256Hex,validName} from "../lib/marketing-file-assets.js";
 const ids=[1,2,3,4].map(x=>"00000000-0000-4000-8000-00000000000"+x);
 const path=assetPath(ids[0],ids[1],ids[2],"html",ids[3]);
 assert.throws(()=>assetPath(ids[0],ids[1],ids[2],"html","../secret"));
@@ -15,6 +15,9 @@ await assert.rejects(checkStored(sb,path,"html","テスト.html",blob.size+1));
 const document=uploadedDocument("<script>",meta,"https://abc.supabase.co/storage/v1/object/sign/file?token=test","https://8grp.co.jp/lp/test",1);
 assert.ok(document.includes('sandbox="allow-scripts"')&&!document.includes('allow-same-origin'));
 assert.ok(document.includes('&lt;script&gt;')&&document.includes('crypto.subtle.digest'));
+assert.equal(validName("unknown","foo.html"),false);
+const oldCrypto=globalThis.crypto;Object.defineProperty(globalThis,"crypto",{value:undefined,configurable:true});
+try{for(const n of [0,1,55,56,64,1000,100000]){const b=new Uint8Array(n).map((_,i)=>i%251);assert.equal(await sha256Hex(b),createHash("sha256").update(b).digest("hex"));}}finally{Object.defineProperty(globalThis,"crypto",{value:oldCrypto,configurable:true});}
 assert.ok(uploadedCSP("https://abc.supabase.co").includes("sandbox allow-scripts"));
 assert.throws(()=>uploadedCSP("https://evil.example"));
 assert.ok(globalThis.MarketingHTMLUpload.warnings("[運営事業者名] self.setState({ errs: {}, sent: true })").length===2);

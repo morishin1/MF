@@ -6,7 +6,7 @@ import {admin} from "../../lib/supabase.js";
 import {fetchLpPageviews} from "../../lib/ga4.js";
 import {UUID,LP_TABLE,sanitizeLP,publishable,publicConfig} from "../../lib/marketing-lp.js";
 import {sites,validSlug,plannedUrl} from "../../js/marketing-lp-sites.js";
-import {validateAsset,checkStored,assetPath,BUCKET} from "../../lib/marketing-file-assets.js";
+import {validateAsset,checkStored,assetPath} from "../../lib/marketing-file-assets.js";
 
 const META="id,pr_id,site_id,slug,is_default,version,draft_version,state,published_at,published_version,verified_at,updated_at";
 const FIELDS=META+",draft";
@@ -107,7 +107,7 @@ export default async function handler(req,res){
   return json(res,200,await fetchLpPageviews(project.data?.ga4_property_id,url));
  }
  const reply=row=>json(res,200,{ready:true,canSave:production,canPublish,canUnpublish:production&&role,item:shape(row,ctx.tenantId),
-  reason:!production?"確認環境は読み取り専用です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":null});
+  reason:!production?"確認環境は読み取り専用です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":uploaded?.warnings?.length?"未確定の表記・送信処理を修正してください。":null});
  if(get)return reply(old);
  if(old&&body.action==="save"&&requestId===old.id&&body.version===null&&old.version===1&&old.slug===body.slug&&isDeepStrictEqual(old.draft,sanitizeLP(body.draft,true)))return reply(old);
  if((old&&body.version!==old.version)||(!old&&body.version!==null))return json(res,409,conflict);
@@ -149,6 +149,7 @@ export default async function handler(req,res){
  if(body.action==="publish"){
   if(!canPublish)return json(res,403,{error:"publication_disabled"});
   let clean;
+  if(old.draft?.upload&&!uploaded)return json(res,422,{error:"invalid_publication",hint:"アップロードしたHTMLの情報が不正です。"});
   if(uploaded){
    try{const meta=await checkStored(sb,assetPath(ctx.tenantId,user.id,prId,"html",uploaded.id),"html",uploaded.name,uploaded.size);
     if(meta.sha256!==uploaded.sha256||meta.warnings.length)return json(res,422,{error:"invalid_publication",hint:"HTMLを再確認し、未確定の表記や送信処理を修正してください。"});

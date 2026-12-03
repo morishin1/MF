@@ -17,7 +17,7 @@ export default async function handler(req,res){
  const ctx=await gwContext(user.id);if(!ctx.tenantId||!accessOf(ctx).marketing)return json(res,403,{error:"forbidden"});
  const read=req.method==="GET",q=new URL(req.url||"/","https://localhost").searchParams,b=read?Object.fromEntries(q):await readJson(req);
  if(!read&&process.env.VERCEL_ENV!=="production")return json(res,403,{error:"preview_read_only"});
- if(!UUID.test(b.pr||""))return json(res,400,{error:"invalid_reference"});
+ if(!b||typeof b!=="object"||!UUID.test(b.pr||""))return json(res,400,{error:"invalid_reference"});
  const sb=admin(),own=x=>x.eq("tenant_id",ctx.tenantId).eq("created_by",user.id);
  const fail=()=>json(res,503,{error:"file_store_unavailable",hint:"ファイル保存先・接続を確認してください。"});
  try{
@@ -55,6 +55,7 @@ export default async function handler(req,res){
   let meta;
   try{meta=await checkStored(sb,path(b.uploadId),kind,b.name,b.size);}catch{return json(res,422,{error:"invalid_file",hint:"保存したファイルの形式・容量を確認できません。"});}
   if(kind==="word"){
+   if(row.payload?.file_assets?.word?.id===meta.id&&row.payload.file_assets.word.sha256===meta.sha256)return json(res,200,{item:shape(row)});
    if(b.version!==row.version)return json(res,409,{error:"conflict"});
    const payload={...row.payload,file_assets:{...row.payload.file_assets,word:meta}};
    const changed=await own(sb.from(PR).update({payload,version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
@@ -67,12 +68,18 @@ export default async function handler(req,res){
    if(!UUID.test(b.lp)||!Number.isSafeInteger(b.lpVersion))return json(res,400,{error:"invalid_reference"});
    const old=await own(sb.from(LP).select("id,version,draft,state,slug,site_id")).eq("id",b.lp).eq("pr_id",row.id).maybeSingle();
    if(old.error)return fail();
+   if(old.data?.draft?.upload?.id===meta.id&&old.data.draft.upload.sha256===meta.sha256&&old.data.slug===b.slug&&old.data.site_id==="corp"&&old.data.state!=="archived")return json(res,200,{lp:{id:old.data.id,version:old.data.version,state:old.data.state},file:meta});
    if(!old.data||!old.data.draft?.upload||old.data.state==="archived"||old.data.version!==b.lpVersion||old.data.slug!==b.slug||old.data.site_id!=="corp")return json(res,409,{error:"conflict",hint:"差し替え対象・URL・更新状態を確認してください。"});
    const changed=await own(sb.from(LP).update({draft,version:b.lpVersion+1,draft_version:b.lpVersion+1,updated_at:new Date().toISOString(),...(old.data.state==="review"?{state:"draft"}:{})})).eq("id",b.lp).eq("pr_id",row.id).eq("version",b.lpVersion).select("id,version,state").maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{lp:changed.data,file:meta}):json(res,409,{error:"conflict"});
   }
-  const created=await sb.from(LP).insert({tenant_id:ctx.tenantId,created_by:user.id,pr_id:row.id,site_id:"corp",slug:b.slug,is_default:false,draft}).select("id,version,state").single();
-  if(created.error)return created.error.code==="23505"?json(res,409,{error:"route_conflict",hint:"URLが使用済みです。別のページ名を入力してください。"}):fail();
+  const created=await sb.from(LP).insert({id:meta.id,tenant_id:ctx.tenantId,created_by:user.id,pr_id:row.id,site_id:"corp",slug:b.slug,is_default:false,draft}).select("id,version,state").single();
+  if(created.error){
+   if(created.error.code!=="23505")return fail();
+   const prior=await own(sb.from(LP).select("id,version,state,draft")).eq("id",meta.id).eq("pr_id",row.id).eq("site_id","corp").eq("slug",b.slug).maybeSingle();
+   if(prior.data?.draft?.upload?.sha256===meta.sha256&&prior.data.state!=="archived")return json(res,200,{lp:{id:prior.data.id,version:prior.data.version,state:prior.data.state},file:meta});
+   return json(res,409,{error:"route_conflict",hint:"URLが使用済みです。別のページ名を入力してください。"});
+  }
   return json(res,200,{lp:created.data,file:meta});
  }catch{return fail();}
 }
