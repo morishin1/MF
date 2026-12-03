@@ -118,6 +118,15 @@ try {
   await ten.waitFor({state:"detached"});assert.equal(delegated.result,"内容を確認しました");
   await page.reload();await box.waitFor();
   assert.equal(await page.locator("#box-count").textContent(),"1件");
+  await page.locator("#cal-new").click();
+  await page.getByRole("button",{name:"時間なしタスク",exact:true}).click();
+  assert.equal(await page.locator("#f-start").isVisible(),false);
+  await page.locator("#f-title").fill("郵便を確認");
+  await page.locator("#cal-save").click();
+  await page.getByRole("checkbox",{name:"郵便を確認を完了"}).waitFor();
+  const fields=additions.at(-1);
+  assert.equal(fields.title,"郵便を確認");assert.equal(fields.action,"addToList");
+  assert.equal(fields.calendarPlan,undefined);assert.equal(fields.estimateMinutes,undefined);assert.equal(fields.dueOn,null);
   assert.equal(writes.length,3);assert.deepEqual(errors,[]);
   console.log("PASS calendar moves and handoffs, mobile time-free task entry, retry, optional 10-minute estimate, plan and completion");
 } finally {await browser.close();}

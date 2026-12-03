@@ -257,6 +257,13 @@ await ok("リスト登録は本人の時間枠を消費せず、通信再試行�
   }
   assert.equal((await post({action:"addToList",id:crypto.randomUUID(),title:" ",estimateMinutes:10})).statusCode,400);
   assert.equal((await post({action:"addToList",id:crypto.randomUUID(),title:"確認",estimateMinutes:-1})).statusCode,400);
+  const form = {action:"addToList",id:crypto.randomUUID(),title:"資料確認",body:"要点をまとめる",dueOn:"2026-12-10",
+    visibility:"busy",category:"work",plannedQuantity:2,plannedQuantityUnit:"件"};
+  assert.equal((await post(form)).statusCode,200);
+  const saved = db.rows.gw_tasks.at(-1);
+  assert.deepEqual([saved.body,saved.due_on,saved.box_visibility,saved.category,saved.planned_quantity,saved.planned_quantity_unit],
+    [form.body,form.dueOn,"busy","work",2,"件"]);
+  assert.ok(saved.planned_starts_at==null && saved.planned_ends_at==null && saved.box_duration==null);
   assert.equal(told.length,0);
 });
 await ok("リスト完了は本人の未予定の仕事に限り、受けた依頼には結果を残す", async () => {

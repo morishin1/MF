@@ -28,7 +28,7 @@ import { userClient, admin } from "../../lib/supabase.js";
 import { notifySlack } from "../../lib/slack.js";
 import { notify } from "../../lib/notify.js";
 import { findProcedure } from "../../lib/onboard-kit.js";
-import { normalizeCalendarPlan, UUID } from "../../lib/calendar-work.js";
+import { normalizeCalendarPlan, CALENDAR_VISIBILITIES, UUID } from "../../lib/calendar-work.js";
 import { cleanRecur, recurLabel, needsAccept, canComplete } from "../../lib/task-flow.js";
 
 import { taskEvent } from "../../lib/task-log.js";
@@ -159,7 +159,7 @@ export default async function handler(req, res) {
     const fromList = body?.action === "addToList";
     if (fromList && previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューではタスクを追加できません。"});
     if (fromList && !ctx.employee?.id) return json(res,403,{error:"employee_required"});
-    const row = fromList ? normalize({ title: body.title, assigneeId: ctx.employee.id }) : normalize(body);
+    const row = fromList ? normalize({title:body.title,assigneeId:ctx.employee.id,category:body.category,body:body.body,dueOn:body.dueOn}) : normalize(body);
     if (row.error) return json(res, 400, row);
     if (!row.value.title) return json(res, 400, { error: "invalid_body", detail: "title は必須です" });
     if (fromList) {
@@ -169,6 +169,13 @@ export default async function handler(req, res) {
       }
       row.value.id = body.id;
       if (minutes != null) row.value.box_duration = minutes * 60000;
+      if (body.visibility !== undefined) {
+        if (!CALENDAR_VISIBILITIES.includes(body.visibility)) return json(res,400,{error:"invalid_visibility"});
+        row.value.box_visibility = body.visibility;
+      }
+      const quantity = normalizeCalendarQuantity(body);
+      if (quantity.error) return json(res,400,quantity);
+      Object.assign(row.value,quantity.value);
     } else if (body?.calendarPlan !== undefined) {
       if (!ctx.employee || body.recur) return json(res, 403, { error: "calendar_plan_forbidden" });
       if (row.value.assignee_id && row.value.assignee_id !== ctx.employee.id) return requireHandoff(res);

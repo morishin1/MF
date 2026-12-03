@@ -10,6 +10,8 @@ if (out === root) throw Error("Output must be a separate preview directory");
 const read = path => readFileSync(join(root, path), "utf8");
 const controller = read("js/calendar-duplicate.js");
 let html = read("calendar.html");
+// This downloadable demo keeps personal calendar preferences in memory only.
+html = html.replace(/<script data-calendar-preferences>[\s\S]*?<\/script>/, "");
 html = html.replace(/<link[^>]*>/g, "");
 html = html.replace("<title>カレンダー｜エイト</title>", "<title>カレンダー予定の複製｜確認用プレビュー</title>");
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
