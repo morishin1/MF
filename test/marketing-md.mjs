@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import "../js/marketing-word-import.js";
+import {fromDraft,renderLP} from "../js/marketing-lp-template.js";
+import {publishable,sanitizeLP} from "../lib/marketing-lp.js";
+const {parseMarkdown,parseFile}=globalThis.MarketingWordImport;
+const sample=readFileSync(new URL("./fixtures/marketing/pr-lp-sample.md",import.meta.url),"utf8");
+const parsed=parseMarkdown(sample),f=parsed.fields;
+assert.equal(parsed.settings.outputs,"both");
+assert.equal(parsed.settings.slug,"ai-business-event-sample");
+assert.match(f.title,/AI活用体験会/);assert.equal(f.company,"株式会社エイト");
+assert.equal(f.features.length,3);assert.match(f.features[1].body,/業務上の課題/);
+assert.match(f.sections[0].title,/詳細/);assert.equal(f.url,undefined);
+assert.ok(parsed.warnings.some(s=>s.includes("要確認")));
+const file=new File(["\uFEFF"+sample.replaceAll("\n","\r\n")],"fixture.markdown");
+assert.deepEqual((await parseFile(file)).fields,f);
+const lp=fromDraft(f,parsed.settings);assert.equal(lp.cta,"詳細・お問い合わせ");assert.equal(lp.subtitle,f.subtitle);assert.ok(!publishable(lp));
+assert.ok(!publishable({...lp,url:"https://example.com/"}));
+const ordinary=parseMarkdown("# 展示会\n紹介文\n## 日程表\n|会場|時刻|\n|--|--|\n|A|12時|\n## CTA\n- URL：https://example.com/");
+assert.equal(ordinary.fields.summary,"紹介文");assert.match(ordinary.fields.sections[0].body,/12時/);assert.equal(ordinary.fields.url,"https://example.com/");
+assert.ok(parseMarkdown("---\nother: value\n---\n# テスト").warnings.some(x=>x.includes("other")));
+for(const yaml of ["x: &a test","x: !!str test","x: [nested]","site_id: unknown","outputs: both\noutputs: lp"]){
+ assert.throws(()=>parseMarkdown("---\n"+yaml+"\n---\n# テスト"));
+}
+assert.throws(()=>parseMarkdown("# "+"長".repeat(121)));assert.throws(()=>parseMarkdown("長".repeat(80001)));
+await assert.rejects(()=>parseFile(new File([Uint8Array.from([255,255])],"bad.md")));
+const html=renderLP(fromDraft(ordinary.fields),false,{url:"https://8grp.co.jp/lp/event-show",version:3,brand:"エイト公式サイト"});
+assert.match(html,/<link rel="canonical" href="https:\/\/8grp.co.jp\/lp\/event-show">/);
+assert.match(html,/name="lp-version" content="3"/);
+assert.equal(sanitizeLP({...lp,photo:"data:image/jpeg;base64,/9j/2Q=="},true),null);
+console.log("Markdown file, paste, settings, field mapping, limits, source preservation and public metadata passed");

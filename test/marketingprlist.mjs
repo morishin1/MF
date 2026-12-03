@@ -32,7 +32,7 @@ for(const [request,expected,start,length] of [[1,1,0,20],[2,2,20,20],[3,3,40,5],
 check(M.paginate([],2).page===1&&M.paginate([],2).rows.length===0,'empty page clamps');
 check(M.items(prod,'site').map(x=>x.key).join()===rows.map(x=>x.key).join(),'source order and input preserved');
 check(M.sites.map(x=>x[0]).join(',')===',site,mugen,space,ec','only verified biz sites');
-check(M.steps.join(',')==='dashboard,pr,distribution,list,analytics','five primary tab order');
+check(M.steps.join(',')==='dashboard,pr,lp,distribution,list,analytics','six primary tab order');
 check(!/\bfetch\(|API\.|localStorage|sessionStorage|service_role/.test(code),'helper never reads or writes services');
 check(page.indexOf('id="mkt-tab-distribution"')<page.indexOf('id="mkt-tab-list"')&&page.indexOf('id="mkt-tab-list"')<page.indexOf('id="mkt-tab-analytics"'),'list primary between distribution and analytics');
 const list=page.slice(page.indexOf('id="mkt-panel-list"'),page.indexOf('id="mkt-panel-analytics"'));

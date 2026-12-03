@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>LP管理 - EIGHT</title>
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/app.css?v=20261114portal2">
+<link rel="stylesheet" href="../css/layout.css?v=20261114portal2">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=block" rel="stylesheet">
+<style>
+body{font-family:'Zen Kaku Gothic New',sans-serif}.material-symbols-outlined{font-family:'Material Symbols Rounded'}
+[hidden]{display:none!important}.lp-grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start}
+.lp-card{background:#fff;border:1px solid var(--of-line,#ddd);border-radius:12px;padding:16px;min-width:0}
+.lp-card h2{font-size:17px;margin:0 0 12px}.lp-card label{display:block;font-weight:700;font-size:13px;margin:14px 0 4px}.lp-card input:not([type=checkbox]),.lp-card select,.lp-card textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;border:1px solid var(--of-line,#ddd);border-radius:8px;background:white}
+.lp-card textarea{resize:vertical;min-height:72px}.lp-card p,.lp-note{font-size:13px;color:var(--of-sub,#536173);line-height:1.7}.lp-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lp-preview{background:#eceeea;border:1px solid var(--of-line,#ddd);border-radius:10px;padding:10px;margin-top:12px;display:flex;justify-content:center}.lp-preview iframe{width:100%;max-width:100%;height:690px;border:0;background:#fff;border-radius:6px}.lp-preview.mobile iframe{width:390px}.lp-card details{margin-top:12px;border-top:1px solid var(--of-line,#ddd);padding-top:12px}.lp-card summary{cursor:pointer;font-weight:700}.lp-status{padding:12px;background:#fff;border:1px solid var(--of-line,#ddd);border-radius:8px}.lp-approval{display:flex!important;align-items:flex-start;gap:8px;font-weight:500!important}.lp-approval input{width:auto!important;margin:4px 0 0}.lp-error{color:#a32828!important;min-height:1.4em}
+@media(max-width:800px){.lp-grid{grid-template-columns:1fr}.lp-preview iframe{height:580px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a href="/marketing/?step=lp" class="lp-note">← LP一覧</a>
+  <header class="of-head"><div><h1 class="of-title">LP管理</h1><p class="of-sub">PR原稿から、集客・問い合わせにつながるページを作成する。</p></div><a class="of-btn sec" href="/marketing/">PR・拡散管理へ</a></header>
+  <p id="lp-status" class="lp-status" role="status" aria-live="polite">権限とPR原稿を確認しています…</p>
+  <div id="lp-workspace" hidden>
+   <div class="lp-grid">
+    <section class="lp-card">
+      <h2>1. PR原稿・デザイン</h2>
+      <label for="lp-source">保存済みPR（本人の最新40件）</label><select id="lp-source"><option value="">選択してください</option></select>
+      <button type="button" id="lp-additional" class="of-btn sec" hidden>同じ原稿から別のLPを作成</button><p id="lp-source-note" class="lp-note"></p>
+      <fieldset id="lp-fields" disabled style="border:0;margin:0;padding:0;min-width:0">
+       <label for="lp-site">公開先サイト</label><select id="lp-site"></select>
+       <label for="lp-slug">URL用ページ名</label><input id="lp-slug" maxlength="80"><p id="lp-planned"></p>
+       <label for="lp-theme">テンプレート</label><select id="lp-theme"><option value="event">イベント・地方創生</option><option value="service">サービス・商品</option><option value="career">採用・講座</option></select>
+       <label for="lp-title">キャッチコピー</label><textarea id="lp-title" maxlength="120" rows="2"></textarea>
+       <label for="lp-subtitle">サブキャッチ</label><input id="lp-subtitle" maxlength="120">
+       <label for="lp-summary">概要</label><textarea id="lp-summary" maxlength="1200" rows="4"></textarea>
+       <label for="lp-photo">メイン写真（JPEG・PNG・WebP、6MB以下）</label><input type="file" id="lp-photo" accept="image/jpeg,image/png,image/webp"><p class="lp-note" id="lp-photo-note">原稿の画像本体は保存されていないため、公開用の画像を選択してください。</p>
+       <label for="lp-alt">写真の説明</label><input id="lp-alt" maxlength="250">
+       <button type="button" class="of-btn sec" id="lp-remove-photo">写真を外す</button>
+       <details open><summary>3つの特徴・開催情報</summary>
+       <div id="lp-features"></div>
+       <label for="lp-body">詳細・開催概要</label><textarea id="lp-body" rows="7" maxlength="12000"></textarea>
+       </details>
+       <details open><summary>問い合わせ・申込ボタン</summary>
+       <label for="lp-cta">ボタンの文言</label><input id="lp-cta" maxlength="50" value="詳細・お問い合わせ">
+       <label for="lp-url">誘導先URL（HTTPS）</label><input id="lp-url" type="url" maxlength="1800" placeholder="https://…">
+       <label for="lp-company">公開する会社・団体名</label><input id="lp-company" maxlength="200">
+       </details>
+       <details><summary>検索結果・SNSでの表示</summary><label for="lp-seoTitle">SEOタイトル</label><input id="lp-seoTitle" maxlength="120"><label for="lp-description">ページの説明</label><textarea id="lp-description" maxlength="300"></textarea></details>
+       <details id="lp-diff"><summary>共通原稿の変更を反映</summary><div id="lp-diffs"></div><button type="button" id="lp-apply-diffs">選択項目を反映</button></details>
+      </fieldset>
+    </section>
+    <section class="lp-card">
+      <h2>2. プレビュー・保存・公開</h2>
+      <div class="lp-actions"><button type="button" class="of-btn sec" id="lp-desktop" aria-pressed="true">PC</button><button type="button" class="of-btn sec" id="lp-mobile" aria-pressed="false">スマホ</button></div>
+      <div id="lp-preview" class="lp-preview"><iframe id="lp-frame" sandbox="" title="LPプレビュー" referrerpolicy="no-referrer"></iframe></div>
+      <p class="lp-note">原稿の公開用項目をテンプレートへ変換します。文章はAIで創作しません。ここでの編集は元のPR原稿に反映されません。</p>
+      <label class="lp-approval"><input type="checkbox" id="lp-approved" disabled>掲載内容・写真の利用権・誘導先URLを確認しました。</label>
+      <div class="lp-actions"><button type="button" id="lp-save" class="of-btn sec" disabled>下書き保存</button><button type="button" id="lp-review" class="of-btn sec" disabled>確認を依頼</button><button type="button" id="lp-verify" hidden>公開先を再確認</button><button type="button" id="lp-publish" class="of-btn" disabled>一般公開する</button><button type="button" id="lp-unpublish" class="of-btn sec" disabled>公開停止</button><button type="button" id="lp-download" class="of-btn sec" disabled>HTML出力</button></div>
+      <p id="lp-state" class="lp-note" aria-live="polite">原稿を選択してください。</p><p id="lp-reason" class="lp-note"></p>
+      <div class="lp-actions"><a id="lp-public-link" hidden target="_blank" rel="noopener noreferrer">公開LPを見る</a><button type="button" class="of-btn sec" id="lp-copy-url" hidden>URLをコピー</button><button type="button" class="of-btn sec" id="lp-pv" hidden>直近30日のPVを確認</button><a id="lp-share-link" class="of-btn sec" hidden>拡散する</a><button type="button" class="of-btn sec" id="lp-archive" hidden>アーカイブ</button><button type="button" class="of-btn sec" id="lp-reload" hidden>保存内容を再読込</button></div><p id="lp-pv-result" aria-live="polite" hidden></p>
+      <p id="lp-error" class="lp-error" role="status" aria-live="polite"></p>
+      <p class="lp-note">保存した下書きと公開中のLPは別です。下書き保存だけでは公開されません。公開URLは「拡散する」で利用できます。PV・申込の自動計測は未接続です。</p>
+    </section>
+   </div>
+  </div>
+</main>
+<script src="../js/api-client.js?v=20261114portal2"></script>
+<script src="../js/device.js?v=20261114portal2"></script>
+<script src="../js/layout-marketing.js?v=20261201calendar"></script>
+<script src="../js/marketing-layout.js?v=20261114portal2"></script>
+<script type="module" src="../js/marketing-press-lp.js?v=20261203lp2"></script>
+</body>
+</html>
