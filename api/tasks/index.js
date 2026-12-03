@@ -28,7 +28,7 @@ import { userClient, admin } from "../../lib/supabase.js";
 import { notifySlack } from "../../lib/slack.js";
 import { notify } from "../../lib/notify.js";
 import { findProcedure } from "../../lib/onboard-kit.js";
-import { normalizeCalendarPlan } from "../../lib/calendar-work.js";
+import { normalizeCalendarPlan, UUID } from "../../lib/calendar-work.js";
 import { cleanRecur, recurLabel, needsAccept, canComplete } from "../../lib/task-flow.js";
 
 import { taskEvent } from "../../lib/task-log.js";
@@ -74,9 +74,13 @@ async function readTasks(build) {
  * 書き換えたあとの1件を返す。068 がまだの環境でも返せるように、
  * 足した列を付けて引いて、だめなら元の形で引き直す
  */
-async function writeTask(sbAdmin, id, patch, employeeId) {
-  const run = (cols) => sbAdmin.from("gw_tasks")
-    .update(patch).eq("id", id).eq("assignee_id",employeeId).select(cols).maybeSingle();
+async function writeTask(sbAdmin, id, patch, employeeId, listVersion) {
+  const run = (cols) => {
+    let query = sbAdmin.from("gw_tasks").update(patch).eq("id", id).eq("assignee_id",employeeId);
+    if (listVersion) query = query.eq("updated_at", listVersion).is("planned_starts_at", null)
+      .eq("is_template", false).in("status", ["todo", "doing"]);
+    return query.select(cols).maybeSingle();
+  };
   const flow = await run(`${FIELDS}, ${FLOW_FIELDS}`);
   if (!flow.error) return flow;
   return run(FIELDS);
@@ -152,10 +156,20 @@ export default async function handler(req, res) {
     // 名簿に載っていれば誰でも頼める。名簿に無い人（顧問先ロールなど）は不可
     if (!canManageHr(ctx) && !ctx.employee) return json(res, 403, { error: "forbidden" });
     const body = await readJson(req);
-    const row = normalize(body);
+    const fromList = body?.action === "addToList";
+    if (fromList && previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューではタスクを追加できません。"});
+    if (fromList && !ctx.employee?.id) return json(res,403,{error:"employee_required"});
+    const row = fromList ? normalize({ title: body.title, assigneeId: ctx.employee.id }) : normalize(body);
     if (row.error) return json(res, 400, row);
     if (!row.value.title) return json(res, 400, { error: "invalid_body", detail: "title は必須です" });
-    if (body?.calendarPlan !== undefined) {
+    if (fromList) {
+      const minutes = body.estimateMinutes;
+      if (!UUID.test(body.id) || (minutes != null && (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440))) {
+        return json(res,400,{error:"invalid_list_task",hint:"所要時間は空欄か、1〜1440分で指定してください。"});
+      }
+      row.value.id = body.id;
+      if (minutes != null) row.value.box_duration = minutes * 60000;
+    } else if (body?.calendarPlan !== undefined) {
       if (!ctx.employee || body.recur) return json(res, 403, { error: "calendar_plan_forbidden" });
       if (row.value.assignee_id && row.value.assignee_id !== ctx.employee.id) return requireHandoff(res);
       row.value.assignee_id ??= ctx.employee.id;
@@ -176,9 +190,17 @@ export default async function handler(req, res) {
       .insert({ ...row.value, tenant_id: ctx.tenantId, created_by: user.id })
       .select(WITH_NAMES)
       .single();
+    if (fromList && error?.code === "23505") {
+      // The first response may have been lost after the insert.
+      const existing = await sb.from("gw_tasks").select(WITH_NAMES).eq("id",body.id)
+        .eq("tenant_id",ctx.tenantId).eq("created_by",user.id).maybeSingle();
+      if (existing.error) return json(res,500,{error:"db_query_failed"});
+      if (!existing.data) return json(res,409,{error:"task_changed"});
+      return json(res,200,{task:shape(existing.data,user.id,ctx,new Map())});
+    }
     if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_insert_failed", detail: error.message });
 
-    if (body.calendarPlan) await taskEvent({
+    if (!fromList && body.calendarPlan) await taskEvent({
       tenantId: ctx.tenantId, taskId: data.id, actor: { id: user.id, name: ctx.employee.display_name },
       kind: "created", detail: { to: data.assignee_id, calendarPlan: body.calendarPlan },
     });
@@ -207,11 +229,18 @@ export default async function handler(req, res) {
   if (req.method === "PATCH") {
     const body = await readJson(req);
     if (!body?.id) return json(res, 400, { error: "invalid_body", required: ["id"] });
+    const listComplete = body.action === "completeFromList";
+    if (listComplete) {
+      if (previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューではタスクを完了にできません。"});
+      if (body.status !== "done" || body.calendarPlan !== undefined || !Number.isFinite(Date.parse(body.expectedUpdatedAt))) {
+        return json(res,400,{error:"invalid_completion"});
+      }
+    }
 
     const sbAdmin = admin();
     const { data: task, error: qe } = await sbAdmin
       .from("gw_tasks")
-      .select(body.calendarPlan !== undefined ? "id, assignee_id, created_by, title, accepted_at, planned_starts_at, planned_ends_at" : "id, assignee_id, created_by, title")
+      .select(body.calendarPlan !== undefined || listComplete ? "id, assignee_id, created_by, title, accepted_at, planned_starts_at, planned_ends_at" : "id, assignee_id, created_by, title")
       .eq("id", body.id)
       .eq("tenant_id", ctx.tenantId)
       .maybeSingle();
@@ -251,7 +280,7 @@ export default async function handler(req, res) {
 
     if (body.assigneeId !== undefined && body.assigneeId !== task.assignee_id && (task.assignee_id || body.assigneeId !== ctx.employee?.id)) return requireHandoff(res);
     // 管理者・人事と、頼んだ本人は全部直せる。RLS が最終的な可否を決める
-    if (canManageHr(ctx) || task.created_by === user.id) {
+    if (!listComplete && (canManageHr(ctx) || task.created_by === user.id)) {
       const row = normalize(body, { partial: true });
       if (row.error) return json(res, 400, row);
       if (row.value.assignee_id && !(await isPeer(ctx.tenantId, row.value.assignee_id))) {
@@ -278,6 +307,7 @@ export default async function handler(req, res) {
     if (task.assignee_id !== ctx.employee.id) return json(res, 403, { error: "not_your_task" });
 
     const fromOther = task.created_by !== user.id;
+    if (listComplete && fromOther && !task.accepted_at) return json(res,409,{error:"accept_required",hint:"先に依頼を引き受けてください。"});
 
     // ---- 受ける ----
     //
@@ -329,16 +359,16 @@ export default async function handler(req, res) {
       if (body.result !== undefined) patch.result = String(body.result || "").trim().slice(0, 1000) || null;
     }
 
-    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch), ctx.employee.id);
+    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch), ctx.employee.id, listComplete && body.expectedUpdatedAt);
     // 068 がまだの環境では result 列が無い。結果を落として、完了そのものは通す。
     // 「書いたのに完了できない」より、「完了はできたが結果が残らない」ほうがまし
-    if (error && /result/.test(error.message || "")) {
+    if (!listComplete && error && /result/.test(error.message || "")) {
       const { result, ...rest } = patch;
       ({ data, error } = await writeTask(sbAdmin, body.id, withCompletion(rest), ctx.employee.id));
     }
     if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
 
-    if (!data) return json(res,409,{error:"task_changed"});
+    if (!data) return json(res,409,{error:"task_changed",hint:"タスクが更新されました。一覧を確認してください。"});
     // 頼んだ人に、終わったことを返す。
     // 「やりました」をチャットで送り直させないため
     if (body.status === "done" && task.created_by && task.created_by !== user.id) {

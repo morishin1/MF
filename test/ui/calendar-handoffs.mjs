@@ -13,6 +13,8 @@ try {
   const event={id:crypto.randomUUID(),title:"本人の予定",category:"work",employee_id:me,source:"self",visibility:"shared",work_status:"todo",
     starts_at:today+"T09:00:00+09:00",ends_at:today+"T09:30:00+09:00",updated_at:new Date(500).toISOString()};
   const eventWrites=[];
+  const quickTasks=new Map(), additions=[];
+  let loseResponse=true;
   const roster=[{id:peer,display_name:"検証用の同僚",department:"開発"}];
   await page.addInitScript(()=>{localStorage.setItem("kp_session",JSON.stringify({access_token:"fixture",email:"fixture@example.test"}));});
   await page.route("**/api/**",async route=>{
@@ -20,7 +22,7 @@ try {
     const reply=(obj,status=200)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(obj)});
     if(path==="/api/me")return reply({appRole:"member",shows:{},gw:{employee:{id:me,display_name:"本人",status:"active"},roles:[],tenantId:"tenant"}});
     if(path==="/api/tasks/handoffs"){
-      if(method==="GET")return reply({rows:({owned:[task],people:roster,requests})[url.searchParams.get("view")],more:false});
+      if(method==="GET")return reply({rows:({owned:[task,...quickTasks.values()].filter(row=>row.status!=="done"),people:roster,requests})[url.searchParams.get("view")],more:false});
       const b=req.postDataJSON();writes.push(b);
       requests=[{id:b.id,task_id:id,title:task.title,kind:"handoff",sender_id:me,recipient_id:peer,state:"pending",revision:1,note:b.note}];
       return reply({id:b.id});
@@ -32,6 +34,21 @@ try {
       return reply({event});
     }
     if(path==="/api/schedule")return reply({events:[event],plannedTasks:task.planned_starts_at?[task]:[],plannedTasksState:"available",external:{events:[]}});
+    if(path==="/api/tasks"&&method==="POST"){
+      const b=req.postDataJSON();
+      additions.push(b);
+      assert.equal(b.action,"addToList");
+      if(!quickTasks.has(b.id))quickTasks.set(b.id,{id:b.id,title:b.title,status:"todo",box_duration:b.estimateMinutes?b.estimateMinutes*60000:null,updated_at:new Date(++seq).toISOString()});
+      if(loseResponse){loseResponse=false;return route.abort();}
+      return reply({task:quickTasks.get(b.id)});
+    }
+    if(path==="/api/tasks"&&method==="PATCH"&&req.postDataJSON().action==="completeFromList"){
+      const b=req.postDataJSON(),quick=quickTasks.get(b.id);
+      assert.equal(b.expectedUpdatedAt,quick.updated_at);
+      quick.status=b.status;
+      quick.result=b.result;
+      return reply({task:quick});
+    }
     if(path==="/api/tasks"&&method==="PATCH"){
       const b=req.postDataJSON();writes.push(b);
       assert.equal(b.expectedUpdatedAt,task.updated_at);task.updated_at=new Date(++seq).toISOString();
@@ -72,6 +89,35 @@ try {
   await box.getByRole("button",{name:"日時を設定"}).focus();await page.keyboard.press("Enter");
   await page.locator("#assign-dialog[open]").waitFor();
   await page.keyboard.press("Escape");
+  const title=page.getByRole("textbox",{name:"タスク名",exact:true}), add=page.locator("#quick-task-add");
+  const estimate=page.getByRole("combobox",{name:"所要時間の目安"});
+  await title.fill("メールに返信");await title.press("Enter");
+  await page.waitForFunction(()=>document.querySelector("#quick-task-status").textContent.length>0);
+  assert.equal(await title.inputValue(),"メールに返信");
+  await add.click();
+  const plain=page.getByRole("checkbox",{name:"メールに返信を完了",exact:true});
+  await plain.waitFor();
+  assert.equal(additions[0].id,additions[1].id);
+  assert.equal(await plain.count(),1);
+  assert.deepEqual(Object.keys(additions[0]).sort(),["action","id","title"]);
+  await title.fill("見積書を確認");await estimate.selectOption("10");await add.click();
+  const ten=page.locator("[data-box-task]").filter({hasText:"見積書を確認"});
+  await ten.waitFor();
+  assert.match(await ten.textContent(),/目安 10分/);
+  assert.equal(await estimate.inputValue(),"");
+  await page.reload();await ten.waitFor();await ten.getByRole("button",{name:"日時を設定"}).click();
+  const start=await page.locator("#assign-start").inputValue(),end=await page.locator("#assign-end").inputValue();
+  assert.equal(Date.parse(end)-Date.parse(start),600000);await page.keyboard.press("Escape");
+  await plain.focus();await page.keyboard.press("Space");await plain.waitFor({state:"detached"});
+  assert.equal(await page.locator("#box-count").textContent(),"2件");
+  const delegated=quickTasks.get(additions.at(-1).id);
+  delegated.requestedByOther=true;await page.reload();await ten.waitFor();
+  page.once("dialog",d=>d.dismiss());await ten.getByRole("checkbox").click();
+  assert.equal(delegated.status,"todo");
+  page.once("dialog",d=>d.accept("内容を確認しました"));await ten.getByRole("checkbox").click();
+  await ten.waitFor({state:"detached"});assert.equal(delegated.result,"内容を確認しました");
+  await page.reload();await box.waitFor();
+  assert.equal(await page.locator("#box-count").textContent(),"1件");
   assert.equal(writes.length,3);assert.deepEqual(errors,[]);
-  console.log("PASS calendar/BOX drag, duration, visibility, undo, member drop with explicit confirmation, mobile keyboard and cancel");
+  console.log("PASS calendar moves and handoffs, mobile time-free task entry, retry, optional 10-minute estimate, plan and completion");
 } finally {await browser.close();}

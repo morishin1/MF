@@ -91,7 +91,8 @@ function table(name) {
     },
     insert(row) {
       const rows = [].concat(row);
-      const e = colErr(Object.keys(rows[0] || {}).join(","));
+      const duplicate = rows.some(row => row.id && db.rows[name]?.some(existing => existing.id === row.id));
+      const e = duplicate ? {code:"23505",message:"duplicate id"} : colErr(Object.keys(rows[0] || {}).join(","));
       if (!e) {
         for (const r of rows) {
           const made = { id: `new-${db.writes.length}-${Math.random().toString(16).slice(2, 6)}`, ...r };
@@ -241,6 +242,48 @@ function setup(over = {}) {
 }
 
 const calendarPlan = { startsAt: "2026-12-02T09:00:00+09:00", endsAt: "2026-12-04T10:00:00+09:00", visibility: "shared" };
+await ok("リスト登録は本人の時間枠を消費せず、通信再試行でも1件", async () => {
+  setup();
+  for (const minutes of [undefined, 10]) {
+    const body = {action:"addToList",id:crypto.randomUUID(),title:"見積書を確認",estimateMinutes:minutes};
+    assert.equal((await post(body)).statusCode,200);
+    assert.equal((await post(body)).statusCode,200);
+    const matches = db.rows.gw_tasks.filter(task => task.id === body.id);
+    assert.equal(matches.length,1);
+    const task = matches[0];
+    assert.equal(task.assignee_id,ctxNow.employee.id);
+    assert.equal(task.box_duration,minutes && minutes*60000);
+    for (const field of ["due_on","planned_starts_at","planned_ends_at","completed_at"]) assert.ok(task[field] == null);
+  }
+  assert.equal((await post({action:"addToList",id:crypto.randomUUID(),title:" ",estimateMinutes:10})).statusCode,400);
+  assert.equal((await post({action:"addToList",id:crypto.randomUUID(),title:"確認",estimateMinutes:-1})).statusCode,400);
+  assert.equal(told.length,0);
+});
+await ok("リスト完了は本人の未予定の仕事に限り、受けた依頼には結果を残す", async () => {
+  setup({task:{planned_starts_at:null,created_by:"u-hanako"}});
+  const task = db.rows.gw_tasks[0];
+  const body = {id:TASK_ID,action:"completeFromList",status:"done",expectedUpdatedAt:task.updated_at};
+  assert.equal((await patch({...body,expectedUpdatedAt:"2026-01-01"})).statusCode,409);
+  task.planned_starts_at = calendarPlan.startsAt;
+  assert.equal((await patch(body)).statusCode,409);
+  task.planned_starts_at = null;
+  const employeeId=task.assignee_id;
+  task.assignee_id="emp-taro";
+  assert.equal((await patch(body)).statusCode,403);
+  task.assignee_id=employeeId;
+  assert.equal((await patch(body)).statusCode,200);
+  assert.ok(task.completed_at);
+  assert.equal(task.planned_starts_at,null);
+  assert.equal((await patch(body)).statusCode,409);
+  setup({task:{planned_starts_at:null}});
+  ctxNow.isHr=true;
+  assert.equal((await patch(body)).statusCode,409);
+  db.rows.gw_tasks[0].accepted_at=calendarPlan.startsAt;
+  assert.equal((await patch(body)).statusCode,400);
+  assert.equal((await patch({...body,result:"確認済み"})).statusCode,200);
+  assert.equal(db.rows.gw_tasks[0].result,"確認済み");
+  assert.equal(told.length,1);
+});
 await ok("本人は件数付きの複数日タスクを予定化できる", async () => {
   setup();
   const r = await post({ title: "作業", assigneeId: "emp-hanako", calendarPlan, plannedQuantity: 3, plannedQuantityUnit: "件" });

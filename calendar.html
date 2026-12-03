@@ -310,6 +310,13 @@
   .cal-rail-card { padding:13px; background:#fff; border:1px solid var(--border); border-radius:11px; }
   .cal-rail-card summary {cursor:pointer;font-weight:650;padding:2px 0 6px}
   .work-row {display:grid;gap:4px;border-top:1px solid var(--border);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+  #quick-task-form {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+  #quick-task-form input,#quick-task-form select {min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:5px}
+  #quick-task-form input {width:100%;box-sizing:border-box}
+  #quick-task-form select {flex:1}
+  .quick-task-title {display:flex;align-items:flex-start;gap:7px;font-weight:650;cursor:pointer}
+  .quick-task-title input {flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--primary)}
+  #quick-task-status:empty {display:none}
   .work-actions {display:flex;gap:5px;flex-wrap:wrap}
   .work-actions button,#person-rows button {font:inherit;border:1px solid var(--border);background:white;border-radius:5px;padding:3px 7px;cursor:pointer}
   #person-rows {max-height:15rem;overflow:auto;display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -411,7 +418,19 @@
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
     <aside class="cal-rail" aria-label="自分の業務">
-      <details class="cal-rail-card" id="work-box" open><summary>タスクBOX <span id="box-count"></span></summary><div id="box-rows"></div></details>
+      <details class="cal-rail-card" id="work-box" open>
+        <summary>タスクリスト <span id="box-count"></span></summary>
+        <form id="quick-task-form">
+          <input id="quick-task-title" aria-label="タスク名" placeholder="タスク名を入力" required maxlength="200">
+          <select id="quick-task-minutes" aria-label="所要時間の目安">
+            <option value="">所要時間なし</option><option value="5">5分</option><option value="10">10分</option>
+            <option value="15">15分</option><option value="30">30分</option><option value="60">60分</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm" id="quick-task-add" disabled>追加</button>
+        </form>
+        <p id="quick-task-status" role="status"></p>
+        <div id="box-rows"></div>
+      </details>
       <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
       <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
       <p id="handoff-status" role="status"></p>
@@ -550,7 +569,7 @@
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
 <script src="/js/calendar-team-board.js?v=20261203handoff"></script>
-<script src="/js/calendar-handoffs.js?v=20261203"></script>
+<script src="/js/calendar-handoffs.js?v=20261203list"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
