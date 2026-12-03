@@ -188,7 +188,7 @@
   </script>
   <link rel="stylesheet" href="/css/member-contract-handoffs.css">
 <link rel="stylesheet" href="/css/member-contract-register.css">
-<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203scopes">
+<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203manage">
 </head>
 <body class="gw-member-ui">
 
@@ -251,6 +251,7 @@
       </label>
       <button id="home-task-bulk-apply" type="button" class="btn btn-secondary btn-sm">まとめて更新</button>
       <button id="home-task-bulk-done" type="button" class="btn btn-primary btn-sm">対応済みにする</button>
+      <button id="home-task-bulk-delete" type="button" class="btn btn-secondary btn-sm">まとめて削除</button>
       <button id="home-task-bulk-clear" type="button" class="btn btn-secondary btn-sm">選択解除</button>
       <label id="home-task-bulk-result-wrap" class="home-task-bulk-result" hidden>
         依頼されたタスクの完了内容（対象の依頼者に共有）
@@ -261,6 +262,7 @@
     <p id="home-task-message" class="home-task-msg" role="status" aria-live="polite"></p>
     </div>
     <div data-member-tasks hidden>
+        <label class="task-member-filter">担当者 <select data-member-filter aria-label="担当者"><option value="">全メンバー</option></select></label>
         <div data-member-rows></div>
         <p data-member-status role="status"></p>
         <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
@@ -445,7 +447,7 @@
 <script src="js/journey-bar.js?v=20261114portal2"></script>
 <script src="js/notice-ui.js?v=20261114portal2"></script>
 <script src="js/task-drawer.js?v=20261114portal2"></script>
-<script src="/js/calendar-task-scopes.js?v=20261203scopes"></script>
+<script src="/js/calendar-task-scopes.js?v=20261203manage"></script>
 <script src="js/home-weekly-feedback.js"></script>
 <script src="/js/member-contract-handoffs.js"></script>
 <script>
@@ -476,7 +478,7 @@
     }
 
     // ホームの初回ロードは、予定と本人のタスクだけ。旧集計は必要になった時だけ取得。
-    CalendarTaskScopes.mount(el("home-tasks"),API);
+    homeTaskScopes=CalendarTaskScopes.mount(el("home-tasks"),API,{onChange:homeTasksChanged});
     homeTasksInit(ctx);
     let loadedExtras = false;
     el("home-secondary").addEventListener("toggle", () => {
@@ -499,6 +501,11 @@
     const h=Number(event.data.height);
     if(Number.isFinite(h)&&h>=460)el("home-calendar-frame").style.height=Math.min(h,2600)+"px";
   });
+  let homeTaskScopes;
+  async function homeTasksChanged(){
+    await homeLoadTasks();
+    el("home-calendar-frame")?.contentWindow?.postMessage({type:"gw-task-list-changed"},location.origin);
+  }
   let homeTasks=[],homeTaskFilter="open",homeEmployeeId=null,homeEmployeeName="自分",homeTaskSaving=false;
   const homeSelectedIds=new Set();
   let homeVisibleIds=[];
@@ -540,6 +547,7 @@
       if(c.id!=="home-task-bulk-result")c.disabled=homeTaskSaving;
       else c.disabled=homeTaskSaving;
     }
+    el("home-task-bulk-delete").disabled=homeTaskSaving||selected.some(t=>!t.canEdit);
     for(const c of document.querySelectorAll(".home-task-picker")){
       if(homeTaskSaving)c.disabled=true;
       else c.disabled=!!homeTasks.find(t=>String(t.id)===c.closest("tr")?.dataset.taskId)?.needsAccept;
@@ -587,7 +595,7 @@
       return '<tr data-task-id="'+esc(id)+'" class="'+(t.status==="done"?"is-done ":"")+(isSelected?"is-selected":"")+'">'+
         '<td><input type="checkbox" class="home-task-picker" aria-label="選択: '+esc(t.title)+'"'+
         (isSelected?" checked":"")+(t.needsAccept?' disabled title="先に依頼を引き受けてください"':"")+'></td>'+
-        '<td class="home-task-name">'+esc(t.title)+(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+'</td>'+
+        '<td class="home-task-name"><button type="button" data-home-title>'+esc(t.title)+'</button> <button type="button" data-home-details aria-label="'+esc(t.title+"の詳細")+'">詳細</button>' +(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+'</td>'+
         '<td><span class="ht-pill '+pri+'">'+pLabel+'</span></td>'+
         '<td class="ht-due '+(t.due_on&&t.due_on<today&&homeTaskOpen(t)?"late":"")+'">'+esc(due)+'</td>'+
         '<td>'+esc(who)+'</td><td><span class="ht-pill '+sc+'">'+status+'</span></td>'+(homeTaskFilter==="done"?'<td><time>'+esc(completed)+'</time></td>':"")+'</tr>';
@@ -611,10 +619,12 @@
   }
   // 操作を逐次保存することでVercelに一度に大量のリクエストを送らず、既存の権限・完了通知も維持。
   async function homeBulkUpdate(status){
-    if(homeTaskSaving||!["todo","doing","done"].includes(status))return;
+    const deleting=status==="delete";
+    if(homeTaskSaving||(!deleting&&!["todo","doing","done"].includes(status)))return;
     const selected=[...homeSelectedIds].map(id=>homeTasks.find(t=>String(t.id)===id)).filter(Boolean);
     if(!selected.length)return;
-    el("home-task-bulk-status").value=status;
+    if(deleting && (selected.some(t=>!t.canEdit)||!confirm(selected.length+"件のタスクを削除します。よろしいですか？")))return;
+    if(!deleting)el("home-task-bulk-status").value=status;
     homeBulkBar();
     const note=el("home-task-bulk-result").value.trim();
     const requiringNote=selected.filter(t=>t.requestedByOther&&t.status!=="done"&&status==="done");
@@ -634,7 +644,8 @@
         if(t.needsAccept){failed.push({id:String(t.id),title:t.title,error:"先に依頼を引き受けてください"});continue;}
         if(t.status===status){homeSelectedIds.delete(String(t.id));unchanged++;continue;}
         try{
-          await API.updateTask({id:t.id,status,
+          if(deleting)await homeTaskScopes.remove(t);
+          else await API.updateTask({id:t.id,status,action:"editFromList",expectedUpdatedAt:t.updated_at,
             ...(status==="done"&&t.requestedByOther?{result:note}:{})});
           count++;
           homeSelectedIds.delete(String(t.id));
@@ -643,9 +654,9 @@
         }
         el("home-task-bulk-note").textContent=(count+unchanged+failed.length)+" / "+selected.length+" 件処理中";
       }
-      await homeLoadTasks();
-      const message=count+"件を更新しました"+(unchanged?"（変更不要 "+unchanged+"件）":"")+
-        (failed.length?"。"+failed.length+"件は更新できませんでした: "+failed.map(x=>x.title+"（"+x.error+"）").join("、"):"。");
+      await homeTasksChanged();
+      const message=count+"件を"+(deleting?"削除":"更新")+"しました"+(unchanged?"（変更不要 "+unchanged+"件）":"")+
+        (failed.length?"。"+failed.length+"件の処理に失敗しました："+failed.map(x=>x.title+"（"+x.error+"）").join("、"):"。");
       el("home-task-message").textContent=message;
       if(!failed.length)el("home-task-bulk-result").value="";
     }finally{
@@ -669,7 +680,10 @@
     el("home-task-rows").addEventListener("click",e=>{
       if(e.target.closest("input"))return;
       const row=e.target.closest("tr[data-task-id]");
-      if(row)KPTaskDrawer.open(row.dataset.taskId,{onChange:homeLoadTasks});
+      const task=homeTasks.find(t=>String(t.id)===row?.dataset.taskId);
+      if(!task||homeTaskSaving)return;
+      if(e.target.closest("[data-home-details]")||task.needsAccept)KPTaskDrawer.open(task.id,{onChange:homeTasksChanged});
+      else homeTaskScopes.edit(task,true,homeTasksChanged);
     });
     el("home-task-rows").addEventListener("change",e=>{
       if(!e.target.matches(".home-task-picker")||homeTaskSaving)return;
@@ -693,6 +707,7 @@
     el("home-task-bulk-status").addEventListener("change",homeBulkBar);
     el("home-task-bulk-apply").addEventListener("click",()=>homeBulkUpdate(el("home-task-bulk-status").value));
     el("home-task-bulk-done").addEventListener("click",()=>homeBulkUpdate("done"));
+    el("home-task-bulk-delete").onclick=()=>homeBulkUpdate("delete");
     el("home-task-bulk-clear").addEventListener("click",()=>{
       if(homeTaskSaving)return;
       homeSelectedIds.clear();

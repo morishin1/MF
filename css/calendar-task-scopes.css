@@ -10,3 +10,26 @@
 [data-member-rows] li {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;border-top:1px solid var(--border,#dde4eb);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
 [data-member-rows] small {color:var(--muted,#546477)}
 [data-member-status]:empty {display:none}
+.task-member-filter,.task-list-tools,.task-list-tools label {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.task-member-filter {width:fit-content;margin:0 0 12px}
+.task-member-filter select,.task-list-tools select,.task-list-tools button,.task-list-editor button,.task-list-editor input,.task-list-editor select {font:inherit;border:1px solid #bac7d4;border-radius:5px;background:white;color:#24374b;padding:6px 9px;max-width:100%}
+.task-list-tools {margin:8px 0;padding:8px;background:#eef4f9;border-radius:6px}
+.task-list-tools [data-remove] {color:#97332c}
+.task-list-tools button:disabled {opacity:.5}
+.task-list-tools[hidden],.task-list-editor [hidden] {display:none!important}
+.task-list-feedback:empty {display:none}
+.task-list-feedback {font-size:13px;overflow-wrap:anywhere}
+[data-member-rows] li {align-items:center;justify-content:flex-start;padding:8px 4px}
+[data-member-rows] li small {margin-inline-start:auto}
+[data-manage-task]:has([data-edit-task]):is(:hover,:focus-within),.task-picked {background:#edf4fa;cursor:pointer}
+button[data-edit-task],button[data-home-title],button[data-home-details] {font:inherit;background:transparent;color:inherit;border:0;text-align:start;cursor:pointer;padding:2px;overflow-wrap:anywhere}
+button[data-edit-task],button[data-home-title] {font-weight:650}
+button[data-home-details] {font-size:12px;color:#4d667c}
+[data-manage-task]:hover [data-edit-task],tr:hover [data-home-title],button[data-edit-task]:focus-visible {color:#174e80;text-decoration:underline}
+.task-list-editor {border:1px solid #c5d1db;border-radius:10px;width:min(350px,90vw);padding:20px;color:#24374b}
+.task-list-editor::backdrop {background:#14223566}
+.task-list-editor form {display:grid;gap:12px}
+.task-list-editor h3,.task-list-editor p {margin:0}
+.task-list-editor label {display:grid;gap:4px;font-size:14px}
+.task-list-editor form>div {display:flex;justify-content:flex-end;gap:8px}
+.task-list-editor button[type=submit] {background:#273750;color:white}

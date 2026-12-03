@@ -1,5 +1,5 @@
 /* Shared calendar and Task BOX. Only a confirmed server write changes the rendered owner. */
-window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvents,closeEdit,reload,embed}) {
+window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,day,ownEvents,closeEdit,reload,embed}) {
   const endpoint="/api/tasks/handoffs", dialog=el("assign-dialog"), form=el("assign-form");
   const button=(label,action,id)=>'<button type="button" data-work-action="'+action+'" data-work-id="'+esc(id)+'">'+esc(label)+'</button>';
   const states={pending:"回答待ち",countered:"日時の変更提案",accepted:"受入済み",declined:"辞退",cancelled:"取消済み"};
@@ -44,18 +44,23 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
     el("person-rows").innerHTML=people.filter(p=>[p.display_name,p.department].join(" ").toLowerCase().includes(q))
       .map(p=>'<button type="button" data-person="'+esc(p.id)+'">'+esc(p.display_name)+(p.department?' · '+esc(p.department):'')+'</button>').join("")||"該当する社員はいません。";
   }
+  function taskTitle(t){
+    if(t.needsAccept)return '<strong>'+esc(t.title)+'</strong>';
+    return '<span class="quick-task-title"><input type="checkbox" data-task-pick value="'+esc(t.id)+'" aria-label="'+esc(t.title+"を選択")+'">'+
+      '<button type="button" data-edit-task>'+esc(t.title)+'</button></span>';
+  }
   function render(){
     const box=owned.filter(t=>!t.planned_starts_at);
     const total=owned.length+otherMine.length;
     el("box-count").textContent=String(total)+"件";
     el("box-rows").innerHTML=box.map(t=>{
       const details=[t.status==="doing"?"対応中":"未着手","時間指定なし",t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean);
-      return '<div class="work-row" draggable="true" data-box-task="'+esc(t.id)+'"><label class="quick-task-title"><input type="checkbox" data-list-complete="'+esc(t.id)+'" aria-label="'+esc(t.title+"を完了")+'">'+esc(t.title)+'</label>'+
+      return '<div class="work-row" draggable="true" data-manage-task="'+esc(t.id)+'" data-box-task="'+esc(t.id)+'">'+taskTitle(t)+
         (details.length?'<small>'+esc(details.join(" ／ "))+'</small>':"")+actions(t)+'</div>';
     }).join("")||(total?"":"自分の未完了タスクはありません。");
     const info=t=>[t.needsAccept?"受諾待ち":t.status==="doing"?"対応中":"未着手",
       t.planned_starts_at?local(t.planned_starts_at).replace("T"," "):"時間指定なし",t.due_on&&"期限 "+t.due_on].filter(Boolean).join(" ／ ");
-    const row=(t,controls)=>'<div class="work-row"><strong>'+esc(t.title)+'</strong><small>'+esc(info(t))+'</small>'+controls+'</div>';
+    const row=(t,controls)=>'<div class="work-row" data-manage-task="'+esc(t.id)+'">'+taskTitle(t)+'<small>'+esc(info(t))+'</small>'+controls+'</div>';
     el("scheduled-task-rows").innerHTML=owned.filter(t=>t.planned_starts_at).map(t=>row(t,actions(t))).join("");
     el("other-own-task-rows").innerHTML=otherMine.map(t=>row(t,"")).join("");
     el("handoff-rows").innerHTML=[["受信",true],["送信",false]].map(([label,incoming])=>{
@@ -70,6 +75,7 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
           [r.purpose&&"目的 "+r.purpose,r.done_condition&&"完了条件 "+r.done_condition,r.estimated_ms&&"想定 "+Math.round(r.estimated_ms/60000)+"分",r.note,r.reply].filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join("")+'<span class="work-actions">'+opts.join("")+'</span></div>';
       }).join("")+'</details>';
     }).join("");
+    taskScopes?.setOwn([...owned,...otherMine]);
     renderPeople();mark();
   }
   async function refresh(explicit=false){
@@ -170,24 +176,6 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
     },listStatus);
     quickTitle.focus();
   };
-  el("box-rows").addEventListener("change",event=>{
-    const check=event.target.closest("[data-list-complete]");
-    if(!check)return;
-    const task=boxTask(check.dataset.listComplete);
-    check.checked=false;
-    if(saving||!task)return;
-    const result=task.requestedByOther?prompt("依頼者に伝える結果を入力してください。")?.trim():null;
-    if(task.requestedByOther&&!result)return;
-    check.disabled=true;
-    run(async()=>{
-      await api.updateTask({id:task.id,action:"completeFromList",status:"done",expectedUpdatedAt:task.updated_at,...(result&&{result})});
-      await refresh();listStatus("「"+task.title+"」を完了にしました。");
-    },async(msg,error)=>{
-      check.disabled=false;
-      if(error.status===409)await refresh();
-      listStatus(msg);
-    });
-  });
   function restore(){if(undo){const last=undo;run(()=>move(last.t,last.period,false));}}
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
     const {mode,id,op,request}=editor,t=boxTask(el("assign-source").value),r=requests.find(x=>x.id===id);

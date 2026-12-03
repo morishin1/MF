@@ -396,7 +396,7 @@
 .cal-memo-links a{display:block;padding:.25rem;overflow-wrap:anywhere}
 .cal-switch[hidden]{display:none}
 </style>
-<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203scopes">
+<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203manage">
 </head>
 <body class="gw-member-ui">
 <div class="wrap cal-wrap" id="wrap">
@@ -460,6 +460,7 @@
         <div id="other-own-task-rows"></div>
       </div>
       <div data-member-tasks hidden>
+        <label class="task-member-filter">担当者 <select data-member-filter aria-label="担当者"><option value="">全メンバー</option></select></label>
         <div data-member-rows></div>
         <p data-member-status role="status"></p>
         <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
@@ -611,8 +612,8 @@
     try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
   }
 </script>
-<script src="/js/calendar-task-scopes.js?v=20261203scopes"></script>
-<script src="/js/calendar-handoffs.js?v=20261203scopes"></script>
+<script src="/js/calendar-task-scopes.js?v=20261203manage"></script>
+<script src="/js/calendar-handoffs.js?v=20261203manage"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -688,7 +689,9 @@
       visibility:task.calendar_visibility, work_status:task.status
     };
   }
-  const taskScopes=isHomeEmbed?null:CalendarTaskScopes.mount(el("calendar-tasks"),API);
+  const taskScopes=isHomeEmbed?null:CalendarTaskScopes.mount(el("calendar-tasks"),API,{
+    onChange:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();}
+  });
   let taskPlanReady=true, todayWork=[], openRequests=[], railSerial=0, railBusy=false;
   async function loadRail(){
     if(isHomeEmbed) return;
@@ -1478,10 +1481,13 @@
       selected=requestedDate;
     }
   }
-  const handoffs=CalendarHandoffs.mount({el,esc,api:API,at,jstDay,hm,pad,
+  const handoffs=CalendarHandoffs.mount({el,esc,api:API,taskScopes,at,jstDay,hm,pad,
     mine:()=>myEmployeeId,day:()=>selected,ownEvents:()=>scope==="mine"?events:[],
     closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();},
     embed:isHomeEmbed});
+  if(isHomeEmbed)window.addEventListener("message",event=>{
+    if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==="gw-task-list-changed")load();
+  });
   // 初回データ取得より先に、ホーム指定の「全員・週」をボタンへ反映する。
   header();
   KPLayout.init({active:"schedule",roles:["member","admin","owner"]}).then(ctx=>{

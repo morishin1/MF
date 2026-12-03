@@ -5,7 +5,7 @@ const lib=f=>fileURLToPath(new URL("../lib/"+f,import.meta.url));
 const tenant=crypto.randomUUID(), user=crypto.randomUUID(), emp=crypto.randomUUID();
 let active=true, signed=true, rpc=[], reads=[];
 mock.module(lib("auth.js"),{namedExports:{requireUser:async(req,res)=>signed?{id:user}:(res.status(401).json({}),null)}});
-mock.module(lib("gw.js"),{namedExports:{gwContext:async()=>({tenantId:tenant,employee:{id:emp,status:active?"active":"left"}})}});
+mock.module(lib("gw.js"),{namedExports:{canManageHr:()=>false,gwContext:async()=>({tenantId:tenant,employee:{id:emp,status:active?"active":"left"}})}});
 mock.module(lib("supabase.js"),{namedExports:{admin:()=>({
   rpc:async(name,args)=>{rpc.push({name,args});return {data:args.p_id};},
   from:table=>{

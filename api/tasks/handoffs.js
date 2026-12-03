@@ -1,6 +1,6 @@
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
-import { gwContext } from "../../lib/gw.js";
+import { gwContext, canManageHr } from "../../lib/gw.js";
 import { admin } from "../../lib/supabase.js";
 import { previewUsesLiveCalendar } from "../../lib/calendar-handoff-guard.js";
 import { ymd } from "../../lib/jst.js";
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     if (error) return json(res,500,{error:"read_failed",hint:"一覧を取得できませんでした。"});
     const rows = view === "owned" ? data.map(({created_by, accepted_at, occ_key, template_id, ...task}) => ({
       ...task, requestedByOther: created_by !== user.id,
-      ...(fullList && {needsAccept:created_by!==user.id && !accepted_at,
+      ...(fullList && {canEdit:created_by===user.id || canManageHr(ctx),needsAccept:created_by!==user.id && !accepted_at,
         listOnly:(created_by!==user.id && !accepted_at) || (occ_key!=null && template_id==null)}),
     })) : data;
     return json(res,200,{rows,more:data.length===100});

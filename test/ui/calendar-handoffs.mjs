@@ -49,7 +49,7 @@ try {
       if(loseResponse){loseResponse=false;return route.abort();}
       return reply({task:quickTasks.get(b.id)});
     }
-    if(path==="/api/tasks"&&method==="PATCH"&&req.postDataJSON().action==="completeFromList"){
+    if(path==="/api/tasks"&&method==="PATCH"&&req.postDataJSON().action==="editFromList"){
       const b=req.postDataJSON(),quick=quickTasks.get(b.id);
       assert.equal(b.expectedUpdatedAt,quick.updated_at);
       quick.status=b.status;
@@ -117,7 +117,7 @@ try {
   await page.waitForFunction(()=>document.querySelector("#quick-task-status").textContent.length>0);
   assert.equal(await title.inputValue(),"メールに返信");
   await add.click();
-  const plain=page.getByRole("checkbox",{name:"メールに返信を完了",exact:true});
+  const plain=page.getByRole("checkbox",{name:"メールに返信を選択",exact:true});
   await plain.waitFor();
   assert.equal(additions[0].id,additions[1].id);
   assert.equal(await plain.count(),1);
@@ -130,13 +130,19 @@ try {
   await page.reload();await ten.waitFor();await ten.getByRole("button",{name:"日時を設定"}).click();
   const start=await page.locator("#assign-start").inputValue(),end=await page.locator("#assign-end").inputValue();
   assert.equal(Date.parse(end)-Date.parse(start),600000);await page.keyboard.press("Escape");
-  await plain.focus();await page.keyboard.press("Space");await plain.waitFor({state:"detached"});
+  await plain.focus();await page.keyboard.press("Space");
+  const bar=page.locator(".task-list-tools");
+  await bar.getByRole("combobox").selectOption("done");
+  assert.equal(quickTasks.get(additions[0].id).status,"todo");
+  await bar.getByRole("button",{name:"まとめて更新"}).click();await plain.waitFor({state:"detached"});
   assert.equal(await page.locator("#box-count").textContent(),"2件");
   const delegated=quickTasks.get(additions.at(-1).id);
   delegated.requestedByOther=true;await page.reload();await ten.waitFor();
-  page.once("dialog",d=>d.dismiss());await ten.getByRole("checkbox").click();
+  await ten.getByRole("checkbox").check();
+  await bar.getByRole("combobox").selectOption("done");
+  page.once("dialog",d=>d.dismiss());await bar.getByText("まとめて更新").click();
   assert.equal(delegated.status,"todo");
-  page.once("dialog",d=>d.accept("内容を確認しました"));await ten.getByRole("checkbox").click();
+  page.once("dialog",d=>d.accept("内容を確認しました"));await bar.getByText("まとめて更新").click();
   await ten.waitFor({state:"detached"});assert.equal(delegated.result,"内容を確認しました");
   await page.reload();await box.waitFor();
   assert.equal(await page.locator("#box-count").textContent(),"1件");
@@ -145,7 +151,7 @@ try {
   assert.equal(await page.locator("#f-start").isVisible(),false);
   await page.locator("#f-title").fill("郵便を確認");
   await page.locator("#cal-save").click();
-  await page.getByRole("checkbox",{name:"郵便を確認を完了"}).waitFor();
+  await page.getByRole("checkbox",{name:"郵便を確認を選択"}).waitFor();
   const fields=additions.at(-1);
   assert.equal(fields.title,"郵便を確認");assert.equal(fields.action,"addToList");
   assert.equal(fields.calendarPlan,undefined);assert.equal(fields.estimateMinutes,undefined);assert.equal(fields.dueOn,null);

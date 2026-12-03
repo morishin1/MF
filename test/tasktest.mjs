@@ -150,6 +150,7 @@ function table(name) {
     delete() {
       const g = [];
       const r2 = { eq: (k, v) => { g.push([k, v]); return r2; }, select: () => r2,
+                   maybeSingle:async()=>{const result=await r2;return {data:result.data[0]||null,error:result.error};},
                    then: (fn) => {
                      const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => Array.isArray(v) ? v.includes(x[k]) : x[k] === v));
                      db.rows[name] = (db.rows[name] || []).filter((x) => !hit.includes(x));
@@ -258,7 +259,14 @@ await ok("メンバー一覧は他の担当者の閲覧可能な未完了タス�
   assert.equal(q.alternatives[0],"category.is.null,category.neq.private");
   assert.match(q.alternatives[1],/calendar_visibility.eq.shared/);
   assert.match(q.alternatives[1],/box_visibility.eq.shared/);
-  assert.doesNotMatch(q.cols,/body|created_by|result/);
+  assert.doesNotMatch(q.cols,/body|result/);
+  assert.equal("created_by" in first.body.tasks[0],false);
+  assert.equal(first.body.tasks[0].canEdit,false);
+  const person=crypto.randomUUID();
+  db.memberPage[0].created_by="u-hanako";
+  assert.equal((await get("?scope=members&assigneeId="+person)).body.tasks[0].canEdit,true);
+  assert.ok(db.memberQuery.filters.some(([k,v])=>k==="assignee_id"&&v===person));
+  assert.equal((await get("?scope=members&assigneeId=bad")).statusCode,400);
   const next=await get("?scope=members&offset=100");
   assert.deepEqual([next.body.tasks[0].id,next.body.more],[100,false]);
   assert.equal((await get("?scope=members&offset=-1")).statusCode,400);
@@ -313,6 +321,32 @@ await ok("リスト完了は本人の未予定の仕事に限り、受けた依�
   assert.equal((await patch({...body,result:"確認済み"})).statusCode,200);
   assert.equal(db.rows.gw_tasks[0].result,"確認済み");
   assert.equal(told.length,1);
+});
+await ok("一覧の編集・削除は権限と表示時の更新日時を照合し、本番DBに接続するプレビューでは書き込まない",async()=>{
+  setup({task:{created_by:"u-hanako"}});
+  const t=db.rows.gw_tasks[0];
+  const edit={id:t.id,action:"editFromList",title:"確認と返信",expectedUpdatedAt:t.updated_at};
+  const remove=version=>call(tasks,{method:"DELETE",url:"/api/tasks?"+new URLSearchParams({action:"deleteFromList",id:t.id,expectedUpdatedAt:version})});
+  assert.equal((await patch({...edit,expectedUpdatedAt:"2000-01-01"})).statusCode,409);
+  assert.equal((await patch(edit)).statusCode,200);
+  assert.equal(t.title,edit.title);
+  assert.equal((await remove(edit.expectedUpdatedAt)).statusCode,409);
+  t.created_by="u-taro";
+  assert.equal((await remove(t.updated_at)).statusCode,403);
+  t.assignee_id="emp-taro";
+  assert.equal((await patch({...edit,expectedUpdatedAt:t.updated_at})).statusCode,403);
+  t.created_by="u-hanako";
+  const env=process.env.VERCEL_ENV, url=process.env.SUPABASE_URL;
+  try {
+    process.env.VERCEL_ENV="preview";process.env.SUPABASE_URL="https://htglvascsuqkixpmclwr.supabase.co";
+    assert.equal((await patch({...edit,expectedUpdatedAt:t.updated_at})).body.error,"preview_readonly");
+    assert.equal((await remove(t.updated_at)).body.error,"preview_readonly");
+  } finally {
+    if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;
+    if(url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=url;
+  }
+  assert.equal((await remove(t.updated_at)).statusCode,200);
+  assert.equal(db.rows.gw_tasks.length,0);
 });
 await ok("本人は件数付きの複数日タスクを予定化できる", async () => {
   setup();

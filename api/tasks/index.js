@@ -74,10 +74,11 @@ async function readTasks(build) {
  * 書き換えたあとの1件を返す。068 がまだの環境でも返せるように、
  * 足した列を付けて引いて、だめなら元の形で引き直す
  */
-async function writeTask(sbAdmin, id, patch, employeeId, listVersion) {
+async function writeTask(sbAdmin, id, patch, employeeId, version, unscheduled = false) {
   const run = (cols) => {
     let query = sbAdmin.from("gw_tasks").update(patch).eq("id", id).eq("assignee_id",employeeId);
-    if (listVersion) query = query.eq("updated_at", listVersion).is("planned_starts_at", null)
+    if (version) query = query.eq("updated_at", version);
+    if (unscheduled) query = query.is("planned_starts_at", null)
       .eq("is_template", false).in("status", ["todo", "doing"]);
     return query.select(cols).maybeSingle();
   };
@@ -85,6 +86,9 @@ async function writeTask(sbAdmin, id, patch, employeeId, listVersion) {
   if (!flow.error) return flow;
   return run(FIELDS);
 }
+
+const taskConflict = res => json(res,409,{error:"task_changed",hint:"別の変更があります。一覧を読み直してください。"});
+const previewReadOnly = res => json(res,403,{error:"preview_readonly",hint:"このプレビューでは本番タスクの更新・削除はできません。"});
 
 export default async function handler(req, res) {
   const user = await requireUser(req, res);
@@ -107,16 +111,22 @@ export default async function handler(req, res) {
         return json(res,400,{error:"invalid_offset"});
       }
       // Use the caller's RLS policies for tasks and the employee directory.
-      const {data,error} = await sb.from("gw_tasks")
-        .select("id,title,status,due_on,planned_starts_at,assignee:gw_employees!gw_tasks_assignee_id_fkey!inner(id,display_name)")
+      const person = params.get("assigneeId");
+      if (person && !UUID.test(person)) return json(res,400,{error:"invalid_assignee"});
+      let query = sb.from("gw_tasks")
+        .select("id,title,status,due_on,created_by,updated_at,planned_starts_at,assignee:gw_employees!gw_tasks_assignee_id_fkey!inner(id,display_name)")
         .eq("tenant_id",ctx.tenantId).eq("assignee.tenant_id",ctx.tenantId).in("assignee.status",["active","leaving"])
         .neq("assignee_id",ctx.employee.id).eq("is_template",false).in("status",["todo","doing"])
         .or("category.is.null,category.neq.private")
-        .or("and(planned_starts_at.is.null,or(box_visibility.is.null,box_visibility.eq.shared)),and(planned_starts_at.not.is.null,calendar_visibility.eq.shared))")
-        .order("assignee_id").order("due_on",{ascending:true,nullsFirst:false}).order("id")
+        .or("and(planned_starts_at.is.null,or(box_visibility.is.null,box_visibility.eq.shared)),and(planned_starts_at.not.is.null,calendar_visibility.eq.shared))");
+      if (person) query = query.eq("assignee_id",person);
+      const {data,error} = await query.order("assignee_id").order("due_on",{ascending:true,nullsFirst:false}).order("id")
         .range(offset,offset+100);
       if (error) return json(res,500,{error:"tasks_unavailable",hint:"メンバーのタスクを取得できませんでした。"});
-      return json(res,200,{tasks:data.slice(0,100),more:data.length>100});
+      const tasks = data.slice(0,100).map(({created_by,...task}) => ({
+        ...task, canEdit:canManageHr(ctx) || created_by===user.id,
+      }));
+      return json(res,200,{tasks,more:data.length>100});
     }
 
     if (scope === "mine" && !ctx.employee) {
@@ -258,6 +268,15 @@ export default async function handler(req, res) {
     const body = await readJson(req);
     if (!body?.id) return json(res, 400, { error: "invalid_body", required: ["id"] });
     const listComplete = body.action === "completeFromList";
+    const listEdit = body.action === "editFromList";
+    if (listEdit) {
+      if (previewUsesLiveCalendar()) return previewReadOnly(res);
+      if (!Number.isFinite(Date.parse(body.expectedUpdatedAt)) ||
+          Object.keys(body).some(k=>!["id","action","expectedUpdatedAt","status","title","dueOn","result"].includes(k)) ||
+          (body.title !== undefined && (typeof body.title !== "string" || !body.title.trim() || body.title.length>200))) {
+        return json(res,400,{error:"invalid_edit",hint:"タスク名と更新内容を確認してください。"});
+      }
+    }
     if (listComplete) {
       if (previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューではタスクを完了にできません。"});
       if (body.status !== "done" || body.calendarPlan !== undefined || !Number.isFinite(Date.parse(body.expectedUpdatedAt))) {
@@ -268,7 +287,7 @@ export default async function handler(req, res) {
     const sbAdmin = admin();
     const { data: task, error: qe } = await sbAdmin
       .from("gw_tasks")
-      .select(body.calendarPlan !== undefined || listComplete ? "id, assignee_id, created_by, title, accepted_at, planned_starts_at, planned_ends_at" : "id, assignee_id, created_by, title")
+      .select(body.calendarPlan !== undefined || listComplete || listEdit ? "id, assignee_id, created_by, title, accepted_at, planned_starts_at, planned_ends_at" : "id, assignee_id, created_by, title")
       .eq("id", body.id)
       .eq("tenant_id", ctx.tenantId)
       .maybeSingle();
@@ -308,7 +327,9 @@ export default async function handler(req, res) {
 
     if (body.assigneeId !== undefined && body.assigneeId !== task.assignee_id && (task.assignee_id || body.assigneeId !== ctx.employee?.id)) return requireHandoff(res);
     // 管理者・人事と、頼んだ本人は全部直せる。RLS が最終的な可否を決める
-    if (!listComplete && (canManageHr(ctx) || task.created_by === user.id)) {
+    const received = task.assignee_id===ctx.employee?.id && task.created_by!==user.id;
+    if (listEdit && received && !task.accepted_at) return json(res,409,{error:"accept_required",hint:"先に依頼を引き受けてください。"});
+    if (!listComplete && !(listEdit && received && body.status !== undefined) && (canManageHr(ctx) || task.created_by === user.id)) {
       const row = normalize(body, { partial: true });
       if (row.error) return json(res, 400, row);
       if (row.value.assignee_id && !(await isPeer(ctx.tenantId, row.value.assignee_id))) {
@@ -316,14 +337,12 @@ export default async function handler(req, res) {
       }
       const patch = withCompletion(row.value);
 
-      const { data, error } = await sb
-        .from("gw_tasks")
-        .update(patch)
-        .eq("id", body.id)
-        .eq("tenant_id", ctx.tenantId)
-        .select(WITH_NAMES)
+      let update = sb.from("gw_tasks").update(patch).eq("id",body.id).eq("tenant_id",ctx.tenantId);
+      if (listEdit) update = update.eq("updated_at",body.expectedUpdatedAt);
+      const { data, error } = await update.select(WITH_NAMES)
         .maybeSingle();
       if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_update_failed", detail: error.message });
+      if (listEdit && !data) return taskConflict(res);
       if (!data) return json(res, 404, { error: "task_not_found" });
       const names = await creatorNames([data]);
       return json(res, 200, { task: shape(data, user.id, ctx, names) });
@@ -334,6 +353,7 @@ export default async function handler(req, res) {
     if (!ctx.employee) return json(res, 403, { error: "forbidden" });
     if (task.assignee_id !== ctx.employee.id) return json(res, 403, { error: "not_your_task" });
 
+    if (listEdit && (body.title !== undefined || body.dueOn !== undefined)) return json(res,403,{error:"forbidden"});
     const fromOther = task.created_by !== user.id;
     if (listComplete && fromOther && !task.accepted_at) return json(res,409,{error:"accept_required",hint:"先に依頼を引き受けてください。"});
 
@@ -387,10 +407,10 @@ export default async function handler(req, res) {
       if (body.result !== undefined) patch.result = String(body.result || "").trim().slice(0, 1000) || null;
     }
 
-    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch), ctx.employee.id, listComplete && body.expectedUpdatedAt);
+    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch), ctx.employee.id, (listComplete || listEdit) && body.expectedUpdatedAt, listComplete);
     // 068 がまだの環境では result 列が無い。結果を落として、完了そのものは通す。
     // 「書いたのに完了できない」より、「完了はできたが結果が残らない」ほうがまし
-    if (!listComplete && error && /result/.test(error.message || "")) {
+    if (!listComplete && !listEdit && error && /result/.test(error.message || "")) {
       const { result, ...rest } = patch;
       ({ data, error } = await writeTask(sbAdmin, body.id, withCompletion(rest), ctx.employee.id));
     }
@@ -420,7 +440,10 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    const id = new URL(req.url, "http://localhost").searchParams.get("id");
+    const params = new URL(req.url, "http://localhost").searchParams;
+    const id = params.get("id"), fromList = params.get("action")==="deleteFromList";
+    if (fromList && previewUsesLiveCalendar()) return previewReadOnly(res);
+    if (fromList && !Number.isFinite(Date.parse(params.get("expectedUpdatedAt")))) return json(res,400,{error:"version_required"});
     if (!id) return json(res, 400, { error: "invalid_query", required: ["id"] });
 
     // 頼んだ本人も取り消せる。取り消せないと、間違えて頼んだものが
@@ -433,14 +456,12 @@ export default async function handler(req, res) {
       return json(res, 403, { error: "not_your_task", hint: "自分が頼んだものだけ取り消せます" });
     }
 
-    const { data, error } = await sb
-      .from("gw_tasks")
-      .delete()
-      .eq("id", id)
-      .eq("tenant_id", ctx.tenantId)
-      .select("id")
+    let deletion = sb.from("gw_tasks").delete().eq("id",id).eq("tenant_id",ctx.tenantId);
+    if (fromList) deletion = deletion.eq("updated_at",params.get("expectedUpdatedAt"));
+    const { data, error } = await deletion.select("id")
       .maybeSingle();
     if (error) return json(res, error.code === "42501" ? 403 : 500, { error: "db_delete_failed", detail: error.message });
+    if (fromList && !data) return taskConflict(res);
     if (!data) return json(res, 404, { error: "task_not_found" });
     return json(res, 200, { ok: true, id });
   }
