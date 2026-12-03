@@ -10,7 +10,7 @@ const script=readFileSync(join(base,"js/calendar-team-board.js"),"utf8");
 const nodes={};
 function control(){
   return {value:"",hidden:false,dataset:{},innerHTML:"",listeners:{},
-    addEventListener(kind,fn){this.listeners[kind]=fn;},
+    addEventListener(kind,fn){this.listeners[kind]=fn;},querySelectorAll(){return [];},
     querySelector(sel){const sub=this.sub||(this.sub={});return sub[sel]||(sub[sel]=control());}};
 }
 const doc={getElementById(id){return nodes[id]||(nodes[id]=control());}};
@@ -45,6 +45,14 @@ input.listeners.input({target:{value:"企画"}});
 assert.equal(redraws,1);
 assert.equal(board.keep(events[0]),false,"name filter excludes other person");
 assert.equal(board.keep(events[1]),true,"name filter includes selected person");
+input.listeners.input({target:{value:""}});
+const storage=new Map(),prefs={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+board.usePreferences("first",prefs);
+nodes["cal-team-tools"].querySelector("#ct-members-list").listeners.change({target:{matches:()=>true,dataset:{memberId:"a"},checked:false}});
+assert.equal(board.keep(events[0]),false);
+board.usePreferences("second",prefs);assert.equal(board.keep(events[0]),true);
+board.usePreferences("first",prefs);assert.equal(board.keep(events[0]),false);
+nodes["cal-team-tools"].querySelector("#ct-show").listeners.click();assert.equal(board.keep(events[0]),true);
 board.sync(people,()=>{},"mine");
 assert.equal(nodes["cal-team-tools"].hidden,true,"controls hidden in personal scope");
 console.log("PASS Calendar member-by-day/week board, filtering, escaping, private UI");

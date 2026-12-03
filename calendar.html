@@ -223,6 +223,13 @@
   .ct-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:0 0 8px;padding:12px;border:1px solid #dbe4ef;background:#f5f8fc;border-radius:12px}
   .ct-tools label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:145px;color:#52647a;font-size:11px;font-weight:700}
   .ct-tools input,.ct-tools select{width:100%;min-width:0;box-sizing:border-box;padding:8px 9px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font:inherit;font-size:13px}
+  .ct-members{position:relative;flex:1;min-width:160px}
+  .ct-members summary,.ct-picker-actions button{cursor:pointer;background:white;color:#34445e;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font:inherit;font-size:13px}
+  .ct-picker{position:absolute;right:0;top:100%;z-index:5;width:min(290px,80vw);padding:10px;background:white;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 4px 12px #17294720}
+  .ct-picker-actions{display:flex;gap:6px;margin-bottom:6px}
+  #ct-members-list{max-height:15rem;overflow:auto}
+  #ct-members-list label{flex-direction:row;align-items:center;gap:8px;font-size:13px;padding:6px 2px;cursor:pointer}
+  #ct-members-list input{width:16px;height:16px;flex:none}
   .ct-caption{font-size:11px;color:#64748b;line-height:1.6;margin-bottom:12px}
   .ct-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid #dce4ee;border-radius:10px}
   .ct-board{display:grid;background:#fff}
@@ -310,6 +317,13 @@
   .cal-rail-card { padding:13px; background:#fff; border:1px solid var(--border); border-radius:11px; }
   .cal-rail-card summary {cursor:pointer;font-weight:650;padding:2px 0 6px}
   .work-row {display:grid;gap:4px;border-top:1px solid var(--border);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+  #quick-task-form {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+  #quick-task-form input,#quick-task-form select {min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:5px}
+  #quick-task-form input {width:100%;box-sizing:border-box}
+  #quick-task-form select {flex:1}
+  .quick-task-title {display:flex;align-items:flex-start;gap:7px;font-weight:650;cursor:pointer}
+  .quick-task-title input {flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--primary)}
+  #quick-task-status:empty {display:none}
   .work-actions {display:flex;gap:5px;flex-wrap:wrap}
   .work-actions button,#person-rows button {font:inherit;border:1px solid var(--border);background:white;border-radius:5px;padding:3px 7px;cursor:pointer}
   #person-rows {max-height:15rem;overflow:auto;display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -353,11 +367,12 @@
   dialog.cal-form::backdrop { background:#1b2b4866; }
   .cal-form-head { display:flex; align-items:center; justify-content:space-between; padding:14px 17px; border-bottom:1px solid var(--border); }
   .cal-form-head h2 { font-size:19px; margin:0; }
-  .cal-form-fields { display:grid; gap:10px; padding:14px 17px; overflow:auto; flex:1; align-content:start; }
-  .cal-form-fields .cal-switch { justify-self:start; }
+  .cal-form-fields { display:grid; grid-auto-rows:max-content; gap:10px; padding:14px 17px; overflow:auto; flex:1; align-content:start; }
+  .cal-form-fields .cal-switch { justify-self:start; max-width:100%; flex-wrap:wrap; }
   .cal-form-fields input,.cal-form-fields select,.cal-form-fields textarea { width:100%; min-width:0; margin:0; }
   .cal-form-fields select { min-height:37px; }
   .cal-form-fields .cal-time-pair { display:grid; grid-template-columns:1.4fr 1fr 1fr; align-items:end; gap:8px; }
+  .cal-form-fields .cal-time-pair[hidden] { display:none; }
   .cal-form-fields .cal-form-check { display:flex; align-items:center; gap:8px; }
   .cal-form-check input { width:16px; height:16px; accent-color:var(--primary); }
   .cal-form-options { display:flex; flex-wrap:wrap; gap:6px; border-top:1px solid var(--border); padding-top:9px; }
@@ -411,7 +426,19 @@
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
     <aside class="cal-rail" aria-label="自分の業務">
-      <details class="cal-rail-card" id="work-box" open><summary>タスクBOX <span id="box-count"></span></summary><div id="box-rows"></div></details>
+      <details class="cal-rail-card" id="work-box" open>
+        <summary>タスクリスト <span id="box-count"></span></summary>
+        <form id="quick-task-form">
+          <input id="quick-task-title" aria-label="タスク名" placeholder="タスク名を入力" required maxlength="200">
+          <select id="quick-task-minutes" aria-label="所要時間の目安">
+            <option value="">所要時間なし</option><option value="5">5分</option><option value="10">10分</option>
+            <option value="15">15分</option><option value="30">30分</option><option value="60">60分</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm" id="quick-task-add" disabled>追加</button>
+        </form>
+        <p id="quick-task-status" role="status"></p>
+        <div id="box-rows"></div>
+      </details>
       <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
       <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
       <p id="handoff-status" role="status"></p>
@@ -491,15 +518,16 @@
     <div class="cal-switch" role="group" id="cal-form-kind" aria-label="種類">
       <button type="button" id="f-kind-event" onclick="setFormKind('event')">予定</button>
       <button type="button" id="f-kind-task" onclick="setFormKind('task')">タスク</button>
+      <button type="button" id="f-kind-list" onclick="setFormKind('list')">時間なしタスク</button>
     </div>
     <div><label for="f-title">件名</label><input id="f-title" maxlength="200" placeholder="例　営業ミーティング"></div>
-    <div class="cal-time-pair">
+    <div class="cal-time-pair" id="f-times">
       <div><label for="f-date">日付</label><input id="f-date" type="date"></div>
       <div><label for="f-start">開始</label><input id="f-start" type="time"></div>
       <div><label for="f-end">終了</label><input id="f-end" type="time"></div>
     </div>
     <div><label for="f-category">区分</label><select id="f-category"><option value="work">業務</option><option value="meeting">ミーティング</option><option value="visit">訪問・面談</option><option value="other">その他</option></select></div>
-    <div><label for="f-visibility">公開範囲</label><select id="f-visibility"><option value="shared">全員に共有</option><option value="busy">時刻のみ共有</option><option value="private">自分だけ</option></select></div>
+    <div><label for="f-visibility" id="f-visibility-label">公開範囲</label><select id="f-visibility"><option value="shared">全員に共有</option><option value="busy">時刻のみ共有</option><option value="private">自分だけ</option></select></div>
     <div id="f-due-wrap" hidden><label for="f-due">期限（任意）</label><input id="f-due" type="date"></div>
     <div id="f-quantity-wrap"><label for="f-quantity">予定の数字（任意）</label><input id="f-quantity" maxlength="30" placeholder="例　10件・3社"><p id="cal-quantity-note" class="muted"></p></div>
     <details class="cal-optional"><summary>場所・メモ</summary><div id="f-place-wrap"><label for="f-place">場所</label><input id="f-place" maxlength="200"></div><label for="f-body">メモ</label><textarea id="f-body" rows="3" maxlength="2000"></textarea></details>
@@ -549,8 +577,13 @@
 </div>
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
-<script src="/js/calendar-team-board.js?v=20261203handoff"></script>
-<script src="/js/calendar-handoffs.js?v=20261203"></script>
+<script src="/js/calendar-team-board.js?v=20261203members"></script>
+<script data-calendar-preferences>
+  function initCalendarPreferences(employeeId){
+    try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
+  }
+</script>
+<script src="/js/calendar-handoffs.js?v=20261203list"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -1005,7 +1038,7 @@
   }
   function renderEventList(){
     const [start,end]=range(),startDate=dateKey(start),endDate=dateKey(end);
-    let rows=localEvents().filter(e=>jstDay(e.startsAt)>=startDate&&jstDay(e.startsAt)<endDate).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
+    let rows=localEvents().filter(e=>jstDay(e.startsAt)>=startDate&&jstDay(e.startsAt)<endDate&&(scope!=="team"||CalendarTeamBoard.keep(e))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
     if(view==="month")rows=rows.filter(e=>jstDay(e.startsAt).slice(0,7)===dateKey(current).slice(0,7));
     const title=(scope==="mine"?"自分":"全員")+"の予定一覧（"+(view==="month"?"今月":view==="week"?"今週":"今日")+"）";
     el("cal-list-heading").textContent=title;
@@ -1254,19 +1287,23 @@
       window.parent.postMessage({type:"gw:calendar-saved"},location.origin);
   }
   let formKind="event";
+  let listDraftId=null;
   let taskQuantityAvailable=false;
   function newEvent(){openForm();}
   function setFormKind(kind){
     el("cal-formmsg").textContent=kind==="task"&&!taskPlanReady?"タスクの取得状況は未確認です。保存時に確認します。":"";
     formKind=kind;
-    for(const type of ["event","task"]){
+    const task=kind!=="event";
+    el("f-times").hidden=kind==="list";
+    el("f-visibility-label").textContent=kind==="list"?"予定に入れたときの公開範囲":"公開範囲";
+    for(const type of ["event","task","list"]){
       const button=el("f-kind-"+type);
       button.classList.toggle("on",kind===type);
       button.setAttribute("aria-pressed",String(kind===type));
     }
-    el("f-due-wrap").hidden=kind!=="task"||editing?.byMe===false;
-    const canStoreQuantity=kind==="task"?taskQuantityAvailable:quantityAvailable;
-    el("f-quantity-wrap").hidden=kind==="task"&&(!canStoreQuantity||editing?.byMe===false);
+    el("f-due-wrap").hidden=!task||editing?.byMe===false;
+    const canStoreQuantity=task?taskQuantityAvailable:quantityAvailable;
+    el("f-quantity-wrap").hidden=task&&(!canStoreQuantity||editing?.byMe===false);
     el("f-quantity").disabled=!canStoreQuantity;
     el("cal-quantity-note").textContent=canStoreQuantity?"":"数字の保存は現在利用できません。";
     el("f-place-wrap").hidden=kind!=="event";
@@ -1277,7 +1314,7 @@
     if(duplicateDialog.isOpen()||busy||batchSaving||calendarWriteUncertain||scope!=="mine")return;
     const entry=item||events.find(row=>row.id===id);
     if(id&&!entry)return;
-    editing=entry||null;
+    editing=entry||null;listDraftId=null;
     handoffs.editActions(entry);
     const mode=kind||(entry?.source==="task"?"task":"event");
     if(mode==="task"&&!taskPlanReady){message("現在はタスクの実施日時を確認できません。",true);return;}
@@ -1324,7 +1361,7 @@
   for(const id of ["f-date","f-start","f-end"])el(id).addEventListener("input",checkFormOverlap);
   function checkFormOverlap(){
     const day=el("f-date").value,start=el("f-start").value,end=el("f-end").value;
-    const overlaps=day&&start&&end&&start<end&&events.some(event=>event.id!==editing?.id&&
+    const overlaps=formKind!=="list"&&day&&start&&end&&start<end&&events.some(event=>event.id!==editing?.id&&
       Date.parse(event.starts_at)<Date.parse(at(day,end))&&Date.parse(event.ends_at)>Date.parse(at(day,start)));
     el("cal-overlap").hidden=!overlaps;
     el("cal-overlap").textContent=overlaps?"この時間帯に別の予定があります。重ねて登録できます。":"";
@@ -1347,13 +1384,20 @@
     if(duplicateDialog.isOpen()||busy||railBusy||scope!=="mine"||calendarWriteUncertain)return;
     const title=el("f-title").value.trim(),start=el("f-start").value,end=el("f-end").value,day=el("f-date").value;
     const original=editing;
-    const keepDates=el("f-date").disabled;
-    if(!title||!day||!start||!end||(!keepDates&&end<=start)){el("cal-formmsg").textContent="件名、日付、開始・終了時刻を確認してください。";return;}
+    const keepDates=el("f-date").disabled,list=formKind==="list",task=formKind!=="event";
+    if(!title){el("cal-formmsg").textContent="件名を入力してください。";el("f-title").focus();return;}
+    if(!list&&(!day||!start||!end||(!keepDates&&end<=start))){el("cal-formmsg").textContent="件名、日付、開始・終了時刻を確認してください。";return;}
     const category=el("f-category").value,body=el("f-body").value.trim()||null,visibility=el("f-visibility").value;
-    const startsAt=keepDates?original.starts_at:at(day,start),endsAt=keepDates?original.ends_at:at(day,end);
-    const task=formKind==="task";
-    const fields=task?{title,category,body,dueOn:el("f-due").value||null,calendarPlan:{startsAt,endsAt,visibility}}:
-      {title,category,body,location:el("f-place").value.trim()||null,visibility,startsAt,endsAt};
+    const fields={title,category,body};
+    if(task)fields.dueOn=el("f-due").value||null;
+    if(list){
+      listDraftId??=crypto.randomUUID();
+      Object.assign(fields,{action:"addToList",id:listDraftId,visibility});
+    }else{
+      const startsAt=keepDates?original.starts_at:at(day,start),endsAt=keepDates?original.ends_at:at(day,end);
+      if(task)fields.calendarPlan={startsAt,endsAt,visibility};
+      else Object.assign(fields,{location:el("f-place").value.trim()||null,visibility,startsAt,endsAt});
+    }
     try{
       if(task?taskQuantityAvailable&&original?.byMe!==false:quantityAvailable){
         Object.assign(fields,CalendarQuantity.parse(el("f-quantity").value));
@@ -1370,11 +1414,11 @@
         else await API.updateEvent(change);
       }else if(task)await API.createTask(fields);
       else await API.createEvent(fields);
-      selected=day;current=localDate(day);
+      if(!list){selected=day;current=localDate(day);}
       closeForm(true);
       const [loaded]=await Promise.all([load(),loadRail()]);
       notifyHomeSchedule();
-      message(loaded?"保存しました。":"保存しました。表示は再読み込みして確認してください。",!loaded);
+      message(loaded?(list?"タスクリストに追加しました。":"保存しました。"):"保存しました。表示は再読み込みして確認してください。",!loaded);
     }catch(error){
       const known=[400,401,403,404,409,422].includes(Number(error.status))||error.code==="calendar_quantity_unavailable";
       calendarWriteUncertain=!known;
@@ -1411,7 +1455,8 @@
   header();
   KPLayout.init({active:"schedule",roles:["member","admin","owner"]}).then(ctx=>{
     if(!ctx)return;
-    myEmployeeId=ctx?.gw?.employee?.id||ctx?.employee?.id||null;
+    myEmployeeId=ctx.me?.gw?.employee?.id||ctx.gw?.employee?.id||ctx.employee?.id||null;
+    window.initCalendarPreferences?.(myEmployeeId);
     load();loadRail();
   });
 

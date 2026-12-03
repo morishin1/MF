@@ -4,6 +4,9 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   const button=(label,action,id)=>'<button type="button" data-work-action="'+action+'" data-work-id="'+esc(id)+'">'+esc(label)+'</button>';
   const states={pending:"回答待ち",countered:"日時の変更提案",accepted:"受入済み",declined:"辞退",cancelled:"取消済み"};
   const local=value=>jstDay(value)+"T"+hm(value);
+  const quickForm=el("quick-task-form"), quickTitle=el("quick-task-title"), quickMinutes=el("quick-task-minutes");
+  const listStatus=msg=>{el("quick-task-status").textContent=msg;};
+  let draft=null;
   let owned=[], people=[], requests=[], generation=0, ready=false, drag=null, over=null, editor=null, saving=false, undo=null;
   const name=id=>people.find(p=>p.id===id)?.display_name||(id===mine()?"自分":"社員");
   const boxTask=id=>owned.find(t=>t.id===id);
@@ -28,7 +31,7 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   function actions(t){
     const buttons=[];
     buttons.push(button(bounds(t).start?"日時を変更":"日時を設定","plan",t.id));
-    if(bounds(t).start)buttons.push(button("BOXへ移動","box",t.id));
+    if(bounds(t).start)buttons.push(button("タスクリストへ戻す","box",t.id));
     if(t.category!=="private"){
       buttons.push(button("担当者へ依頼","request",t.id));
       if(previous(t.id))buttons.push(button("前の依頼者へ返却","return",t.id));
@@ -44,13 +47,16 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   function render(){
     const box=owned.filter(t=>!t.planned_starts_at);
     el("box-count").textContent=String(box.length)+"件";
-    el("box-rows").innerHTML=box.map(t=>'<div class="work-row" draggable="true" data-box-task="'+esc(t.id)+'"><b>'+esc(t.title)+'</b><small>'+
-      esc([t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean).join(" ／ "))+'</small>'+actions(t)+'</div>').join("")||"未予定の仕事はありません。";
+    el("box-rows").innerHTML=box.map(t=>{
+      const details=[t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean);
+      return '<div class="work-row" draggable="true" data-box-task="'+esc(t.id)+'"><label class="quick-task-title"><input type="checkbox" data-list-complete="'+esc(t.id)+'" aria-label="'+esc(t.title+"を完了")+'">'+esc(t.title)+'</label>'+
+        (details.length?'<small>'+esc(details.join(" ／ "))+'</small>':"")+actions(t)+'</div>';
+    }).join("")||"未完了のタスクはありません。";
     el("handoff-rows").innerHTML=[["受信",true],["送信",false]].map(([label,incoming])=>{
       const rows=requests.filter(r=>(r.recipient_id===mine())===incoming);
       return '<details '+(rows.some(r=>["pending","countered"].includes(r.state))?"open":"")+'><summary>'+label+' '+rows.length+'件</summary>'+rows.map(r=>{
         const opts=[];
-        if(r.state==="pending"&&incoming)opts.push(button(r.starts_at?"この日時で受け入れる":"BOXで受け入れる","accept",r.id),button("日時を提案","counter",r.id));
+        if(r.state==="pending"&&incoming)opts.push(button(r.starts_at?"この日時で受け入れる":"タスクリストで受け入れる","accept",r.id),button("日時を提案","counter",r.id));
         if(r.state==="countered"&&!incoming)opts.push(button("提案を受け入れる","accept",r.id));
         if(["pending","countered"].includes(r.state))opts.push(button(incoming?"辞退":"取り消す",incoming?"decline":"cancel",r.id));
         const period=r.starts_at?local(r.starts_at).replace("T"," ")+" ～ "+local(r.ends_at).replace("T"," "):"日時未定";
@@ -63,16 +69,17 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   async function refresh(explicit=false){
     if(embed&&!explicit)return;
     const seq=++generation;
-    try{
-      const data=await Promise.all(["owned","people","requests"].map(all));
-      if(seq!==generation)return;
-      [owned,people,requests]=data;ready=true;render();
-    }catch(e){
-      if(seq!==generation)return;
-      ready=false;owned=[];people=[];requests=[];
-      for(const id of ["box-rows","person-rows","handoff-rows"])el(id).textContent=e.hint||"取得できませんでした。再読み込みしてください。";
-      el("box-count").textContent="";mark();
-    }
+    const results=await Promise.allSettled(["owned","people","requests"].map(all));
+    if(seq!==generation)return;
+    [owned,people,requests]=results.map(result=>result.value||[]);
+    ready=results.every(result=>result.status==="fulfilled");
+    render();
+    const listAvailable=results[0].status==="fulfilled";
+    el("quick-task-add").disabled=!listAvailable;
+    if(!listAvailable)el("box-count").textContent="";
+    ["box-rows","person-rows","handoff-rows"].forEach((id,index)=>{
+      if(results[index].status==="rejected")el(id).textContent=results[index].reason?.hint||"取得できませんでした。再読み込みしてください。";
+    });
   }
   function mark(){
     if(embed)return;
@@ -134,14 +141,45 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
     const result=isTask(t)?await api.updateTask({...base,calendarPlan:period?{...period,visibility}:null}):await api.updateEvent({...base,...period});
     const version=(isTask(t)?result:result.event)?.updated_at;
     undo=remember&&version?{t:{...t,updated_at:version,starts_at:period?.startsAt||null,ends_at:period?.endsAt||null,planned_starts_at:period?.startsAt||null,planned_ends_at:period?.endsAt||null,visibility},period:old.start?{startsAt:old.start,endsAt:old.end}:null}:null;
-    await reload();status(remember?(period?"日時を保存しました。":"タスクBOXへ移しました。"):"元に戻しました。",Boolean(undo));
+    await reload();status(remember?(period?"日時を保存しました。":"タスクリストへ戻しました。"):"元に戻しました。",Boolean(undo));
   }
-  async function run(fn){
+  async function run(fn,onError){
     if(saving)return;
-    saving=true;form.inert=true;
-    try{await fn();}catch(e){const msg=e.hint||e.message||"保存できませんでした。";if(dialog.open)el("assign-msg").textContent=msg;else status(msg);}
-    finally{saving=false;form.inert=false;}
+    saving=true;form.inert=true;quickForm.inert=true;
+    try{await fn();}catch(e){const msg=e.hint||e.message||"保存できませんでした。";if(onError)await onError(msg,e);else if(dialog.open)el("assign-msg").textContent=msg;else status(msg);}
+    finally{saving=false;form.inert=false;quickForm.inert=false;}
   }
+  quickForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(saving||el("quick-task-add").disabled)return;
+    const title=quickTitle.value.trim(),minutes=quickMinutes.value;
+    if(!title){listStatus("タスク名を入力してください。");quickTitle.focus();return;}
+    if(!draft||draft.title!==title||draft.minutes!==minutes)draft={id:crypto.randomUUID(),title,minutes};
+    await run(async()=>{
+      await api.createTask({action:"addToList",id:draft.id,title,...(minutes&&{estimateMinutes:Number(minutes)})});
+      quickForm.reset();draft=null;
+      await refresh();listStatus("タスクを追加しました。");
+    },listStatus);
+    quickTitle.focus();
+  };
+  el("box-rows").addEventListener("change",event=>{
+    const check=event.target.closest("[data-list-complete]");
+    if(!check)return;
+    const task=boxTask(check.dataset.listComplete);
+    check.checked=false;
+    if(saving||!task)return;
+    const result=task.requestedByOther?prompt("依頼者に伝える結果を入力してください。")?.trim():null;
+    if(task.requestedByOther&&!result)return;
+    check.disabled=true;
+    run(async()=>{
+      await api.updateTask({id:task.id,action:"completeFromList",status:"done",expectedUpdatedAt:task.updated_at,...(result&&{result})});
+      await refresh();listStatus("「"+task.title+"」を完了にしました。");
+    },async(msg,error)=>{
+      check.disabled=false;
+      if(error.status===409)await refresh();
+      listStatus(msg);
+    });
+  });
   function restore(){if(undo){const last=undo;run(()=>move(last.t,last.period,false));}}
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
     const {mode,id,op,request}=editor,t=boxTask(el("assign-source").value),r=requests.find(x=>x.id===id);

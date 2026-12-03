@@ -17,7 +17,7 @@ const reasons = {
   not_found: [404, "この依頼を確認できません。"],
   invalid_terms: [400, "件名・日時・引継事項を確認してください。"],
 };
-const columns = "id,title,due_on,priority,status,category,updated_at,planned_starts_at,planned_ends_at,calendar_visibility,box_duration,box_visibility";
+const columns = "id,title,due_on,priority,status,category,created_by,updated_at,planned_starts_at,planned_ends_at,calendar_visibility,box_duration,box_visibility";
 const requestColumns = "id,task_id,sender_id,recipient_id,title,due_on,done_condition,purpose,estimated_ms,note,reply,kind,state,starts_at,ends_at,revision,updated_at";
 const missing = e => ["42P01","42703","PGRST202","PGRST204","PGRST205"].includes(e?.code);
 const offline = res => json(res, 503, {error:"handoff_unavailable",hint:"受け渡しの準備中です。時間をおいて再読み込みしてください。"});
@@ -48,7 +48,10 @@ export default async function handler(req, res) {
     const {data,error} = await query.order("id").range(offset,offset+99);
     if (missing(error)) return offline(res);
     if (error) return json(res,500,{error:"read_failed",hint:"一覧を取得できませんでした。"});
-    return json(res,200,{rows:data,more:data.length===100});
+    const rows = view === "owned" ? data.map(({created_by, ...task}) => ({
+      ...task, requestedByOther: created_by !== user.id,
+    })) : data;
+    return json(res,200,{rows,more:data.length===100});
   }
   if (req.method !== "POST") return methodNotAllowed(res,["GET","POST"]);
   if (previewUsesLiveCalendar())
