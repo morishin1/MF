@@ -1,0 +1,30 @@
+
+body.marketing-app #savedPrList{margin:12px 0 20px;min-width:0}
+body.marketing-app .spr-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+body.marketing-app .spr-search{min-width:160px;flex:1;max-width:420px;padding:9px 12px;border:1px solid var(--of-line,#ddd);border-radius:8px;font:inherit;background:#fff}
+body.marketing-app .spr-toolbar input[type=date]{padding:7px;border:1px solid var(--of-line,#ddd);border-radius:6px;font:inherit}
+body.marketing-app .spr-scroll{overflow-x:auto;border:1px solid var(--of-line,#ddd);border-radius:10px;background:#fff;max-width:100%}
+body.marketing-app .spr-table{width:100%;min-width:620px;border-collapse:collapse;font-size:13px;text-align:left;color:var(--of-ink,#1d2542)}
+body.marketing-app .spr-table th{font-size:12px;color:var(--of-mute,#696e7a);background:#fafaf7;font-weight:600;white-space:nowrap}
+body.marketing-app .spr-table th,body.marketing-app .spr-table td{border-bottom:1px solid var(--of-line,#ddd);padding:10px 9px;vertical-align:middle}
+body.marketing-app .spr-table tbody tr:last-child td{border-bottom:0}
+body.marketing-app .spr-table tbody tr:hover{background:#f6f7fa}
+body.marketing-app .spr-table th:nth-child(4),body.marketing-app .spr-table th:nth-child(5),body.marketing-app .spr-center{text-align:center;width:58px}
+body.marketing-app .spr-check{width:32px;text-align:center}
+body.marketing-app .spr-date,body.marketing-app .spr-status{white-space:nowrap;width:120px}
+body.marketing-app .spr-title-button{border:0;background:none;padding:0;text-align:left;cursor:pointer;font:600 13px/1.6 'Zen Kaku Gothic New',sans-serif;color:var(--of-blue,#244c9e);text-decoration:none;overflow-wrap:anywhere}
+body.marketing-app .spr-title-button:hover{text-decoration:underline}
+body.marketing-app .spr-title-button:disabled{color:#777;cursor:not-allowed}
+body.marketing-app .spr-muted{display:block;color:var(--of-mute,#666);font-size:11px}
+body.marketing-app .spr-icon{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;border:1px solid #dbe3ed;background:#f5f8fd;border-radius:7px;color:#185abd;text-decoration:none;vertical-align:middle;cursor:pointer}
+body.marketing-app .spr-icon:hover{background:#e5eefb}
+body.marketing-app .spr-icon.spr-word{font:700 15px Arial,sans-serif;background:#185abd;color:#fff;border-color:#185abd}
+body.marketing-app .spr-icon.unavailable{background:#f3f3f3;color:#a0a3aa;border-color:#e5e5e5;cursor:default}
+body.marketing-app .spr-state{font-size:12px;white-space:nowrap;color:#525866}
+body.marketing-app .spr-state.is-live{color:#207348;font-weight:700}
+body.marketing-app .spr-lp-more{font-size:11px}
+body.marketing-app .spr-lp-more a{display:block}
+body.marketing-app #pr-original-details{margin-top:14px;border-top:1px solid var(--of-line,#ddd);padding-top:10px}
+body.marketing-app #pr-original-details>summary{font-size:12px;color:var(--of-mute,#666);cursor:pointer}
+body.marketing-app #pr-original-details[open]>summary{margin-bottom:10px}
+@media(max-width:620px){body.marketing-app .spr-toolbar{gap:6px}body.marketing-app .spr-search{max-width:none}body.marketing-app .spr-table{min-width:600px}}

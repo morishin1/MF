@@ -27,10 +27,11 @@ const defaults=()=>({outputs:"both",site_id:"corp",template:"event",slug:"",cta:
 let production=null,requestId=null;
 const getProduction=()=>production||defaults();
 let root;
-let savedRoot, onSavedOpen, savedPage=1;
+let savedRoot, onSavedOpen, savedPage=1, simpleList=null, listProduction=null, listProductionError=null, listSite="", lpItems=[], lpStatus="loading", lpRequest=0;
+ let listMeta=null;
 let disposePublication=null;
 const signature=()=>JSON.stringify({draft:state.draft,body_override:state.bodyOverride,...(production?{production}:{})});
-const payload=()=>({draft:state.draft,body_override:state.bodyOverride,...(production?{production}:{}),media:{}});
+const payload=()=>({draft:state.draft,body_override:state.bodyOverride,...(production?{production}:{}),...(listMeta?{list_meta:listMeta}:{}),media:{}});
 const basePlain=()=>state.bodyOverride||R.buildDraft({...state.draft,images:state.draft.images.map(i=>({path:i.name,caption:i.caption}))});
 const extraPlain=()=> (state.draft.sections||[]).map(s=>[s.title&&"■ "+s.title,s.body,s.imageKey&&state.draft.images.find(i=>i.key===s.imageKey)?.caption].filter(Boolean).join("\n")).filter(Boolean).join("\n\n");
 const plain=()=>[basePlain(),extraPlain()].filter(Boolean).join("\n\n");
@@ -268,7 +269,7 @@ function openSaved(item){
  window.MarketingWordImportUI?.clear();
  state.draft={...init(),...JSON.parse(JSON.stringify(item.payload.draft))};
  window.MarketingImagePreview?.restore(item.id,state.draft.images);
- production=item.payload.production||null;requestId=null;
+ production=item.payload.production||null;listMeta=item.payload.list_meta||null;requestId=null;
  state.bodyOverride=item.payload.body_override||"";
  state.id=item.id;state.version=item.version;state.registeredAt=item.registeredAt;
  state.savedSignature=signature();state.dirty=false;
@@ -282,6 +283,7 @@ async function load(){
  try{
   const data=await API.api("/api/marketing/pr-drafts");
   state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=data.items||[];
+   refreshLinkedLPs();
  }catch(err){
   issue=err;state.ready=false;
   state.notice=err?.body?.error==="not_ready"?"PR原稿の保存先が未準備です。管理者に確認してください。":"保存先の接続・権限を確認してください。";
@@ -357,7 +359,7 @@ async function createOutputs(){
 }
 function startNew(){
  if(state.busy||(state.dirty&&!window.confirm("未保存の入力を破棄して新しい原稿を作成しますか？")))return false;
- window.MarketingWordImportUI?.clear();production=null;requestId=null;
+ window.MarketingWordImportUI?.clear();production=null;listMeta=null;requestId=null;
  Object.assign(state,{tab:0,stage:"edit",draft:init(),bodyOverride:"",id:null,version:null,savedSignature:null,dirty:false,error:"",notice:"",registeredAt:null});render();return true;
 }
 function renderEditing(){
@@ -446,8 +448,52 @@ function rememberSaved(item){
  const i=state.items.findIndex(x=>x.id===item.id);
  if(i<0)state.items.unshift(item);else state.items[i]=item;
 }
+async function refreshLinkedLPs(){
+ if(!window.MarketingSimplePRList)return;
+ const request=++lpRequest,ids=state.items.map(x=>x.id).filter(Boolean);
+ lpItems=[];lpStatus=ids.length?"loading":"ok";renderSavedList();
+ if(!ids.length)return;
+ try{
+  const r=await API.api("/api/marketing/lps?"+new URLSearchParams({prIds:ids.join(",")}));
+  if(request!==lpRequest)return;
+  if(!Array.isArray(r?.items))throw Error("LP取得不可");
+  lpItems=r.items;lpStatus="ok";
+ }catch(e){if(request!==lpRequest)return;lpStatus="failed";}
+ renderSavedList();
+}
+async function changeListMetadata(items,patch){
+ if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};
+ state.busy=true;renderSavedList();
+ let ok=0,failed=0;
+ try{
+  for(const item of items){
+   try{
+    const result=await API.api("/api/marketing/pr-drafts",{method:"POST",body:{action:"list_metadata",id:item.id,version:item.version,...patch}});
+    if(!result?.item)throw Error("保存結果なし");
+    rememberSaved(result.item);
+    if(state.id===item.id){state.version=result.item.version;listMeta=result.item.payload.list_meta||null;}
+    ok++;
+   }catch{failed++;}
+  }
+ }finally{state.busy=false;render();}
+ return {ok,failed};
+}
 function renderSavedList(){
  if(!savedRoot)return;
+ if(window.MarketingSimplePRList){
+  simpleList ||= window.MarketingSimplePRList.mount(savedRoot,{
+   open:item=>{if(state.busy||state.dirty)return;openSaved(item);onSavedOpen?.();},
+   reload:()=>load(),change:changeListMetadata,
+   format:item=>{
+    const d=item.payload.draft;
+    const text=item.payload.body_override||R.buildDraft({...d,images:(d.images||[]).map(i=>({path:i.name,caption:i.caption}))});
+    const extras=(d.sections||[]).map(v=>[v.title&&"■ "+v.title,v.body,(d.images||[]).find(i=>i.key===v.imageKey)?.caption].filter(Boolean).join("\n")).filter(Boolean);
+    return [text,...extras].filter(Boolean).join("\n\n");
+   }
+  });
+  simpleList.render({items:state.items,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite});
+  return;
+ }
  savedRoot.replaceChildren();
  savedRoot.append(h("h3","","社内PR原稿"),h("p","mk-note","PR TIMES向けの下書き・社内本登録です。外部公開済みを意味しません。下のサイト・媒体・担当の絞り込みとは別の一覧です。"));
  if(!state.apiChecked){savedRoot.append(h("p","mk-state","PR原稿を読み込み中…"));return;}
@@ -504,7 +550,8 @@ function render(){
 window.MarketingHandoffComposer={
  startNew,
  mount(el){root=el;render();load();},
- mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;renderSavedList();},
+ mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;simpleList=null;renderSavedList();},
+  setProduction(value,error,site){listProduction=value;listProductionError=error;listSite=site||"";renderSavedList();},
  reload(){if(!state.busy)return load();},
  snapshot(){return {tab:state.tab,stage:state.stage,id:state.id,version:state.version,ready:state.ready};},
  buildDraft:plain,missing:()=>R.missing(state.draft),

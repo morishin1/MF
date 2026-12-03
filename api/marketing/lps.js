@@ -49,6 +49,14 @@ export default async function handler(req,res){
   if(result.error)return fail(result.error);
   return json(res,200,{live:result.count,scope:"own"});
  }
+ if(get&&q.has("prIds")){
+ const ids=[...new Set(q.get("prIds").split(","))];
+ if(!ids.length||ids.length>40||ids.some(id=>!UUID.test(id)))return json(res,400,{error:"invalid_reference"});
+ const {data,error}=await owned(sb.from(LP_TABLE).select(META+",title:draft->>title")).in("pr_id",ids).neq("state","archived").order("updated_at",{ascending:false}).limit(501);
+ if(error)return fail(error);
+ if(data.length>500)return json(res,409,{error:"list_limit",hint:"関連LPが多いためLP管理で確認してください。"});
+ return json(res,200,{items:data.map(row=>shape(row,ctx.tenantId)),scope:"own"});
+}
  if(get&&q.get("list")==="1"){
   const page=Number(q.get("page")||0);
   if(!Number.isSafeInteger(page)||page<0||page>10000)return json(res,400,{error:"invalid_page"});
