@@ -18,9 +18,9 @@
   function fromUrl(query) {
     const tab = query.get("tab") === "work" ? "work" : "production";
     const requested = query.get("step");
-    const step = steps.includes(requested) ? requested : query.has("tab") ? (tab === "production" ? "list" : "pr") : "dashboard";
+    const step = steps.includes(requested) ? requested : query.has("tab") ? (tab === "production" ? "list" : "pr") : "list";
     const page = Number(query.get("prPage"));
-    return {step,tab,category:categories.some(([key])=>key===query.get("contentType"))?query.get("contentType"):"all",biz:validSite(query.get("biz")),
+    return {step,tab,category:categories.some(([key])=>key===query.get("contentType"))?query.get("contentType"):(!query.has("step")&&!query.has("tab")&&!query.has("contentType")?"pr":"all"),biz:validSite(query.get("biz")),
       site:validSite(query.has("prSite") ? query.get("prSite") : !steps.includes(requested) && step === "list" ? query.get("biz") : ""),
       page:Number.isSafeInteger(page) && page > 0 ? page : 1};
   }

@@ -6,6 +6,8 @@ import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
 import {productionSettings} from "../../js/marketing-lp-sites.js";
+import "../../js/marketing-story.js";
+const Story=globalThis.MarketingStory;
 const TABLE="gw_marketing_pr_drafts",SQL="db/proposal_marketing_pr_drafts.sql";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS=new Set(["service","product","event","campaign","partnership","research","corporate","other"]);
@@ -19,6 +21,13 @@ const FIELDS={
 };
 const featureFields=["title","body"];
 const asText=(x,n)=>typeof x==="string"&&x.length<=n?x:null;
+const validDate=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+function listMeta(raw){
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ if(raw.planned_on!==undefined&&raw.planned_on!==null&&!validDate(raw.planned_on))return null;
+ if(raw.archived!==undefined&&typeof raw.archived!=="boolean")return null;
+ return {planned_on:raw.planned_on??null,archived:raw.archived===true};
+}
 function sanitize(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  const src=raw.draft;
@@ -56,6 +65,7 @@ function sanitize(raw){
  }else d.images=[];
  if(!validPRImageKeys(d.images))return null;
  d.sections=sanitizePRSections(src.sections,d.images);if(d.sections===null)return null;
+ if(src.story!==undefined){d.story=Story.sanitizeStory(src.story);if(!d.story)return null;}
  const override=raw.body_override==null?"":asText(raw.body_override,20000);
  if(override===null)return null;
  const media=raw.media&&typeof raw.media==="object"&&!Array.isArray(raw.media)?raw.media:{};
@@ -66,6 +76,7 @@ function sanitize(raw){
   bodies[name]=value;
  }
  const clean={draft:d,body_override:override,media:bodies};
+ if(raw.list_meta!==undefined){clean.list_meta=listMeta(raw.list_meta);if(!clean.list_meta)return null;}
  if(raw.production!==undefined){
   clean.production=productionSettings(raw.production);
   if(!clean.production)return null;
@@ -79,6 +90,7 @@ function secureUrl(value){
 }
 function validateRegistration(p){
  const d=p.draft,missing=[];
+ if(d.story?.stale)return {error:"story_stale",hint:"ストーリーから原稿を作り直して保存してください。"};
  if(!d.title.trim())missing.push("タイトル");
  if(!d.summary.trim())missing.push("概要");
  if(!d.company.trim())missing.push("会社・団体名");
@@ -132,6 +144,29 @@ export default async function handler(req,res){
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
  const body=await readJson(req);
+ if(body?.action==="story_generate"||body?.action==="story_extract"){
+  const result=await (await import("../../lib/marketing-story-ai.js")).storyAI(body);
+  return json(res,result.status,result.body);
+ }
+ // List metadata never publishes or deletes a PR/LP.
+ if(body?.action==="list_metadata"){
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||
+     (!Object.hasOwn(body,"planned_on")&&!Object.hasOwn(body,"archived"))||
+     (Object.hasOwn(body,"planned_on")&&body.planned_on!==null&&!validDate(body.planned_on))||
+     (Object.hasOwn(body,"archived")&&typeof body.archived!=="boolean"))
+    return json(res,400,{error:"invalid_list_metadata"});
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version);
+  const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
+  const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
+  if(old.data.payload.production?.outputs==="lp"||(old.data.payload.press_record&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null))
+     return json(res,400,{error:"invalid_list_metadata"});
+  const changed=await owned(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:next},version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
+  if(changed.error)return errorOut(changed.error);
+  return changed.data?json(res,200,{ready:true,item:toPublic(changed.data)}):json(res,409,{error:"conflict"});
+ }
  if(body?.action==="record_press"){
   const url=body.url,date=body.date;
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||!secureUrl(url)||typeof url!=="string"||

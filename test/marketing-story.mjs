@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import "../js/marketing-story.js";
+import {fromDraft,renderLP} from "../js/marketing-lp-template.js";
+const s=globalThis.MarketingStory;
+assert.equal(s.groups.length,5);assert.equal(s.keys.length,13);
+assert.equal(s.keys[5],"start");assert.equal(s.keys[6],"early");
+const a={...s.blank(),person:"企画担当",theme:"新しい研修",product:"AI実践講座",reason:"学習の機会を増やしたい",start:"試験講座を開催",challenge:"日程調整",result:"参加者から意見を得た",future:"講座を改善"};
+const d=s.template(a);assert.ok(d.word.includes("起｜背景")&&d.word.includes("承｜取り組み")&&d.word.includes("転｜工夫")&&d.word.includes("結｜成果"));
+assert.ok(!d.word.includes("無料")&&!d.word.includes("100人"));
+const source={title:"研修の発表",company:"株式会社エイト",summary:d.summary,background:d.background,features:d.features,future:d.future,story:{answers:a,word:d.word,stale:false,mode:"template"},url:"https://example.com"};
+assert.deepEqual(s.sanitizeStory(source.story),source.story);
+assert.ok(s.wordText(source).includes("研修の発表")&&s.wordText(source).includes("株式会社エイト"));
+const lp=fromDraft(source,{template:"service"});assert.ok(lp.summary.includes("AI実践講座"));assert.ok(renderLP(lp).includes("試験講座を開催"));
+assert.equal(s.answers({fake:"not allowed"}),null);
+assert.equal(s.answers({person:"a".repeat(601)}),null);
+assert.equal(s.sanitizeGenerated({...d,word:""}),null);
+assert.equal(s.template(s.blank()),null);
+console.log("Story 13-answer, Word and LP transformation checks passed");

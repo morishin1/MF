@@ -14,13 +14,13 @@ try{
   await page.goto(BASE+'/marketing/?step=dashboard&biz=mugen');
   await page.locator('#prodSiteTabs [role=tab]').first().waitFor({state:'attached'});
   const nav=page.locator('#marketing-primary-tabs');
-  check((await nav.locator('button').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|PRを作る|LP管理|拡散する|PR・コラム|効果を分析','primary order '+width);
-  for(const step of ['dashboard','pr','lp','distribution','list','analytics']){
+  check((await nav.locator('button:visible').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|LP一覧|効果分析','primary order '+width);
+  for(const step of ['list','lp','analytics']){
    const tab=page.locator('#mkt-tab-'+step);await tab.click();await tab.hover();
    check(await tab.evaluate(el=>getComputedStyle(el).backgroundColor)==='rgb(255, 255, 255)','white selected and hover '+step+' '+width);
    check(await page.locator('.mkt-primary-panel:visible').count()===1,'only one primary panel '+step+' '+width);
   }
-  await page.locator('#mkt-tab-pr').click();
+  await page.locator('#mkt-tab-list').click();await page.locator('#mkt-resume-pr').click();
   const title=page.locator('#marketing-handoff-pr-composer .mpr-field').filter({hasText:'タイトル'}).locator('input').first();
   await title.fill('保存しない入力途中のPR');
   await page.getByRole('tab',{name:'2. 発表内容'}).click();
@@ -50,13 +50,13 @@ try{
   await page.locator('#pr-site-mugen').click();await page.locator('#pr-site-site').click();await page.goBack();
   check(await page.locator('#pr-site-mugen').getAttribute('aria-selected')==='true','Back restores site '+width);
   await page.goForward();check(await page.locator('#pr-site-site').getAttribute('aria-selected')==='true','Forward restores site '+width);
-  await page.locator('#mkt-tab-pr').click();
+  await page.locator('#mkt-tab-list').click();await page.locator('#mkt-resume-pr').click();
   await title.fill('戻る前の入力');await page.getByRole('tab',{name:'2. 発表内容'}).click();
-  await page.locator('#mkt-tab-list').click();await page.locator('#mkt-tab-pr').click();
+  await page.locator('#mkt-tab-list').click();await page.locator('#mkt-tab-list').click();await page.locator('#mkt-resume-pr').click();
   check(await page.getByRole('tab',{name:'2. 発表内容'}).getAttribute('aria-selected')==='true','composer tab survives navigation '+width);
   await page.getByRole('tab',{name:'1. 基本情報'}).click();check(await title.inputValue()==='戻る前の入力','unsaved draft survives navigation '+width);
   check(!(await page.locator('#mk-worklist').evaluate(el=>el.open)),'inquiry fold remains collapsed '+width);
-  await page.locator('#mkt-tab-pr').press('End');check(await page.locator('#mkt-tab-analytics').getAttribute('aria-selected')==='true','primary keyboard End '+width);
+  await page.locator('#mkt-tab-list').press('End');check(await page.locator('#mkt-tab-analytics').getAttribute('aria-selected')==='true','primary keyboard End '+width);
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document horizontal overflow '+width);
   await page.locator('#mkt-tab-list').click();await page.locator('#pr-site-all').click();
   await page.locator('#content-type-column').click();
