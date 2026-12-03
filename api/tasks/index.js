@@ -267,6 +267,8 @@ export default async function handler(req, res) {
   if (req.method === "PATCH") {
     const body = await readJson(req);
     if (!body?.id) return json(res, 400, { error: "invalid_body", required: ["id"] });
+    const accepting = body.action === "accept";
+    if (accepting && previewUsesLiveCalendar()) return previewReadOnly(res);
     const listComplete = body.action === "completeFromList";
     const listEdit = body.action === "editFromList";
     if (listEdit) {
@@ -329,7 +331,7 @@ export default async function handler(req, res) {
     // 管理者・人事と、頼んだ本人は全部直せる。RLS が最終的な可否を決める
     const received = task.assignee_id===ctx.employee?.id && task.created_by!==user.id;
     if (listEdit && received && !task.accepted_at) return json(res,409,{error:"accept_required",hint:"先に依頼を引き受けてください。"});
-    if (!listComplete && !(listEdit && received && body.status !== undefined) && (canManageHr(ctx) || task.created_by === user.id)) {
+    if (!accepting && !listComplete && !(listEdit && received && body.status !== undefined) && (canManageHr(ctx) || task.created_by === user.id)) {
       const row = normalize(body, { partial: true });
       if (row.error) return json(res, 400, row);
       if (row.value.assignee_id && !(await isPeer(ctx.tenantId, row.value.assignee_id))) {

@@ -148,12 +148,12 @@
       "hash": "e215df761d7e21d2"
     },
     "js/layout.js": {
-      "version": "20261203phones",
-      "hash": "1ef5c126fd1d10d3"
+      "version": "20261204dash",
+      "hash": "70a92dbb2950b30c"
     },
     "js/layout-marketing.js": {
-      "version": "20261201calendar",
-      "hash": "3e80786a79c1013a"
+      "version": "20261204dash",
+      "hash": "27ec8b090012c5a3"
     },
     "js/enger-agent-users.js": {
       "version": "20261116modal1",
@@ -204,16 +204,16 @@
       "hash": "53a169dcaf56931d"
     },
     "js/sales-detail.js": {
-      "version": "20261118attack2",
-      "hash": "9a7cc0152ee6c213"
+      "version": "20261203formcall2",
+      "hash": "106810a4249e1f90"
     },
     "js/sales-attack-board.js": {
-      "version": "20261118quick1",
-      "hash": "858a8219c018b558"
+      "version": "20261203formcall2",
+      "hash": "64cbb23b50ed1d3a"
     },
     "js/sales-quick-attack.js": {
-      "version": "20261118quick1",
-      "hash": "38b708886894ea80"
+      "version": "20261203formcall2",
+      "hash": "7b2e789d0ce78afa"
     },
     "js/sales-proposal-company-offers.js": {
       "version": "20261119progress1",
@@ -300,16 +300,40 @@
       "hash": "e13233c439af45f4"
     },
     "js/calendar-handoffs.js": {
-      "version": "20261203manage",
-      "hash": "5b4abe01fed24feb"
+      "version": "20261204dash",
+      "hash": "84619a333f39cf1a"
+    },
+    "js/marketing-word-import.js": {
+      "version": "20261203md1",
+      "hash": "064a563488e4a8cd"
+    },
+    "js/marketing-word-import-ui.js": {
+      "version": "20261203md1",
+      "hash": "391d49c74bb63d74"
+    },
+    "js/marketing-handoff-composer.js": {
+      "version": "20261203md1",
+      "hash": "4d1c0fd7aa5942dc"
+    },
+    "js/marketing-pr-list.js": {
+      "version": "20261203md1",
+      "hash": "c7a38175ea35ee9a"
+    },
+    "js/marketing-manual-share.js": {
+      "version": "20261203md1",
+      "hash": "241dc0c7a88a943f"
+    },
+    "js/marketing-press-lp.js": {
+      "version": "20261203lp2",
+      "hash": "3416bd226950e2d9"
     },
     "js/calendar-task-scopes.js": {
-      "version": "20261203manage",
-      "hash": "8174414e13597c1c"
+      "version": "20261204dash",
+      "hash": "c32d75b939155d93"
     },
     "css/calendar-task-scopes.css": {
-      "version": "20261203manage",
-      "hash": "6bcdbc198dd987ae"
+      "version": "20261204dash",
+      "hash": "7b572f53e22c8a25"
     }
   }
 }

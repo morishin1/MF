@@ -139,3 +139,8 @@ await check("image metadata stays name/caption/size/key only (no image ID or URL
  assert.equal((await invoke("POST",{action:"save",payload})).statusCode,400);
 });
 console.log("Marketing PR save/register API: "+n+" security and lifecycle checks passed.");
+
+process.env.VERCEL_ENV="preview";
+assert.equal((await invoke("GET")).body.canSave,false);
+assert.equal((await invoke("POST",{action:"save",payload:sample})).statusCode,403);
+delete process.env.VERCEL_ENV;

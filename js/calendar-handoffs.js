@@ -1,5 +1,22 @@
 /* Shared calendar and Task BOX. Only a confirmed server write changes the rendered owner. */
-window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,day,ownEvents,closeEdit,reload,embed}) {
+window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,day,ownEvents,closeEdit,reload,embed,onDashboard,reviewTaskLink}) {
+  document.body.insertAdjacentHTML("beforeend",
+`<dialog id="assign-dialog" class="cal-form" aria-labelledby="assign-heading">
+  <form id="assign-form" class="cal-form-fields">
+    <h2 id="assign-heading">仕事の受け渡し</h2>
+    <label id="assign-source-label">振り分けるタスク<select id="assign-source"></select></label>
+    <label id="assign-title-label">件名<input id="assign-title" required maxlength="200"></label>
+    <label id="assign-person-label">担当者<select id="assign-person"></select></label>
+    <label id="assign-due-label">業務の期限<input id="assign-due" type="date"></label>
+    <label id="assign-unscheduled-label"><input id="assign-unscheduled" type="checkbox"> 日時未定で依頼する</label>
+    <div id="assign-times"><label>開始（日本時間）<input id="assign-start" type="datetime-local"></label>
+    <label>終了（日本時間）<input id="assign-end" type="datetime-local"></label></div>
+    <label id="assign-note-label">引き継ぎメモ（任意）<input id="assign-note" maxlength="1000"></label>
+    <label id="assign-consent-label"><input id="assign-consent" type="checkbox"> 件名・本文・リンクを選んだ相手に共有できることを確認しました</label>
+    <p id="assign-msg" role="status"></p>
+    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button id="assign-submit" type="submit" class="btn btn-primary">依頼を送る</button></div>
+  </form>
+</dialog>`);
   const endpoint="/api/tasks/handoffs", dialog=el("assign-dialog"), form=el("assign-form");
   const button=(label,action,id)=>'<button type="button" data-work-action="'+action+'" data-work-id="'+esc(id)+'">'+esc(label)+'</button>';
   const states={pending:"回答待ち",countered:"日時の変更提案",accepted:"受入済み",declined:"辞退",cancelled:"取消済み"};
@@ -23,17 +40,22 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
   async function all(view){
     const rows=[];
     for(let offset=0;;offset+=100){
-      const data=await api.api(endpoint+"?view="+view+"&offset="+offset+(view==="owned"?"&list=1":""));
+      const data=await api.api(endpoint+"?view="+view+"&offset="+offset+(view==="owned"?"&list=1":view==="requests"&&onDashboard?"&open=1":""));
       rows.push(...data.rows);
       if(!data.more)return rows;
     }
+  }
+  function transferable(t){
+    if(!t||t.listOnly||t.category==="private")return false;
+    if(Date.parse(t.planned_starts_at)<Date.now() && Date.parse(t.planned_ends_at)>Date.now())return false;
+    return !requests.some(r=>r.task_id===t.id && ["pending","countered"].includes(r.state));
   }
   function actions(t){
     const buttons=[];
     buttons.push(button(bounds(t).start?"日時を変更":"日時を設定","plan",t.id));
     if(bounds(t).start)buttons.push(button("日時を外す","box",t.id));
-    if(t.category!=="private"){
-      buttons.push(button("担当者へ依頼","request",t.id));
+    if(transferable(t)){
+      buttons.push(button("振り分ける","request",t.id));
       if(previous(t.id))buttons.push(button("前の依頼者へ返却","return",t.id));
     }
     return '<span class="work-actions">'+buttons.join("")+'</span>';
@@ -49,31 +71,37 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     return '<span class="quick-task-title"><input type="checkbox" data-task-pick value="'+esc(t.id)+'" aria-label="'+esc(t.title+"を選択")+'">'+
       '<button type="button" data-edit-task>'+esc(t.title)+'</button></span>';
   }
+  function requestRow(r){
+    const incoming=r.recipient_id===mine();
+    const opts=[];
+    if(r.state==="pending"&&incoming)opts.push(button(r.starts_at?"この日時で受け入れる":"タスクリストで受け入れる","accept",r.id),button("日時を提案","counter",r.id));
+    if(r.state==="countered"&&!incoming)opts.push(button("提案を受け入れる","accept",r.id));
+    if(["pending","countered"].includes(r.state))opts.push(button(incoming?"辞退":"取り消す",incoming?"decline":"cancel",r.id));
+    const period=r.starts_at?local(r.starts_at).replace("T"," ")+" ～ "+local(r.ends_at).replace("T"," "):"日時未定";
+    return '<div class="work-row"><b>'+esc(r.title)+'</b><small>'+esc([r.kind==="return"?"返却依頼":"受け渡し",name(incoming?r.sender_id:r.recipient_id),states[r.state],period,r.due_on&&"期限 "+r.due_on].filter(Boolean).join(" ／ "))+'</small>'+
+      [r.purpose&&"目的 "+r.purpose,r.done_condition&&"完了条件 "+r.done_condition,r.estimated_ms&&"想定 "+Math.round(r.estimated_ms/60000)+"分",r.note,r.reply].filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join("")+'<span class="work-actions">'+opts.join("")+'</span></div>';
+  }
   function render(){
     const box=owned.filter(t=>!t.planned_starts_at);
-    const total=owned.length+otherMine.length;
-    el("box-count").textContent=String(total)+"件";
+    const awaiting=otherMine.filter(t=>t.needsAccept);
+    const total=owned.length+otherMine.length-awaiting.length;
+    el("box-count").textContent="対応するタスク "+total+"件";
     el("box-rows").innerHTML=box.map(t=>{
-      const details=[t.status==="doing"?"対応中":"未着手","時間指定なし",t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean);
+      const details=[t.status==="doing"?"対応中":"未着手","予定未定",t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&CalendarTaskScopes.dueLabel(t.due_on),t.priority==="high"&&"優先度 高"].filter(Boolean);
       return '<div class="work-row" draggable="true" data-manage-task="'+esc(t.id)+'" data-box-task="'+esc(t.id)+'">'+taskTitle(t)+
         (details.length?'<small>'+esc(details.join(" ／ "))+'</small>':"")+actions(t)+'</div>';
     }).join("")||(total?"":"自分の未完了タスクはありません。");
     const info=t=>[t.needsAccept?"受諾待ち":t.status==="doing"?"対応中":"未着手",
-      t.planned_starts_at?local(t.planned_starts_at).replace("T"," "):"時間指定なし",t.due_on&&"期限 "+t.due_on].filter(Boolean).join(" ／ ");
+      t.planned_starts_at?local(t.planned_starts_at).replace("T"," "):"予定未定",t.due_on&&CalendarTaskScopes.dueLabel(t.due_on)].filter(Boolean).join(" ／ ");
     const row=(t,controls)=>'<div class="work-row" data-manage-task="'+esc(t.id)+'">'+taskTitle(t)+'<small>'+esc(info(t))+'</small>'+controls+'</div>';
     el("scheduled-task-rows").innerHTML=owned.filter(t=>t.planned_starts_at).map(t=>row(t,actions(t))).join("");
-    el("other-own-task-rows").innerHTML=otherMine.map(t=>row(t,"")).join("");
+    el("other-own-task-rows").innerHTML=otherMine.filter(t=>!t.needsAccept).map(t=>row(t,"")).join("");
+    el("calendar-awaiting").hidden=!awaiting.length;
+    el("awaiting-count").textContent=awaiting.length+"件";
+    el("awaiting-task-rows").innerHTML=awaiting.map(t=>row(t,reviewTaskLink(t.id))).join("");
     el("handoff-rows").innerHTML=[["受信",true],["送信",false]].map(([label,incoming])=>{
       const rows=requests.filter(r=>(r.recipient_id===mine())===incoming);
-      return '<details '+(rows.some(r=>["pending","countered"].includes(r.state))?"open":"")+'><summary>'+label+' '+rows.length+'件</summary>'+rows.map(r=>{
-        const opts=[];
-        if(r.state==="pending"&&incoming)opts.push(button(r.starts_at?"この日時で受け入れる":"タスクリストで受け入れる","accept",r.id),button("日時を提案","counter",r.id));
-        if(r.state==="countered"&&!incoming)opts.push(button("提案を受け入れる","accept",r.id));
-        if(["pending","countered"].includes(r.state))opts.push(button(incoming?"辞退":"取り消す",incoming?"decline":"cancel",r.id));
-        const period=r.starts_at?local(r.starts_at).replace("T"," ")+" ～ "+local(r.ends_at).replace("T"," "):"日時未定";
-        return '<div class="work-row"><b>'+esc(r.title)+'</b><small>'+esc([r.kind==="return"?"返却依頼":"受け渡し",name(incoming?r.sender_id:r.recipient_id),states[r.state],period,r.due_on&&"期限 "+r.due_on].filter(Boolean).join(" ／ "))+'</small>'+
-          [r.purpose&&"目的 "+r.purpose,r.done_condition&&"完了条件 "+r.done_condition,r.estimated_ms&&"想定 "+Math.round(r.estimated_ms/60000)+"分",r.note,r.reply].filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join("")+'<span class="work-actions">'+opts.join("")+'</span></div>';
-      }).join("")+'</details>';
+      return '<details '+(rows.some(r=>["pending","countered"].includes(r.state))?"open":"")+'><summary>'+label+' '+rows.length+'件</summary>'+rows.map(requestRow).join("")+'</details>';
     }).join("");
     taskScopes?.setOwn([...owned,...otherMine]);
     renderPeople();mark();
@@ -87,6 +115,11 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     otherMine=owned.filter(t=>t.listOnly);
     owned=owned.filter(t=>!t.listOnly);
     ready=results.every(result=>result.status==="fulfilled");
+    if(onDashboard){
+      onDashboard({owned,otherMine,requests,requestRow,transferable,
+        ownedReady:results[0].status==="fulfilled",requestsReady:results[2].status==="fulfilled",ready});
+      return;
+    }
     render();
     const listAvailable=results[0].status==="fulfilled";
     el("quick-task-add").disabled=!listAvailable;
@@ -106,7 +139,7 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     for(const id of ["assign-start","assign-end"]){el(id).disabled=!active;el(id).required=active;}
   }
   function pick(){
-    const task=boxTask(el("assign-source").value);
+    const task=editor?.sources?.get(el("assign-source").value)||boxTask(el("assign-source").value);
     el("assign-title").value=task?.title||"";el("assign-title").readOnly=!!task;
     el("assign-due").value=task?.due_on||"";el("assign-due").readOnly=!!task;
     if(el("assign-start").value)el("assign-end").value=local(new Date(Date.parse(el("assign-start").value+":00+09:00")+duration(task)));
@@ -116,18 +149,20 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     if(!ownEvent&&!ready&&!saving)await refresh(true);
     if((!ready&&!ownEvent)||saving){const msg="依頼の一覧を取得できません。再読み込みして確認してください。";status(msg);if(embed)el("cal-message").textContent=msg;return;}
     const asking=["request","return"].includes(mode),t=mode==="plan"?entry(id):boxTask(id),r=requests.find(x=>x.id===id);
-    if(asking&&id&&!t)return;
+    if(asking&&id&&!transferable(t)){status("このタスクは現在振り分けできません。一覧を確認してください。");return;}
     if(mode==="return")person=previous(id)?.sender_id;
     if(asking&&person&&!people.some(p=>p.id===person)){status("この相手は現在選択できません。");return;}
     if(!asking&&mode!=="plan"&&!r)return;
     closeEdit();form.reset();editor={mode,id,op:crypto.randomUUID(),request:asking?crypto.randomUUID():id};
+    editor.sources=new Map(owned.map(task=>[task.id,task]));
+    editor.terms=r;
     const select=el("assign-source");select.replaceChildren(new Option("新規タスク",""));
-    for(const task of owned.filter(task=>!asking||task.category!=="private"))select.add(new Option(task.title,task.id));
+    for(const task of owned.filter(task=>!asking||transferable(task)))select.add(new Option(task.title,task.id));
     select.value=t?.id||"";select.disabled=Boolean(t);
     const members=el("assign-person");members.replaceChildren(new Option("選択してください",""));
     for(const p of people)members.add(new Option(p.display_name+(p.department?"（"+p.department+"）":""),p.id));
     members.value=person||"";members.disabled=mode==="return";members.required=asking;
-    el("assign-heading").textContent=({request:"仕事の受け渡しを依頼",return:"前の依頼者に返却を依頼",plan:"自分の予定に入れる",counter:"希望日時を提案",decline:"今回は辞退する",cancel:"依頼を取り消す"})[mode];
+    el("assign-heading").textContent=({request:"タスクを振り分ける",return:"前の依頼者に返却を依頼",plan:"自分の予定に入れる",counter:"希望日時を提案",decline:"今回は辞退する",cancel:"依頼を取り消す"})[mode];
     el("assign-submit").textContent=({plan:"予定を保存",counter:"変更を提案",decline:"辞退する",cancel:"取り消す"})[mode]||"依頼を送る";
     for(const [field,shown] of Object.entries({source:asking,title:asking,person:asking,due:asking,unscheduled:asking||mode==="counter",note:mode!=="plan",consent:asking}))
       el("assign-"+field+"-label").hidden=!shown;
@@ -159,11 +194,11 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
   }
   async function run(fn,onError){
     if(saving)return;
-    saving=true;form.inert=true;quickForm.inert=true;
+    saving=true;form.inert=true;if(quickForm)quickForm.inert=true;
     try{await fn();}catch(e){const msg=e.hint||e.message||"保存できませんでした。";if(onError)await onError(msg,e);else if(dialog.open)el("assign-msg").textContent=msg;else status(msg);}
-    finally{saving=false;form.inert=false;quickForm.inert=false;}
+    finally{saving=false;form.inert=false;if(quickForm)quickForm.inert=false;}
   }
-  quickForm.onsubmit=async event=>{
+  if(quickForm)quickForm.onsubmit=async event=>{
     event.preventDefault();
     if(saving||el("quick-task-add").disabled)return;
     const title=quickTitle.value.trim(),minutes=quickMinutes.value;
@@ -178,7 +213,8 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
   };
   function restore(){if(undo){const last=undo;run(()=>move(last.t,last.period,false));}}
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
-    const {mode,id,op,request}=editor,t=boxTask(el("assign-source").value),r=requests.find(x=>x.id===id);
+    const {mode,id,op,request}=editor,t=editor.sources.get(el("assign-source").value),r=editor.terms;
+    if((mode==="request"||mode==="return") && el("assign-source").value && !t)throw Error("タスクが変更されました。一覧から選び直してください。");
     const subject=el("assign-note").value;
     const period=el("assign-start").disabled?null:{startsAt:el("assign-start").value+":00+09:00",endsAt:el("assign-end").value+":00+09:00"};
     if(period&&!(Date.parse(period.startsAt)<Date.parse(period.endsAt)))throw Error("終了を開始より後にしてください。");
@@ -186,7 +222,7 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     else {
       if(mode==="request"||mode==="return")await api.api(endpoint,{method:"POST",body:{action:"request",id:request,op,kind:mode==="return"?"return":"handoff",task:t?.id,expected:t?.updated_at,title:el("assign-title").value.trim(),due:el("assign-due").value,recipient:el("assign-person").value,shareConfirmed:el("assign-consent").checked,note:subject,...period}});
       else await decision(mode,r,op,subject,period||{});
-      await reload();status("依頼の状態を更新しました。");
+      await reload();status(mode==="request"||mode==="return"?"依頼を送りました。相手が受け入れると担当が切り替わります。":"依頼の状態を更新しました。");
     }
     dialog.close();
   });};
@@ -196,7 +232,7 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     const t=entry(editor?.id)||boxTask(el("assign-source").value);
     if(Number.isFinite(start)&&t)el("assign-end").value=local(new Date(start+duration(t)));
   };
-  el("assign-source").onchange=pick;el("assign-unscheduled").onchange=times;el("person-query").oninput=renderPeople;
+  el("assign-source").onchange=pick;el("assign-unscheduled").onchange=times;
   document.addEventListener("click",e=>{
     const b=e.target.closest("[data-work-action],[data-person]");if(!b||saving)return;
     if(b.dataset.person){open({mode:"request",person:b.dataset.person});return;}
@@ -205,6 +241,8 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     else if(action==="accept"){const r=requests.find(x=>x.id===id);run(async()=>{await decision(action,r,crypto.randomUUID());await reload();status("受け渡しが確定しました。");});}
     else open({mode:action,id});
   });
+  if(onDashboard)return {open,refresh};
+  el("person-query").oninput=renderPeople;
   function clear(){drag=null;over?.classList.remove("work-over");over=null;document.body.classList.remove("work-dragging");}
   function target(e){
     if(!drag||saving)return null;

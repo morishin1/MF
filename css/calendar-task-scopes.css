@@ -21,7 +21,13 @@
 .task-list-feedback {font-size:13px;overflow-wrap:anywhere}
 [data-member-rows] li {align-items:center;justify-content:flex-start;padding:8px 4px}
 [data-member-rows] li small {margin-inline-start:auto}
-[data-manage-task]:has([data-edit-task]):is(:hover,:focus-within),.task-picked {background:#edf4fa;cursor:pointer}
+[data-manage-task]:has([data-edit-task]):is(:hover,:focus-within) {background:#f3f6f9;cursor:pointer}
+[data-manage-task].task-picked,[data-manage-task].task-picked:hover {background:#e1effe;box-shadow:inset 3px 0 #286799}
+[data-member-rows] li {display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:5px 8px}
+[data-member-rows] li>strong {grid-column:2}
+[data-member-rows] [data-task-pick] {width:16px;height:16px;padding:0;margin:0;justify-self:start}
+[data-member-rows] [data-edit-task] {justify-self:start}
+@media(max-width:700px){[data-member-rows] li {grid-template-columns:18px minmax(0,1fr)}[data-member-rows] li small {grid-column:2;margin-inline-start:0}}
 button[data-edit-task],button[data-home-title],button[data-home-details] {font:inherit;background:transparent;color:inherit;border:0;text-align:start;cursor:pointer;padding:2px;overflow-wrap:anywhere}
 button[data-edit-task],button[data-home-title] {font-weight:650}
 button[data-home-details] {font-size:12px;color:#4d667c}
@@ -33,3 +39,34 @@ button[data-home-details] {font-size:12px;color:#4d667c}
 .task-list-editor label {display:grid;gap:4px;font-size:14px}
 .task-list-editor form>div {display:flex;justify-content:flex-end;gap:8px}
 .task-list-editor button[type=submit] {background:#273750;color:white}
+
+#calendar-tasks #quick-task-form {display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;align-items:center}
+#calendar-tasks #quick-task-form select {width:auto}
+@media(max-width:560px){#calendar-tasks #quick-task-form {grid-template-columns:minmax(0,1fr) auto}#quick-task-title {grid-column:1/-1}}
+#member-dashboard .member-dash-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+#member-dashboard .dh h3 {font-size:14px;color:var(--primary-dark);margin:0}
+#member-dashboard .dh {border-bottom:1px solid var(--border);padding-bottom:8px}
+#member-dashboard .dash-work-row,#member-dashboard .work-row {padding:7px 0;font-size:13px;overflow-wrap:anywhere}
+#member-dashboard .dash-work-row {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#member-dashboard .dash-work-row small,#member-dashboard .work-row small,#member-dashboard .work-row>span {display:block;font-size:12px;color:var(--muted)}
+#member-dashboard .dash-work-row small.late {color:#a83925}
+#member-dashboard button,#member-dashboard .dash-work-row a {flex:none}
+#member-dashboard #handoff-status:empty {display:none}
+#member-dashboard .dash-sent,#home-week-calendar>summary {padding:10px 14px}
+#member-dashboard .dash-sent {margin:0 0 12px;background:white;border:1px solid var(--border);border-radius:9px}
+#member-dashboard summary,#home-week-calendar>summary {cursor:pointer;font-size:13px;font-weight:650}
+#home-week-calendar>summary {font-size:15px}
+#member-dashboard .work-actions {display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+#member-dashboard .work-actions button,.home-assign-row {border:1px solid var(--border);background:white;color:var(--primary-dark);font:inherit;border-radius:5px;padding:3px 7px;cursor:pointer}
+#member-dashboard .work-actions button {font-size:12px}
+#home-task-rows .home-assign-row {font-size:12px}
+@media(max-width:850px){#member-dashboard .member-dash-grid {grid-template-columns:1fr}}
+#assign-dialog {width:min(440px,100%);max-height:92dvh;border:1px solid var(--border);border-radius:10px;padding:0;color:#24374b}
+#assign-dialog::backdrop {background:#15243866}
+#assign-form {display:grid;gap:10px;overflow-y:auto;padding:16px 18px}
+#assign-form h2,#assign-form p {margin:0}
+#assign-form label {font-size:13px}
+#assign-form label[hidden],#assign-form [hidden] {display:none!important}
+#assign-form input[type=checkbox] {width:16px;height:16px;margin:0 5px 0 0;vertical-align:middle}
+#assign-form input:not([type=checkbox]),#assign-form select {width:100%;min-width:0}
+#assign-times {display:grid;grid-template-columns:1fr;gap:8px}

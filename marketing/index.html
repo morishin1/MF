@@ -141,7 +141,9 @@
     .md-track {background:#eef0f3;border-radius:4px;height:16px;} .md-track i {display:block;background:#3182ce;height:100%;border-radius:4px;}
     @media(max-width:700px){.md-goals,.md-panels{grid-template-columns:1fr;}#marketing-outcomes{padding:12px;}}
   </style>
-</head>
+<style>
+#lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;white-space:normal;padding:8px 4px}}
+</style></head>
 <body>
 
 
@@ -152,7 +154,7 @@
       <h1 class="of-title">マーケティング</h1>
       <p class="of-sub">PRを作る → 各サイト・SNSへ展開 → 公開 → アクセス分析 → 改善。</p>
     </div>
-    <div class="mkt-step-links"><button type="button" class="of-btn" data-marketing-step="pr">＋ PRを作成</button></div>
+    <div class="mkt-step-links"><a class="of-btn sec" href="lp.html"><span class="material-symbols-outlined" aria-hidden="true">web</span> LP管理</a><button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button></div>
   </div>
 
   <div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div>
@@ -160,11 +162,20 @@
   <nav id="marketing-primary-tabs" class="mkt-primary-tabs" aria-label="マーケティングの操作" role="tablist">
     <button type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="true" data-marketing-step="dashboard"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
     <button type="button" role="tab" id="mkt-tab-pr" aria-controls="mkt-panel-pr" aria-selected="false" data-marketing-step="pr"><span class="mkt-tab-icon" aria-hidden="true">edit_note</span>PRを作る</button>
+    <button type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP管理</button>
     <button type="button" role="tab" id="mkt-tab-distribution" aria-controls="mkt-panel-distribution" aria-selected="false" data-marketing-step="distribution"><span class="mkt-tab-icon" aria-hidden="true">campaign</span>拡散する</button>
     <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="false" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">list_alt</span>PR・コラム</button>
     <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果を分析</button>
   </nav>
 
+  <section class="mkt-primary-panel" id="mkt-panel-lp" role="tabpanel" aria-labelledby="mkt-tab-lp" hidden>
+    <h2>LP管理</h2>
+    <form id="lp-list-form" class="mkt-step-links"><label>状態 <select id="lp-list-filter"><option value="">すべて</option><option value="draft">下書き</option><option value="review">確認待ち</option><option value="live">公開済み</option><option value="stopped">公開停止</option><option value="failed">確認失敗</option></select></label>
+    <label>事業 <select id="lp-list-site"><option value="">すべて</option></select></label>
+    <label>LP名 <input type="search" id="lp-list-search" maxlength="120"></label><button class="of-btn sec">検索</button>
+    <button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button><a href="lp.html">保存済み原稿から作成</a></form>
+    <p id="lp-list-status" role="status"></p><button type="button" id="lp-list-review" class="of-btn sec" hidden>選択した下書きを確認待ちにする</button><p id="lp-list-result" role="status"></p><div id="lp-list-rows"></div><button type="button" id="lp-list-prev" hidden>前へ</button><button type="button" id="lp-list-more" hidden>次へ</button>
+  </section>
   <section class="mkt-primary-panel" id="mkt-panel-dashboard" role="tabpanel" aria-labelledby="mkt-tab-dashboard">
     <div class="mkh-p0-filterbar" role="group" aria-label="マーケティング絞り込み">
       <label>対象期間
@@ -175,6 +186,7 @@
       </label>
       <span>期間はアクセス分析用です。アクセス未接続の間、制作件数は取得範囲内の集計です。</span>
     </div>
+    <p id="lp-live-metric" class="mk-note">自分の公開確認済みLPを集計中…</p>
     <div id="marketing-dashboard-kpis" aria-label="主要KPI" aria-live="polite"></div>
     <div class="mkh-p0-first-row">
       <section id="marketing-site-status" aria-label="サイト更新状況" aria-live="polite">
@@ -189,7 +201,7 @@
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-list" role="tabpanel" aria-labelledby="mkt-tab-list" hidden>
-    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR・コラム一覧</h2><p>PRとコラムを分けて確認できます。その他の記事・制作予定も残しています。</p></div></div>
+    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR・コラム一覧</h2><p>PRとコラムを分けて確認できます。その他の記事・制作予定も残しています。</p></div><div class="mkt-step-links"><a class="of-btn sec" href="lp.html">PRからLPを作成</a></div></div>
     <div id="prodCategoryTabs" class="mkt-site-tabs" role="tablist" aria-label="コンテンツの種類"></div>
     <div id="siteArticleActions" class="mkt-step-links" aria-live="polite"></div>
     <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
@@ -271,7 +283,7 @@
 
 <script src="../js/api-client.js?v=20261114portal2"></script>
 <script src="../js/device.js?v=20261114portal2"></script>
-<script src="../js/layout-marketing.js?v=20261201calendar"></script>
+<script src="../js/layout-marketing.js?v=20261204dash"></script>
 <script src="../js/marketing-layout.js?v=20261114portal2"></script>
 <script src="../js/marketing-dashboard-metrics.js?v=20261114portal2"></script>
 <script src="../js/marketing-dashboard-ui.js?v=20261114portal2"></script>
@@ -283,12 +295,12 @@
 <script src="../js/marketing-space-release-draft.js?v=20261114portal2"></script>
 <script src="../js/marketing-site-publication-ui.js?v=20261114portal2"></script>
 <script src="../js/marketing-status-ui.js?v=20261114portal2"></script>
-<script src="../js/marketing-word-import.js?v=20261114portal2"></script>
-<script src="../js/marketing-word-import-ui.js?v=20261114portal2"></script>
+<script src="../js/marketing-word-import.js?v=20261203md1"></script>
+<script src="../js/marketing-word-import-ui.js?v=20261203md1"></script>
 <script src="../js/marketing-image-preview.js?v=20261114portal2"></script>
-<script src="../js/marketing-handoff-composer.js?v=20261114portal2"></script>
-<script src="../js/marketing-manual-share.js?v=20261114portal2"></script>
-<script src="../js/marketing-pr-list.js?v=20261114portal2"></script>
+<script src="../js/marketing-handoff-composer.js?v=20261203md1"></script>
+<script src="../js/marketing-manual-share.js?v=20261203md1"></script>
+<script src="../js/marketing-pr-list.js?v=20261203md1"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
 <script>
 (function () {
@@ -368,6 +380,7 @@
     for(const pane of document.querySelectorAll('.mkt-primary-panel')) {
       pane.hidden=pane.id!=='mkt-panel-'+step;
     }
+    if(step==="lp")import("../js/marketing-lp-list.js?v=20261203md1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
     if(step==="list") S.tab="production";
     if(updateUrl)setUrl(true);
     const activeTab=el("mkt-tab-"+step);
@@ -378,6 +391,7 @@
     const t=e.target.closest('[data-marketing-step]');
     if(!t || !t.closest("#wrap"))return;
     if(t.tagName==="BUTTON"){
+      if(t.dataset.newOriginal&&!window.MarketingHandoffComposer.startNew())return;
       selectPrimaryStep(t.dataset.marketingStep);
     }
   });
@@ -1314,9 +1328,18 @@
   };
   O.init({ active: "marketing", access: "marketing" }).then((ctx) => {
     if (!ctx) return;
+    API.api("/api/marketing/lps?metric=live").then(result=>{el("lp-live-metric").textContent="自分の公開確認済みLP："+(Number.isInteger(result.live)?result.live+"件":"未取得");}).catch(()=>{el("lp-live-metric").textContent="自分の公開確認済みLP：未取得";});
     window.MarketingHandoffComposer.mount(el("marketing-handoff-pr-composer"));
     window.MarketingHandoffComposer.mountSavedList?.(el("savedPrList"),()=>selectPrimaryStep("pr"));
     window.MarketingManualShare.render(el("marketing-manual-share"));
+    // A published LP can hand off its URL to the existing manual sharing form.
+    const source=q0.get("lpId"),pr=q0.get("pr");
+    if(source&&pr&&primaryStep==="distribution"){
+      API.api("/api/marketing/lps?"+new URLSearchParams({pr,id:source})).then(r=>{
+       const field=el("marketing-manual-share").querySelector('input[type="url"]');
+       if(field&&!field.value&&r.item?.url){field.value=r.item.url;const campaign=el("marketing-manual-share").querySelector('[name="lpCampaign"]');if(campaign&&!campaign.value)campaign.value=r.item.slug;field.dispatchEvent(new Event("input",{bubbles:true}));}
+      }).catch(()=>{});
+    }
     window.MarketingStatusUI.render();
     window.MarketingStatusUI.checkIntake();
     selectPrimaryStep(primaryStep, {updateUrl:false});

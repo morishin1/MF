@@ -148,6 +148,7 @@
   KPLayout.init({ active: "tasks", roles: ["member", "admin", "owner"] })
     .then((ctx) => { if (ctx) load(ctx); });
 
+  let taskToReview=location.hash.startsWith("#task-")?location.hash.slice(1):null;
   async function load(ctx) {
     if (!ctx.me?.gw?.employee) {
       el("list").innerHTML =
@@ -164,6 +165,8 @@
         render();
         renderExtras();
         renderRequested();
+        const target=taskToReview && document.getElementById(taskToReview);
+        if(target){target.focus({preventScroll:true});target.scrollIntoView({block:"center"});taskToReview=null;}
       });
     } catch (e) {
       el("list").innerHTML =
@@ -226,7 +229,7 @@
         ? new Date(t.due_on).toLocaleDateString("ja-JP", { month: "long", day: "numeric" })
         : null;
       return `
-        <div class="kp-todo${done ? " done" : ""}" style="cursor:pointer;"
+        <div id="task-${esc(t.id)}" tabindex="-1" class="kp-todo${done ? " done" : ""}" style="cursor:pointer;scroll-margin-top:80px;"
              onclick="openTask('${esc(t.id)}')">
           <span class="material-symbols-outlined" style="font-size:20px;color:${done ? "var(--primary)" : "#c3cad3"};">
             ${done ? "check_circle" : "radio_button_unchecked"}</span>

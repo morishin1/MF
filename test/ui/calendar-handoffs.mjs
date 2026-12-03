@@ -135,7 +135,7 @@ try {
   await bar.getByRole("combobox").selectOption("done");
   assert.equal(quickTasks.get(additions[0].id).status,"todo");
   await bar.getByRole("button",{name:"まとめて更新"}).click();await plain.waitFor({state:"detached"});
-  assert.equal(await page.locator("#box-count").textContent(),"2件");
+  assert.equal(await page.locator("#box-count").textContent(),"対応するタスク 2件");
   const delegated=quickTasks.get(additions.at(-1).id);
   delegated.requestedByOther=true;await page.reload();await ten.waitFor();
   await ten.getByRole("checkbox").check();
@@ -145,7 +145,7 @@ try {
   page.once("dialog",d=>d.accept("内容を確認しました"));await bar.getByText("まとめて更新").click();
   await ten.waitFor({state:"detached"});assert.equal(delegated.result,"内容を確認しました");
   await page.reload();await box.waitFor();
-  assert.equal(await page.locator("#box-count").textContent(),"1件");
+  assert.equal(await page.locator("#box-count").textContent(),"対応するタスク 1件");
   await page.locator("#cal-new").click();
   await page.getByRole("button",{name:"時間なしタスク",exact:true}).click();
   assert.equal(await page.locator("#f-start").isVisible(),false);

@@ -19,7 +19,7 @@
   const link=el("input");link.type="url";link.placeholder="https://prtimes.jp/main/html/rd/p/...";
   linkLabel.append(link);
   const campaignLabel=el("label","","施策ID（任意：計測URL用）");
-  const campaign=el("input");campaign.placeholder="202610_press";
+  const campaign=el("input");campaign.name="lpCampaign";campaign.placeholder="202610_press";
   campaignLabel.append(campaign);
   form.append(linkLabel,campaignLabel);card.append(form);
   const actions=el("div","mpr-share-actions");

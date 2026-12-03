@@ -45,6 +45,7 @@ export default async function handler(req, res) {
     } else if (view === "requests") {
       query = sb.from("gw_task_handoffs").select(requestColumns).eq("tenant_id",tenant)
         .or("sender_id.eq."+employee+",recipient_id.eq."+employee).order("updated_at",{ascending:false});
+      if (params.get("open")==="1") query=query.in("state",["pending","countered"]);
     } else return json(res,400,{error:"invalid_view"});
     const {data,error} = await query.order("id").range(offset,offset+99);
     if (missing(error)) return offline(res);

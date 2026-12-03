@@ -14,8 +14,8 @@ try{
   await page.goto(BASE+'/marketing/?step=dashboard&biz=mugen');
   await page.locator('#prodSiteTabs [role=tab]').first().waitFor({state:'attached'});
   const nav=page.locator('#marketing-primary-tabs');
-  check((await nav.locator('button').allTextContents()).map(s=>s.replace(/dashboard|edit_note|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|PRを作る|拡散する|PR・コラム|効果を分析','primary order '+width);
-  for(const step of ['dashboard','pr','distribution','list','analytics']){
+  check((await nav.locator('button').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|PRを作る|LP管理|拡散する|PR・コラム|効果を分析','primary order '+width);
+  for(const step of ['dashboard','pr','lp','distribution','list','analytics']){
    const tab=page.locator('#mkt-tab-'+step);await tab.click();await tab.hover();
    check(await tab.evaluate(el=>getComputedStyle(el).backgroundColor)==='rgb(255, 255, 255)','white selected and hover '+step+' '+width);
    check(await page.locator('.mkt-primary-panel:visible').count()===1,'only one primary panel '+step+' '+width);

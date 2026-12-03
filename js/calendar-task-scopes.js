@@ -1,5 +1,11 @@
 // Calendar and home use the same editor and member list.
-window.CalendarTaskScopes = { mount(root, api, {onChange = async () => {}} = {}) {
+window.CalendarTaskScopes = {
+  dueLabel(due,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10)){
+    if(due<today)return "期限超過 "+due;
+    if(due===today)return "今日期限";
+    return "期限 "+due;
+  },
+  mount(root, api, {onChange = async () => {}} = {}) {
   const mine = root.querySelector("[data-own-tasks]");
   const members = root.querySelector("[data-member-tasks]");
   const rows = members.querySelector("[data-member-rows]");
@@ -173,8 +179,8 @@ window.CalendarTaskScopes = { mount(root, api, {onChange = async () => {}} = {})
           title.type="button";title.dataset.editTask="";
         }
         title.textContent=task.title;
-        detail.textContent=[states[task.status],task.planned_starts_at?time.format(new Date(task.planned_starts_at)):"時間指定なし",
-          task.due_on&&"期限 "+task.due_on,!task.canEdit&&"閲覧のみ"].filter(Boolean).join(" ／ ");
+        detail.textContent=[states[task.status],task.planned_starts_at?time.format(new Date(task.planned_starts_at)):"予定未定",
+          task.due_on&&CalendarTaskScopes.dueLabel(task.due_on),!task.canEdit&&"閲覧のみ"].filter(Boolean).join(" ／ ");
         item.append(title,detail);list.append(item);
       }
       rows.append(heading,list);

@@ -396,7 +396,7 @@
 .cal-memo-links a{display:block;padding:.25rem;overflow-wrap:anywhere}
 .cal-switch[hidden]{display:none}
 </style>
-<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203manage">
+<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261204dash">
 </head>
 <body class="gw-member-ui">
 <div class="wrap cal-wrap" id="wrap">
@@ -448,7 +448,7 @@
         <form id="quick-task-form">
           <input id="quick-task-title" aria-label="タスク名" placeholder="タスク名を入力" required maxlength="200">
           <select id="quick-task-minutes" aria-label="所要時間の目安">
-            <option value="">所要時間なし</option><option value="5">5分</option><option value="10">10分</option>
+            <option value="">目安時間は任意</option><option value="5">5分</option><option value="10">10分</option>
             <option value="15">15分</option><option value="30">30分</option><option value="60">60分</option>
           </select>
           <button type="submit" class="btn btn-primary btn-sm" id="quick-task-add" disabled>追加</button>
@@ -458,6 +458,7 @@
         <div id="box-rows"></div>
         <div id="scheduled-task-rows"></div>
         <div id="other-own-task-rows"></div>
+        <details id="calendar-awaiting" hidden><summary>受諾待ち <span id="awaiting-count"></span></summary><div id="awaiting-task-rows"></div></details>
       </div>
       <div data-member-tasks hidden>
         <label class="task-member-filter">担当者 <select data-member-filter aria-label="担当者"><option value="">全メンバー</option></select></label>
@@ -522,22 +523,7 @@
     </footer>
   </section>
 </div>
-<dialog id="assign-dialog" class="cal-form" aria-labelledby="assign-heading">
-  <form id="assign-form" class="cal-form-fields">
-    <h2 id="assign-heading">仕事の受け渡し</h2>
-    <label id="assign-source-label">タスク<select id="assign-source"></select></label>
-    <label id="assign-title-label">件名<input id="assign-title" required maxlength="200"></label>
-    <label id="assign-person-label">相手<select id="assign-person"></select></label>
-    <label id="assign-due-label">業務の期限<input id="assign-due" type="date"></label>
-    <label id="assign-unscheduled-label"><input id="assign-unscheduled" type="checkbox"> 日時未定で依頼する</label>
-    <div id="assign-times"><label>開始（日本時間）<input id="assign-start" type="datetime-local"></label>
-    <label>終了（日本時間）<input id="assign-end" type="datetime-local"></label></div>
-    <label id="assign-note-label">引継事項・返却理由<input id="assign-note" maxlength="1000"></label>
-    <label id="assign-consent-label"><input id="assign-consent" type="checkbox"> 件名・本文・リンクを選んだ相手に共有できることを確認しました</label>
-    <p id="assign-msg" role="status"></p>
-    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button id="assign-submit" type="submit" class="btn btn-primary">依頼を送る</button></div>
-  </form>
-</dialog>
+
 <dialog id="cal-edit" class="cal-form" hidden aria-labelledby="cal-formtitle">
   <header class="cal-form-head">
     <h2 id="cal-formtitle">予定・タスクを追加</h2>
@@ -612,8 +598,8 @@
     try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
   }
 </script>
-<script src="/js/calendar-task-scopes.js?v=20261203manage"></script>
-<script src="/js/calendar-handoffs.js?v=20261203manage"></script>
+<script src="/js/calendar-task-scopes.js?v=20261204dash"></script>
+<script src="/js/calendar-handoffs.js?v=20261204dash"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -1482,6 +1468,7 @@
     }
   }
   const handoffs=CalendarHandoffs.mount({el,esc,api:API,taskScopes,at,jstDay,hm,pad,
+    reviewTaskLink:id=>'<a href="/tasks.html#task-'+encodeURIComponent(id)+'">依頼を確認</a>',
     mine:()=>myEmployeeId,day:()=>selected,ownEvents:()=>scope==="mine"?events:[],
     closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();},
     embed:isHomeEmbed});
