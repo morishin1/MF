@@ -158,3 +158,11 @@ test("unsubmitted draft can refresh title/status by ID and keep written outcome"
   assert.equal(r.items[0].learning,"知見");
   assert.equal(r.items[0].schedule_work_status,"done");
 });
+
+test("移動済みの空の予定行だけを外し、成果・ゼロ実績・提出済みの行を保持する",()=>{
+  const before=[plan(1),plan(2,{result:"確認済み"}),plan(3,{actual:0}),plan(4,{actual_minutes:0})];
+  const reconciled=ui.inherit(before,schedule(),{refreshStatus:true});
+  assert.deepEqual(copy(reconciled.items),before.slice(1));
+  assert.deepEqual(copy(ui.inherit(before,{...schedule(),plannedTasksUnavailable:true},{refreshStatus:true}).items),before);
+  assert.deepEqual(copy(ui.inherit(before,schedule(),{includeNew:false,refreshStatus:false}).items),before);
+});

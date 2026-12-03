@@ -21,6 +21,7 @@
 //   一般のメンバーは自分の重要タスクだけ。管理者・人事は全員ぶんを見て、
 //   代わりに登録・確定もできる（本人が休んでいる日に止めないため）。
 
+import { requireHandoff } from "../../lib/calendar-handoff-guard.js";
 import { json, readJson, methodNotAllowed, dbSetupHint } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
@@ -434,6 +435,7 @@ async function updateTask(res, sb, ctx, user, who, body) {
 
   const { data, error } = await sb.from("gw_tasks").update(patch)
     .eq("id", t.id).select(T_FIELDS).single();
+  if (error?.message === "consent_required") return requireHandoff(res);
   if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
 
   // 直したら、AIの確認はやり直し。古い講評が付いたまま確定されるのを防ぐ
@@ -779,6 +781,7 @@ async function carry(res, sb, ctx, user, who, body) {
 
   const { data, error } = await sb.from("gw_tasks").update(patch)
     .eq("id", t.id).select(T_FIELDS).single();
+  if (error?.message === "consent_required") return requireHandoff(res);
   if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
 
   if (body.decision === "hand") {

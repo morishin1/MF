@@ -148,8 +148,8 @@
       "hash": "e215df761d7e21d2"
     },
     "js/layout.js": {
-      "version": "20261201calendar",
-      "hash": "340cb92c5d20bb41"
+      "version": "20261203phones",
+      "hash": "1ef5c126fd1d10d3"
     },
     "js/layout-marketing.js": {
       "version": "20261201calendar",
@@ -288,12 +288,20 @@
       "hash": "80b33d254d727019"
     },
     "js/nippo-schedule.js": {
-      "version": "20261202results",
-      "hash": "c0342b1d7966ff51"
+      "version": "20261203handoff",
+      "hash": "173e3231ad0c6bf8"
     },
     "js/calendar-team-board.js": {
-      "version": "20261202assign",
-      "hash": "ad28bf3541f152e6"
+      "version": "20261203members",
+      "hash": "cb90247507b1368b"
+    },
+    "js/company-phones.js": {
+      "version": "20261203contracts",
+      "hash": "e13233c439af45f4"
+    },
+    "js/calendar-handoffs.js": {
+      "version": "20261203list",
+      "hash": "fcac37bae2fadc16"
     },
     "js/marketing-word-import.js": {
       "version": "20261203md1",
