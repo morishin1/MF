@@ -54,7 +54,7 @@ function cell(day,p,list,slot){
     '<b>'+esc(time(e))+'</b><span>'+esc(e.title||"業務予定")+'</span>'+(e.location?'<small>場所：'+esc(e.location)+'</small>':"")+'</button>';
  }
  if(rows.length>max)html+='<button type="button" class="ct-more" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'">+'+(rows.length-max)+'件を見る</button>';
- html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'" data-ct-slot="'+(slot||"am")+'">＋ 割り振る</button>';
+ html+='<button type="button" class="ct-empty" data-ct-date="'+esc(day)+'" data-ct-person="'+esc(p.id)+'" data-ct-slot="'+(slot||"am")+'">＋ 仕事を依頼</button>';
  return html+'</div>';
 }
 function render(mode,opt){

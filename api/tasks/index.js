@@ -34,6 +34,8 @@ import { cleanRecur, recurLabel, needsAccept, canComplete } from "../../lib/task
 import { taskEvent } from "../../lib/task-log.js";
 import { normalizeCalendarQuantity } from "../../lib/calendar-quantity.js";
 
+import { requireHandoff, previewUsesLiveCalendar } from "../../lib/calendar-handoff-guard.js";
+
 const PRIORITIES = ["low", "normal", "high"];
 const STATUSES = ["todo", "doing", "done", "cancelled"];
 
@@ -72,9 +74,9 @@ async function readTasks(build) {
  * 書き換えたあとの1件を返す。068 がまだの環境でも返せるように、
  * 足した列を付けて引いて、だめなら元の形で引き直す
  */
-async function writeTask(sbAdmin, id, patch) {
+async function writeTask(sbAdmin, id, patch, employeeId) {
   const run = (cols) => sbAdmin.from("gw_tasks")
-    .update(patch).eq("id", id).select(cols).maybeSingle();
+    .update(patch).eq("id", id).eq("assignee_id",employeeId).select(cols).maybeSingle();
   const flow = await run(`${FIELDS}, ${FLOW_FIELDS}`);
   if (!flow.error) return flow;
   return run(FIELDS);
@@ -155,6 +157,7 @@ export default async function handler(req, res) {
     if (!row.value.title) return json(res, 400, { error: "invalid_body", detail: "title は必須です" });
     if (body?.calendarPlan !== undefined) {
       if (!ctx.employee || body.recur) return json(res, 403, { error: "calendar_plan_forbidden" });
+      if (row.value.assignee_id && row.value.assignee_id !== ctx.employee.id) return requireHandoff(res);
       row.value.assignee_id ??= ctx.employee.id;
     }
 
@@ -208,7 +211,7 @@ export default async function handler(req, res) {
     const sbAdmin = admin();
     const { data: task, error: qe } = await sbAdmin
       .from("gw_tasks")
-      .select("id, assignee_id, created_by, title")
+      .select(body.calendarPlan !== undefined ? "id, assignee_id, created_by, title, accepted_at, planned_starts_at, planned_ends_at" : "id, assignee_id, created_by, title")
       .eq("id", body.id)
       .eq("tenant_id", ctx.tenantId)
       .maybeSingle();
@@ -216,21 +219,23 @@ export default async function handler(req, res) {
     if (!task) return json(res, 404, { error: "task_not_found" });
 
     if (body.calendarPlan !== undefined) {
-      const owner = task.created_by === user.id;
+      if (body.moveOnly && previewUsesLiveCalendar()) return json(res,403,{error:"preview_readonly",hint:"このプレビューでは日時を変更できません。"});
       const target = body.assigneeId ?? task.assignee_id;
-      if (!ctx.employee || (!owner && (task.assignee_id !== ctx.employee.id || target !== task.assignee_id)) || body.recur) {
-        return json(res, 403, { error: "calendar_plan_forbidden" });
-      }
-      if (target !== task.assignee_id && !(await isPeer(ctx.tenantId, target))) return json(res, 400, { error: "unknown_assignee" });
+      if (!ctx.employee || body.recur) return json(res,403,{error:"calendar_plan_forbidden"});
+      if (target !== ctx.employee.id || task.assignee_id !== target ||
+          (task.created_by !== user.id && !task.accepted_at && !(body.acceptAndPlan===true && body.calendarPlan && body.expectedUpdatedAt))) return requireHandoff(res);
+      if (body.moveOnly && !Number.isFinite(Date.parse(body.expectedUpdatedAt))) return json(res,400,{error:"version_required"});
+      if (body.moveOnly && Date.parse(task.planned_starts_at)<Date.now() && Date.parse(task.planned_ends_at)>Date.now())
+        return json(res,409,{error:"in_progress",hint:"実施中の枠は保持します。終了後に移動してください。"});
       const plan = normalizeCalendarPlan(body.calendarPlan);
       if (!plan) return json(res, 400, { error: "invalid_calendar_plan", hint: "実施日時と公開範囲を確認してください" });
       const row = task.created_by === user.id ? normalize({ title: body.title, body: body.body, category: body.category, dueOn: body.dueOn, plannedQuantity: body.plannedQuantity, plannedQuantityUnit: body.plannedQuantityUnit, calendarPlan: body.calendarPlan }, { partial: true }) : { value: plan };
       if (row.error) return json(res, 400, row);
       if (row.value.title === "") return json(res, 400, { error: "invalid_body", hint: "件名を入力してください" });
       let query = sbAdmin.from("gw_tasks")
-        .update({ ...row.value, assignee_id: target, ...(target !== task.assignee_id && { accepted_at: null }), updated_at: new Date().toISOString() })
+        .update({ ...row.value, assignee_id: target, ...(body.acceptAndPlan===true && !task.accepted_at && { accepted_at: new Date().toISOString() }), updated_at: new Date().toISOString() })
         .eq("id", task.id).eq("tenant_id", ctx.tenantId)
-        .eq("is_template", false).in("status", ["todo", "doing", "done"]);
+        .eq("is_template", false).in("status", body.moveOnly?["todo","doing"]:["todo","doing","done"]);
       query = task.assignee_id ? query.eq("assignee_id", task.assignee_id) : query.is("assignee_id", null);
       if (body.expectedUpdatedAt) query = query.eq("updated_at", body.expectedUpdatedAt);
       const { data, error } = await query.select(FIELDS).maybeSingle();
@@ -244,6 +249,7 @@ export default async function handler(req, res) {
       return json(res, 200, { task: shape(data, user.id, ctx, await creatorNames([data])) });
     }
 
+    if (body.assigneeId !== undefined && body.assigneeId !== task.assignee_id && (task.assignee_id || body.assigneeId !== ctx.employee?.id)) return requireHandoff(res);
     // 管理者・人事と、頼んだ本人は全部直せる。RLS が最終的な可否を決める
     if (canManageHr(ctx) || task.created_by === user.id) {
       const row = normalize(body, { partial: true });
@@ -283,7 +289,7 @@ export default async function handler(req, res) {
       const patch = { accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (body.dueOn !== undefined) patch.due_on = body.dueOn || null;
 
-      const { data: acc, error: ae } = await writeTask(sbAdmin, body.id, patch);
+      const { data: acc, error: ae } = await writeTask(sbAdmin, body.id, patch, ctx.employee.id);
       if (ae) {
         const hint = /accepted_at/.test(ae.message)
           ? "db/068_task_flow.sql をまだ流していません" : null;
@@ -304,6 +310,7 @@ export default async function handler(req, res) {
           }]);
         }
       }
+      if (!acc) return json(res,409,{error:"task_changed"});
       const nm = await creatorNames([acc]);
       return json(res, 200, { task: shape(acc, user.id, ctx, nm) });
     }
@@ -322,15 +329,16 @@ export default async function handler(req, res) {
       if (body.result !== undefined) patch.result = String(body.result || "").trim().slice(0, 1000) || null;
     }
 
-    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch));
+    let { data, error } = await writeTask(sbAdmin, body.id, withCompletion(patch), ctx.employee.id);
     // 068 がまだの環境では result 列が無い。結果を落として、完了そのものは通す。
     // 「書いたのに完了できない」より、「完了はできたが結果が残らない」ほうがまし
     if (error && /result/.test(error.message || "")) {
       const { result, ...rest } = patch;
-      ({ data, error } = await writeTask(sbAdmin, body.id, withCompletion(rest)));
+      ({ data, error } = await writeTask(sbAdmin, body.id, withCompletion(rest), ctx.employee.id));
     }
     if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
 
+    if (!data) return json(res,409,{error:"task_changed"});
     // 頼んだ人に、終わったことを返す。
     // 「やりました」をチャットで送り直させないため
     if (body.status === "done" && task.created_by && task.created_by !== user.id) {

@@ -1,0 +1,77 @@
+// Exercise the real calendar UI with isolated synthetic data. Never send a request to an external host.
+import assert from "node:assert/strict";
+import { launch, BASE, jstToday } from "../_browser.mjs";
+const browser=await launch();
+try {
+  const page=await browser.newPage({viewport:{width:1440,height:1000},timezoneId:"Asia/Tokyo"});
+  const errors=[],writes=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  const today=jstToday(), id=crypto.randomUUID(), me=crypto.randomUUID(), peer=crypto.randomUUID();
+  let seq=1,requests=[];
+  const task={id,title:"図面を確認",category:"work",priority:"high",due_on:"2099-04-10",assignee_id:me,status:"todo",
+    planned_starts_at:null,planned_ends_at:null,box_duration:5400000,box_visibility:"busy",updated_at:new Date(seq).toISOString()};
+  const event={id:crypto.randomUUID(),title:"本人の予定",category:"work",employee_id:me,source:"self",visibility:"shared",work_status:"todo",
+    starts_at:today+"T09:00:00+09:00",ends_at:today+"T09:30:00+09:00",updated_at:new Date(500).toISOString()};
+  const eventWrites=[];
+  const roster=[{id:peer,display_name:"検証用の同僚",department:"開発"}];
+  await page.addInitScript(()=>{localStorage.setItem("kp_session",JSON.stringify({access_token:"fixture",email:"fixture@example.test"}));});
+  await page.route("**/api/**",async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method();
+    const reply=(obj,status=200)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(obj)});
+    if(path==="/api/me")return reply({appRole:"member",shows:{},gw:{employee:{id:me,display_name:"本人",status:"active"},roles:[],tenantId:"tenant"}});
+    if(path==="/api/tasks/handoffs"){
+      if(method==="GET")return reply({rows:({owned:[task],people:roster,requests})[url.searchParams.get("view")],more:false});
+      const b=req.postDataJSON();writes.push(b);
+      requests=[{id:b.id,task_id:id,title:task.title,kind:"handoff",sender_id:me,recipient_id:peer,state:"pending",revision:1,note:b.note}];
+      return reply({id:b.id});
+    }
+    if(path==="/api/schedule"&&method==="PATCH"){
+      const b=req.postDataJSON();eventWrites.push(b);assert.equal(b.expectedUpdatedAt,event.updated_at);
+      if(b.startsAt.includes("T13:00"))return reply({error:"event_changed",hint:"別の編集があります。"},409);
+      Object.assign(event,{starts_at:b.startsAt,ends_at:b.endsAt,updated_at:new Date(500+eventWrites.length).toISOString()});
+      return reply({event});
+    }
+    if(path==="/api/schedule")return reply({events:[event],plannedTasks:task.planned_starts_at?[task]:[],plannedTasksState:"available",external:{events:[]}});
+    if(path==="/api/tasks"&&method==="PATCH"){
+      const b=req.postDataJSON();writes.push(b);
+      assert.equal(b.expectedUpdatedAt,task.updated_at);task.updated_at=new Date(++seq).toISOString();
+      Object.assign(task,{planned_starts_at:b.calendarPlan?.startsAt||null,planned_ends_at:b.calendarPlan?.endsAt||null,calendar_visibility:b.calendarPlan?.visibility||null});
+      return reply({task});
+    }
+    if(path==="/api/tasks")return reply({tasks:[]});
+    return reply({});
+  });
+  await page.goto(BASE+"/calendar.html?date="+today);
+  const box=page.locator('[data-box-task="'+id+'"]');
+  await box.waitFor();assert.match(await box.textContent(),/図面を確認/);
+  const slot=page.locator('[data-drop-day="'+today+'"][data-drop-hour="11"]');
+  await box.dragTo(slot);
+  await page.waitForFunction(()=>document.querySelector("#handoff-status").textContent.includes("日時を保存"));
+  assert.equal(Date.parse(task.planned_ends_at)-Date.parse(task.planned_starts_at),5400000);
+  assert.equal(task.calendar_visibility,"busy");
+  await page.getByRole("button",{name:"元に戻す"}).click();await box.waitFor();
+  assert.equal(task.planned_starts_at,null);
+  await page.locator("#work-people summary").click();
+  const member=page.locator('[data-person="'+peer+'"]');
+  await box.dragTo(member);await page.locator("#assign-dialog[open]").waitFor();
+  assert.equal(await page.locator("#assign-person").inputValue(),peer);
+  assert.equal(await page.locator("#assign-unscheduled").isChecked(),true);
+  await page.locator("#assign-note").fill("確認をお願いします");await page.locator("#assign-consent").check();
+  await page.locator("#assign-submit").click();
+  await page.getByText("回答待ち",{exact:false}).first().waitFor();assert.equal(task.assignee_id,me);
+  assert.equal(writes.at(-1).task,id);assert.equal(writes.at(-1).action,"request");
+  await page.reload();await box.waitFor();assert.equal(await box.count(),1);
+  const card=page.locator('.cal-grid-event[data-cal-event-id="'+event.id+'"]');
+  const time=h=>page.locator('[data-drop-day="'+today+'"][data-drop-hour="'+h+'"]');
+  await card.dragTo(time(15));await page.waitForFunction(()=>document.querySelector("#handoff-status").textContent.includes("日時を保存"));
+  assert.equal(Date.parse(event.ends_at)-Date.parse(event.starts_at),1800000);
+  assert.equal(eventWrites[0].id,event.id);
+  await card.dragTo(time(13));await page.waitForFunction(()=>document.querySelector("#handoff-status").textContent.includes("別の編集"));
+  assert.equal(event.starts_at,today+"T15:00:00+09:00");
+  await page.setViewportSize({width:390,height:844});
+  await box.getByRole("button",{name:"日時を設定"}).focus();await page.keyboard.press("Enter");
+  await page.locator("#assign-dialog[open]").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(writes.length,3);assert.deepEqual(errors,[]);
+  console.log("PASS calendar/BOX drag, duration, visibility, undo, member drop with explicit confirmation, mobile keyboard and cancel");
+} finally {await browser.close();}

@@ -14,6 +14,7 @@
 //   担当・期限・優先度・状態・持ち越し・AIの採否。
 //   引き出しの「履歴」タブで、担当者と頼んだ人が読む。
 
+import { requireHandoff } from "../../lib/calendar-handoff-guard.js";
 import { json, readJson, methodNotAllowed, dbSetupHint } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
@@ -225,6 +226,7 @@ async function update(res, sb, ctx, base, t, body, actor) {
   if (!events.length) return json(res, 200, { ok: true, changed: false });
 
   const { error } = await sb.from("gw_tasks").update(patch).eq("id", t.id);
+  if (error?.message === "consent_required") return requireHandoff(res);
   if (error) {
     const hint = /purpose|done_condition|kpi_link|service|link/.test(error.message)
       ? "db/072_focus_tasks.sql → 073_task_detail.sql をまだ流していません" : null;
@@ -352,6 +354,7 @@ async function carry(res, sb, ctx, base, t, body, actor) {
   }
 
   const { error } = await sb.from("gw_tasks").update(patch).eq("id", t.id);
+  if (error?.message === "consent_required") return requireHandoff(res);
   if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
   await taskEvent({ ...base, kind: "carry",
                     detail: { decision: body.decision, label, reason, to: patch.focus_date || null } });
@@ -401,6 +404,7 @@ async function ai(res, sb, ctx, base, t, body, actor) {
   patch.ai_assignee = null;
 
   const { error } = await sb.from("gw_tasks").update(patch).eq("id", t.id);
+  if (error?.message === "consent_required") return requireHandoff(res);
   if (error) return json(res, 500, { error: "db_update_failed", detail: error.message });
   await taskEvent({ ...base, kind: "ai",
                     detail: { adopted: how !== "keep", how, what: what.join("・") || null,

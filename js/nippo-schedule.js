@@ -1,18 +1,29 @@
 (function (root) {
   "use strict";
   // Pure presentation helpers. No API, storage, inferred completions or system receipts.
+  function hasReportEvidence(row) {
+    return row.done === true || row.done === "1" || row.schedule_work_status === "done" ||
+      [row.actual, row.actual_minutes].some(v => v != null && v !== "") ||
+      [row.result, row.learning, row.next_action, row.undone_reason, row.measurement_note, row.done_when].some(v => String(v || "").trim());
+  }
   const maxReportItems = 150;
   function inherit(rows, schedule, { includeNew = true, refreshStatus = false, max = maxReportItems } = {}) {
-    const items = (rows || []).map(row => ({ ...row }));
+    let items = (rows || []).map(row => ({ ...row }));
     const ids = new Set(items.map(row => row.schedule_event_id).filter(Boolean));
     const existingTasks = new Set(items.map(row => row.task_id).filter(Boolean));
     const plans = schedule?.status === "available" ? schedule.items || [] : [];
     if (refreshStatus) {
       const byId = new Map(plans.map(plan => [plan.schedule_event_id, plan]));
+      if (schedule?.status === "available" && !schedule.plannedTasksUnavailable)
+        items = items.filter(row => !row.schedule_event_id || byId.has(row.schedule_event_id) || hasReportEvidence(row));
       for (const row of items) if (row.schedule_event_id && byId.has(row.schedule_event_id)) {
         const plan = byId.get(row.schedule_event_id);
         row.schedule_work_status = plan.schedule_work_status;
         row.task = plan.task;
+        if (!hasReportEvidence(row)) {
+          row.planned_starts_at = plan.planned_starts_at;
+          row.planned_ends_at = plan.planned_ends_at;
+        }
       }
     }
     let added = 0, omitted = 0;

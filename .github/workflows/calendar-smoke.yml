@@ -7,6 +7,12 @@ on:
       - "test/ui/hrinboxsyncnowui.mjs"
       - "test/ui/hrfinalinterviewmailui.mjs"
       - "calendar.html"
+      - "js/calendar-handoffs.js"
+      - "api/tasks/handoffs.js"
+      - "lib/calendar-handoff-guard.js"
+      - "supabase/migrations/*calendar_team_handoffs.sql"
+      - "test/calendar-handoff-db.mjs"
+      - "test/ui/calendar-handoffs.mjs"
       - "js/calendar-duplicate.js"
       - "test/calendarduplicate.mjs"
       - "test/calendarduplicateapi.mjs"
@@ -50,6 +56,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --no-audit --no-fund
+      - run: node --experimental-test-module-mocks test/calendar-handoff-api.mjs
+      - run: node test/calendar-handoff-db.mjs
       - run: node test/schedulebatchtest.mjs
       - run: node test/calendarduplicate.mjs
       - run: node test/calendarduplicatepreview.mjs
@@ -62,6 +70,7 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:8713/calendar.html && break
             sleep 0.5
           done
+      - run: node test/ui/calendar-handoffs.mjs
       - run: node test/ui/calendarui.mjs
       - run: node test/ui/calendar-day-all-ui.mjs
       - run: node test/ui/home-own-schedule-ui.mjs
