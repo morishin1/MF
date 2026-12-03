@@ -377,6 +377,8 @@ export default async function handler(req, res) {
           { error: hint ? "not_ready" : "db_update_failed", message: hint, detail: ae.message });
       }
 
+      if (!acc) return json(res,409,{error:"task_changed"});
+
       // 頼んだ人に返す。期限が動いたなら、そこも伝える。
       // 黙って引き直されると、頼んだ側はもとの日で待ち続ける
       if (fromOther && task.created_by) {
@@ -390,7 +392,6 @@ export default async function handler(req, res) {
           }]);
         }
       }
-      if (!acc) return json(res,409,{error:"task_changed"});
       const nm = await creatorNames([acc]);
       return json(res, 200, { task: shape(acc, user.id, ctx, nm) });
     }

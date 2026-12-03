@@ -341,6 +341,7 @@ await ok("一覧の編集・削除は権限と表示時の更新日時を照合�
     process.env.VERCEL_ENV="preview";process.env.SUPABASE_URL="https://htglvascsuqkixpmclwr.supabase.co";
     assert.equal((await patch({...edit,expectedUpdatedAt:t.updated_at})).body.error,"preview_readonly");
     assert.equal((await remove(t.updated_at)).body.error,"preview_readonly");
+    assert.equal((await patch({id:t.id,action:"accept"})).body.error,"preview_readonly");
   } finally {
     if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;
     if(url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=url;
@@ -408,6 +409,15 @@ await ok("引き受けると、未確認ではなくなる", async () => {
   assert.ok(db.rows.gw_tasks[0].accepted_at, "受けた時刻が残っていない");
   const t = (await get("?scope=mine")).body.tasks[0];
   assert.equal(t.needsAccept, false);
+});
+
+await ok("管理担当者も、自分に届いた依頼を受諾できる", async () => {
+  setup();
+  ctxNow.isHr = true;
+  const result = await patch({ id: TASK_ID, action: "accept" });
+  assert.equal(result.statusCode, 200);
+  assert.ok(db.rows.gw_tasks[0].accepted_at);
+  assert.equal(result.body.task.needsAccept, false);
 });
 
 await ok("引き受けるときに、期限を引き直せる", async () => {
