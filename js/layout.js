@@ -124,6 +124,7 @@
         { key: "notices",   href: "notices.html",   label: "お知らせ" },
         { key: "library",   href: "library.html",   label: "社内文書" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
+        { key: "company_phones", href: "company-phones.html", label: "社内携帯" },
       ] },
     { key: "career", href: "career.html", label: "キャリア", icon: "trending_up", ready: true },
     { key: "mypage",   href: "mypage.html",   label: "マイページ", icon: "account_circle", ready: true,
@@ -1463,6 +1464,7 @@
         { key: "library",   href: "library.html",   label: "社内文書・様式" },
         { key: "notices",   href: "notices.html",   label: "お知らせ" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
+        { key: "company_phones", href: "company-phones.html", label: "社内携帯" },
       ];
       return `<div class="kp-subnav">${tabs.map((t) =>
         `<a class="kp-subtab${t.key === active ? " on" : ""}" href="${t.href}">${esc(t.label)}</a>`

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>社内携帯 - エイト</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css?v=20261114portal2">
+  <link rel="stylesheet" href="css/layout.css?v=20261114portal2">
+  <link rel="stylesheet" href="css/member-design.css?v=20261114portal2">
+  <style>
+    .phone-toolbar { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:12px; }
+    #phone-add[hidden], #phone-retry[hidden] { display:none; }
+    .phone-search { flex:1 1 220px; max-width:440px; }
+    .phone-table.kp-items { min-width:0; }
+    .phone-table th[scope="col"] { white-space:nowrap; }
+    .phone-number { white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .phone-dialog { box-sizing:border-box; width:min(420px, calc(100% - 24px)); padding:22px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--surface, #fff); }
+    .phone-dialog::backdrop { background:#0f172a66; }
+    .phone-fields { display:grid; gap:12px; }
+    .phone-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  </style>
+  <script>
+    try {
+      if (JSON.parse(localStorage.getItem("kp_layout") || "null")?.appRole) {
+        document.documentElement.classList.add("kp-has-sidebar");
+      }
+    } catch { /* 保存されていない場合も開ける */ }
+  </script>
+</head>
+<body class="gw-member-ui">
+<main class="wrap">
+  <h1 class="kp-greet">社内携帯</h1>
+  <div id="info-tabs"></div>
+  <section class="card" aria-label="社内携帯一覧">
+    <div class="phone-toolbar">
+      <div class="phone-search">
+        <label for="phone-search">検索</label>
+        <input id="phone-search" type="search" placeholder="使用者・電話番号・機種で検索" disabled>
+      </div>
+      <button id="phone-add" class="btn btn-primary" type="button" hidden>携帯を追加</button>
+    </div>
+    <p id="phone-status" class="muted" role="status">読み込み中…</p>
+    <div id="phone-list"></div>
+    <button id="phone-retry" class="btn btn-secondary" type="button" hidden>再読み込み</button>
+  </section>
+</main>
+
+<dialog id="phone-dialog" class="phone-dialog" aria-labelledby="phone-dialog-title">
+  <form id="phone-form">
+    <h2 id="phone-dialog-title"></h2>
+    <div class="phone-fields">
+      <div>
+        <label for="phone-number">電話番号</label>
+        <input id="phone-number" type="tel" maxlength="30" required placeholder="090-0000-0000">
+      </div>
+      <div>
+        <label for="phone-assignee">使用者</label>
+        <select id="phone-assignee"></select>
+      </div>
+      <div>
+        <label for="phone-model">機種（任意）</label>
+        <input id="phone-model" type="text" maxlength="100">
+      </div>
+      <div id="phone-form-error" class="err-text" role="alert"></div>
+    </div>
+    <div class="phone-actions">
+      <button id="phone-cancel" class="btn btn-secondary" type="button">キャンセル</button>
+      <button id="phone-save" class="btn btn-primary" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/api-client.js?v=20261114portal2"></script>
+<script src="js/device.js?v=20261114portal2"></script>
+<script src="js/layout.js?v=20261203phones"></script>
+<script src="js/company-phones.js?v=20261203phones"></script>
+</body>
+</html>

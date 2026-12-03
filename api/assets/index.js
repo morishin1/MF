@@ -7,7 +7,9 @@
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
-import { userClient } from "../../lib/supabase.js";
+import { admin, userClient } from "../../lib/supabase.js";
+import { requireMfa } from "../../lib/mfa.js";
+import { isLeftEmployee } from "../../lib/left-gate.js";
 
 const KINDS = ["pc", "phone", "account", "key", "other"];
 const STATUSES = ["in_stock", "assigned", "returned", "disposed"];
@@ -17,11 +19,16 @@ const FIELDS =
 const WITH_NAMES = `${FIELDS}, assignee:gw_employees(id, display_name, department)`;
 
 export default async function handler(req, res) {
+  const phoneDirectory = req.method === "GET"
+    && new URL(req.url, "http://localhost").searchParams.get("view") === "company-phones";
+  if (phoneDirectory) res.setHeader("Cache-Control", "private, no-store");
+
   const user = await requireUser(req, res);
   if (!user) return;
 
   const ctx = await gwContext(user.id);
   if (!ctx.tenantId) return json(res, 403, { error: "no_membership" });
+  if (phoneDirectory) return listCompanyPhones(req, res, user, ctx);
 
   const sb = userClient(req);
 
@@ -89,6 +96,43 @@ export default async function handler(req, res) {
   }
 
   return methodNotAllowed(res, ["GET", "POST", "PATCH", "DELETE"]);
+}
+
+async function listCompanyPhones(req, res, user, ctx) {
+  if (!["active", "leaving"].includes(ctx.employee?.status)
+      || ctx.roles.some((role) => ["labor_advisor", "tax_advisor"].includes(role))) {
+    return json(res, 403, { error: "forbidden", hint: "在籍中の社内メンバーが利用できます。" });
+  }
+  if (!(await requireMfa(req, res, ctx, user))) return;
+
+  // 貸与品台帳のうち、同じ会社の携帯の連絡先に必要な項目だけを返す。
+  const canManage = canManageHr(ctx);
+  let query = admin().from("gw_assets")
+    .select("id, name, identifier, status, assignee:gw_employees(id, tenant_id, display_name, status, left_on)")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("kind", "phone")
+    .not("identifier", "is", null);
+  query = canManage ? query.neq("status", "disposed") : query.eq("status", "assigned");
+  const { data, error } = await query.order("identifier").order("id").limit(500);
+  if (error) return json(res, 500, { error: "db_query_failed", hint: "社内携帯の一覧を取得できませんでした。" });
+
+  const phones = [];
+  for (const row of data || []) {
+    // 同じ台帳で管理するシリアル番号は、通話できる番号の一覧から外す。
+    const digits = row.identifier.normalize("NFKC").replace(/[-\s]/g, "");
+    const parts = /^(0[6789]0)(\d{4})(\d{4})$/.exec(digits);
+    if (!parts) continue;
+    const assignee = row.assignee?.tenant_id === ctx.tenantId ? row.assignee : null;
+    if (!canManage && (!assignee || !["active", "leaving"].includes(assignee.status) || isLeftEmployee(assignee))) continue;
+    phones.push({
+      id: row.id,
+      number: parts.slice(1).join("-"),
+      model: row.name === "社内携帯" ? null : row.name,
+      assigneeName: assignee?.display_name || null,
+      ...(canManage ? { assigneeId: assignee?.id || null, status: row.status } : {}),
+    });
+  }
+  return json(res, 200, { phones, canManage });
 }
 
 function normalize(body, { partial = false } = {}) {
