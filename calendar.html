@@ -313,6 +313,8 @@
 
   .cal-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(205px,24%); gap:14px; align-items:start; }
   .cal-overview>section,.cal-rail,.cal-rail-card { min-width:0; }
+  .cal-main {display:grid;min-width:0;gap:12px}
+  html.cal-home-embed #calendar-tasks {display:none}
   .cal-rail { display:grid; gap:12px; }
   .cal-rail-card { padding:13px; background:#fff; border:1px solid var(--border); border-radius:11px; }
   .cal-rail-card summary {cursor:pointer;font-weight:650;padding:2px 0 6px}
@@ -320,6 +322,13 @@
   #quick-task-form {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
   #quick-task-form input,#quick-task-form select {min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:5px}
   #quick-task-form input {width:100%;box-sizing:border-box}
+  @media(min-width:621px) {
+    #quick-task-form input {flex:1;width:auto}
+    #calendar-tasks #quick-task-minutes {flex:0 1 auto}
+    #calendar-tasks .work-row {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+    #calendar-tasks .work-row small {grid-column:1}
+    #calendar-tasks .work-actions {grid-column:2;grid-row:1 / span 2;justify-content:flex-end}
+  }
   #quick-task-form select {flex:1}
   .quick-task-title {display:flex;align-items:flex-start;gap:7px;font-weight:650;cursor:pointer}
   .quick-task-title input {flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--primary)}
@@ -387,6 +396,7 @@
 .cal-memo-links a{display:block;padding:.25rem;overflow-wrap:anywhere}
 .cal-switch[hidden]{display:none}
 </style>
+<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261203scopes">
 </head>
 <body class="gw-member-ui">
 <div class="wrap cal-wrap" id="wrap">
@@ -421,13 +431,20 @@
   <div id="cal-team-caption" class="ct-caption" hidden></div>
   <div id="cal-message" class="cal-state" role="status"></div>
   <div class="cal-overview">
+    <div class="cal-main">
     <section class="of-panel">
       <div class="oc-head"><b id="oc-month-heading">業務カレンダー</b><button type="button" class="btn btn-secondary btn-sm" id="cal-batch-open" onclick="openBatch(selected)">予定を一括登録</button></div>
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
-    <aside class="cal-rail" aria-label="自分の業務">
-      <details class="cal-rail-card" id="work-box" open>
-        <summary>タスクリスト <span id="box-count"></span></summary>
+    <section id="calendar-tasks" class="cal-rail-card">
+      <div class="task-scope-bar">
+        <h2>タスクリスト</h2>
+        <div class="task-scope-switch" role="group" aria-label="タスクの担当">
+          <button type="button" data-task-scope="mine" aria-pressed="true">自分のタスク</button>
+          <button type="button" data-task-scope="members" aria-pressed="false">メンバーのタスク</button>
+        </div>
+      </div>
+      <div id="work-box" data-own-tasks>
         <form id="quick-task-form">
           <input id="quick-task-title" aria-label="タスク名" placeholder="タスク名を入力" required maxlength="200">
           <select id="quick-task-minutes" aria-label="所要時間の目安">
@@ -437,8 +454,19 @@
           <button type="submit" class="btn btn-primary btn-sm" id="quick-task-add" disabled>追加</button>
         </form>
         <p id="quick-task-status" role="status"></p>
+        <p id="box-count" class="muted"></p>
         <div id="box-rows"></div>
-      </details>
+        <div id="scheduled-task-rows"></div>
+        <div id="other-own-task-rows"></div>
+      </div>
+      <div data-member-tasks hidden>
+        <div data-member-rows></div>
+        <p data-member-status role="status"></p>
+        <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
+      </div>
+    </section>
+    </div>
+    <aside class="cal-rail" aria-label="自分の業務">
       <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
       <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
       <p id="handoff-status" role="status"></p>
@@ -583,7 +611,8 @@
     try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
   }
 </script>
-<script src="/js/calendar-handoffs.js?v=20261203list"></script>
+<script src="/js/calendar-task-scopes.js?v=20261203scopes"></script>
+<script src="/js/calendar-handoffs.js?v=20261203scopes"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -659,9 +688,11 @@
       visibility:task.calendar_visibility, work_status:task.status
     };
   }
+  const taskScopes=isHomeEmbed?null:CalendarTaskScopes.mount(el("calendar-tasks"),API);
   let taskPlanReady=true, todayWork=[], openRequests=[], railSerial=0, railBusy=false;
   async function loadRail(){
     if(isHomeEmbed) return;
+    taskScopes.refresh();
     const refreshHandoffs=handoffs.refresh();
     const sequence=++railSerial, today=todayKey(), tomorrow=dateKey(add(localDate(today),1));
     const [schedule,tasks]=await Promise.allSettled([scheduleWork(today,tomorrow),API.listTasks("mine"),refreshHandoffs]);

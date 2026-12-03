@@ -7,7 +7,7 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   const quickForm=el("quick-task-form"), quickTitle=el("quick-task-title"), quickMinutes=el("quick-task-minutes");
   const listStatus=msg=>{el("quick-task-status").textContent=msg;};
   let draft=null;
-  let owned=[], people=[], requests=[], generation=0, ready=false, drag=null, over=null, editor=null, saving=false, undo=null;
+  let owned=[], otherMine=[], people=[], requests=[], generation=0, ready=false, drag=null, over=null, editor=null, saving=false, undo=null;
   const name=id=>people.find(p=>p.id===id)?.display_name||(id===mine()?"自分":"社員");
   const boxTask=id=>owned.find(t=>t.id===id);
   const raw=id=>ownEvents().find(t=>t.id===id);
@@ -23,7 +23,7 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   async function all(view){
     const rows=[];
     for(let offset=0;;offset+=100){
-      const data=await api.api(endpoint+"?view="+view+"&offset="+offset);
+      const data=await api.api(endpoint+"?view="+view+"&offset="+offset+(view==="owned"?"&list=1":""));
       rows.push(...data.rows);
       if(!data.more)return rows;
     }
@@ -31,7 +31,7 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   function actions(t){
     const buttons=[];
     buttons.push(button(bounds(t).start?"日時を変更":"日時を設定","plan",t.id));
-    if(bounds(t).start)buttons.push(button("タスクリストへ戻す","box",t.id));
+    if(bounds(t).start)buttons.push(button("日時を外す","box",t.id));
     if(t.category!=="private"){
       buttons.push(button("担当者へ依頼","request",t.id));
       if(previous(t.id))buttons.push(button("前の依頼者へ返却","return",t.id));
@@ -46,12 +46,18 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
   }
   function render(){
     const box=owned.filter(t=>!t.planned_starts_at);
-    el("box-count").textContent=String(box.length)+"件";
+    const total=owned.length+otherMine.length;
+    el("box-count").textContent=String(total)+"件";
     el("box-rows").innerHTML=box.map(t=>{
-      const details=[t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean);
+      const details=[t.status==="doing"?"対応中":"未着手","時間指定なし",t.box_duration>0&&"目安 "+Math.ceil(t.box_duration/60000)+"分",t.due_on&&"期限 "+t.due_on,t.priority==="high"&&"優先度 高"].filter(Boolean);
       return '<div class="work-row" draggable="true" data-box-task="'+esc(t.id)+'"><label class="quick-task-title"><input type="checkbox" data-list-complete="'+esc(t.id)+'" aria-label="'+esc(t.title+"を完了")+'">'+esc(t.title)+'</label>'+
         (details.length?'<small>'+esc(details.join(" ／ "))+'</small>':"")+actions(t)+'</div>';
-    }).join("")||"未完了のタスクはありません。";
+    }).join("")||(total?"":"自分の未完了タスクはありません。");
+    const info=t=>[t.needsAccept?"受諾待ち":t.status==="doing"?"対応中":"未着手",
+      t.planned_starts_at?local(t.planned_starts_at).replace("T"," "):"時間指定なし",t.due_on&&"期限 "+t.due_on].filter(Boolean).join(" ／ ");
+    const row=(t,controls)=>'<div class="work-row"><strong>'+esc(t.title)+'</strong><small>'+esc(info(t))+'</small>'+controls+'</div>';
+    el("scheduled-task-rows").innerHTML=owned.filter(t=>t.planned_starts_at).map(t=>row(t,actions(t))).join("");
+    el("other-own-task-rows").innerHTML=otherMine.map(t=>row(t,"")).join("");
     el("handoff-rows").innerHTML=[["受信",true],["送信",false]].map(([label,incoming])=>{
       const rows=requests.filter(r=>(r.recipient_id===mine())===incoming);
       return '<details '+(rows.some(r=>["pending","countered"].includes(r.state))?"open":"")+'><summary>'+label+' '+rows.length+'件</summary>'+rows.map(r=>{
@@ -72,6 +78,8 @@ window.CalendarHandoffs = { mount({el,esc,api,at,jstDay,hm,pad,mine,day,ownEvent
     const results=await Promise.allSettled(["owned","people","requests"].map(all));
     if(seq!==generation)return;
     [owned,people,requests]=results.map(result=>result.value||[]);
+    otherMine=owned.filter(t=>t.listOnly);
+    owned=owned.filter(t=>!t.listOnly);
     ready=results.every(result=>result.status==="fulfilled");
     render();
     const listAvailable=results[0].status==="fulfilled";

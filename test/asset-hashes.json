@@ -300,8 +300,16 @@
       "hash": "e13233c439af45f4"
     },
     "js/calendar-handoffs.js": {
-      "version": "20261203list",
-      "hash": "fcac37bae2fadc16"
+      "version": "20261203scopes",
+      "hash": "ba460f95c32643ed"
+    },
+    "js/calendar-task-scopes.js": {
+      "version": "20261203scopes",
+      "hash": "d7062cf9f7b3eb62"
+    },
+    "css/calendar-task-scopes.css": {
+      "version": "20261203scopes",
+      "hash": "966be93894ee1170"
     }
   }
 }

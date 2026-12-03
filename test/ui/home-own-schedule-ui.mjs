@@ -23,6 +23,8 @@ await page.route("**/api/**",route=>{
  if(url.pathname==="/api/me")return send({email:"employee@example.com",appRole:"member",isAdmin:false,access:{},shows:{},gw:{
    tenantId:"tenant1",roles:[],stage:null,employee:{id:"emp1",display_name:"テスト社員",status:"active"}}});
  if(url.pathname==="/api/tasks"){
+   if(method==="GET"&&url.searchParams.get("scope")==="members")return send({tasks:[
+     {id:"peer-task",title:"請求を確認",status:"todo",assignee:{id:"emp2",display_name:"テスト同僚"}}],more:false});
    if(method==="GET")return send({tasks:records.map(x=>({...x})),requested:[],extras:{actions:[],onboarding:[],proposed:[]},canManage:false,me:{id:"emp1"}});
    if(method==="PATCH"){
      const body=JSON.parse(req.postData()||"{}");writes.push(body);
@@ -49,6 +51,11 @@ try{
  check(!(await page.locator("#home-task-rows").innerText()).includes("先週の報告を完了"),"対応済みは未完了一覧に出ない");
  check(await page.locator("#home-task-completed-heading").isHidden(),"完了日時列は既定では隠す");
  await page.locator('.home-task-picker').first().check();
+ await page.getByRole("button",{name:"メンバーのタスク",exact:true}).click();
+ await page.locator("[data-member-rows]").getByText("請求を確認").waitFor();
+ check(await page.locator("#home-task-bulk").isHidden(),"メンバー画面には自分の一括操作を出さない");
+ await page.getByRole("button",{name:"自分のタスク",exact:true}).click();
+ check(await page.locator('.home-task-picker').first().isChecked(),"戻ると本人の選択が残る");
  check(await page.locator("#home-task-bulk").isVisible(),"選択するとまとめて更新を表示");
  check(writes.length===0,"チェックだけではDBを書き換えない");
  await page.locator("#home-task-bulk-done").click();

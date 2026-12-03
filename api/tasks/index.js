@@ -96,7 +96,28 @@ export default async function handler(req, res) {
   const sb = userClient(req);
 
   if (req.method === "GET") {
-    const scope = new URL(req.url, "http://localhost").searchParams.get("scope") || "all";
+    const params = new URL(req.url, "http://localhost").searchParams;
+    const scope = params.get("scope") || "all";
+
+    if (scope === "members") {
+      res.setHeader("Cache-Control","private, no-store");
+      if (!ctx.employee?.id) return json(res,403,{error:"employee_required"});
+      const offset = Number(params.get("offset") || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > Number.MAX_SAFE_INTEGER-100) {
+        return json(res,400,{error:"invalid_offset"});
+      }
+      // Use the caller's RLS policies for tasks and the employee directory.
+      const {data,error} = await sb.from("gw_tasks")
+        .select("id,title,status,due_on,planned_starts_at,assignee:gw_employees!gw_tasks_assignee_id_fkey!inner(id,display_name)")
+        .eq("tenant_id",ctx.tenantId).eq("assignee.tenant_id",ctx.tenantId).in("assignee.status",["active","leaving"])
+        .neq("assignee_id",ctx.employee.id).eq("is_template",false).in("status",["todo","doing"])
+        .or("category.is.null,category.neq.private")
+        .or("and(planned_starts_at.is.null,or(box_visibility.is.null,box_visibility.eq.shared)),and(planned_starts_at.not.is.null,calendar_visibility.eq.shared))")
+        .order("assignee_id").order("due_on",{ascending:true,nullsFirst:false}).order("id")
+        .range(offset,offset+100);
+      if (error) return json(res,500,{error:"tasks_unavailable",hint:"メンバーのタスクを取得できませんでした。"});
+      return json(res,200,{tasks:data.slice(0,100),more:data.length>100});
+    }
 
     if (scope === "mine" && !ctx.employee) {
       return json(res, 200, { tasks: [], requested: [], canManage: canManageHr(ctx) });

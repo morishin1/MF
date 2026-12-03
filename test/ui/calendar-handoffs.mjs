@@ -13,6 +13,7 @@ try {
   const event={id:crypto.randomUUID(),title:"本人の予定",category:"work",employee_id:me,source:"self",visibility:"shared",work_status:"todo",
     starts_at:today+"T09:00:00+09:00",ends_at:today+"T09:30:00+09:00",updated_at:new Date(500).toISOString()};
   const eventWrites=[];
+  let memberReads=0;
   const quickTasks=new Map(), additions=[];
   let loseResponse=true;
   const roster=[{id:peer,display_name:"検証用の同僚",department:"開発"}];
@@ -34,6 +35,12 @@ try {
       return reply({event});
     }
     if(path==="/api/schedule")return reply({events:[event],plannedTasks:task.planned_starts_at?[task]:[],plannedTasksState:"available",external:{events:[]}});
+    if(path==="/api/tasks"&&url.searchParams.get("scope")==="members"){
+      memberReads++;
+      const next=Number(url.searchParams.get("offset"));
+      if(memberReads===1)return reply({error:"unavailable"},503);
+      return reply({tasks:[{id:"peer-"+next,title:next?"提案書の確認":"契約書の確認",status:"doing",assignee:{id:peer,display_name:"検証用の同僚"}}],more:next===0});
+    }
     if(path==="/api/tasks"&&method==="POST"){
       const b=req.postDataJSON();
       additions.push(b);
@@ -61,11 +68,26 @@ try {
   await page.goto(BASE+"/calendar.html?date="+today);
   const box=page.locator('[data-box-task="'+id+'"]');
   await box.waitFor();assert.match(await box.textContent(),/図面を確認/);
+  const calendar=await page.locator("#cal-grid").boundingBox(),tasks=await page.locator("#calendar-tasks").boundingBox();
+  assert.ok(tasks.y>=calendar.y+calendar.height-1 && Math.abs(tasks.x-calendar.x)<45);
+  assert.equal(memberReads,0);
+  await page.getByRole("button",{name:"メンバーのタスク",exact:true}).click();
+  await page.getByRole("button",{name:"再読み込み",exact:true}).click();
+  const members=page.locator("[data-member-tasks]");
+  await members.getByText("契約書の確認").waitFor();
+  assert.equal(await box.isVisible(),false);
+  assert.equal(await members.getByRole("checkbox").count(),0);
+  await members.getByRole("button",{name:"続きを表示"}).click();
+  await members.getByText("提案書の確認").waitFor();
+  assert.equal(await members.getByRole("heading",{name:"検証用の同僚"}).count(),1);
+  await page.getByRole("button",{name:"自分のタスク",exact:true}).click();
+  assert.equal(await members.isVisible(),false);
   const slot=page.locator('[data-drop-day="'+today+'"][data-drop-hour="11"]');
   await box.dragTo(slot);
   await page.waitForFunction(()=>document.querySelector("#handoff-status").textContent.includes("日時を保存"));
   assert.equal(Date.parse(task.planned_ends_at)-Date.parse(task.planned_starts_at),5400000);
   assert.equal(task.calendar_visibility,"busy");
+  assert.match(await page.locator("#scheduled-task-rows").textContent(),/図面を確認/);
   await page.getByRole("button",{name:"元に戻す"}).click();await box.waitFor();
   assert.equal(task.planned_starts_at,null);
   await page.locator("#work-people summary").click();

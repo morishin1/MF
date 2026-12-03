@@ -59,7 +59,7 @@ function project(row, cols) {
 }
 
 function table(name) {
-  const f = [];
+  const f = [], alternatives = [];
   let cols = "*";
   // 条件に使った列。本物は select に無くても、無い列で絞れば落ちる
   const filterCols = () => f.map(([k]) => k.replace(/^!/, "")).join(",");
@@ -73,7 +73,11 @@ function table(name) {
     eq(k, v) { f.push([k, v]); return q; },
     neq(k, v) { f.push(["!" + k, v]); return q; },
     in(k, v) { f.push([k, v]); return q; },
-    is() { return q; }, not() { return q; }, or() { return q; },
+    is() { return q; }, not() { return q; }, or(term) { alternatives.push(term);return q; },
+    async range(first,last) {
+      db.memberQuery = {filters:f,alternatives,cols,first,last};
+      return {data:(db.memberPage||[]).slice(first,last+1),error:null};
+    },
     gte() { return q; }, lte() { return q; }, lt() { return q; },
     order() { return q; }, limit() { return q; },
     maybeSingle() {
@@ -242,6 +246,25 @@ function setup(over = {}) {
 }
 
 const calendarPlan = { startsAt: "2026-12-02T09:00:00+09:00", endsAt: "2026-12-04T10:00:00+09:00", visibility: "shared" };
+await ok("メンバー一覧は他の担当者の閲覧可能な未完了タスクをページ単位で読む",async()=>{
+  setup();
+  db.memberPage=Array.from({length:101},(_,id)=>({id,title:"予定",assignee:{id:"emp-taro",display_name:"太郎"}}));
+  const first=await get("?scope=members");
+  assert.deepEqual([first.statusCode,first.body.tasks.length,first.body.more],[200,100,true]);
+  const q=db.memberQuery;
+  assert.ok(q.filters.some(([k,v])=>k==="tenant_id"&&v==="t1"));
+  assert.ok(q.filters.some(([k,v])=>k==="!assignee_id"&&v==="emp-hanako"));
+  assert.ok(q.filters.some(([k,v])=>k==="status"&&v.join(",")==="todo,doing"));
+  assert.equal(q.alternatives[0],"category.is.null,category.neq.private");
+  assert.match(q.alternatives[1],/calendar_visibility.eq.shared/);
+  assert.match(q.alternatives[1],/box_visibility.eq.shared/);
+  assert.doesNotMatch(q.cols,/body|created_by|result/);
+  const next=await get("?scope=members&offset=100");
+  assert.deepEqual([next.body.tasks[0].id,next.body.more],[100,false]);
+  assert.equal((await get("?scope=members&offset=-1")).statusCode,400);
+  ctxNow.employee=null;
+  assert.equal((await get("?scope=members")).statusCode,403);
+});
 await ok("リスト登録は本人の時間枠を消費せず、通信再試行でも1件", async () => {
   setup();
   for (const minutes of [undefined, 10]) {
