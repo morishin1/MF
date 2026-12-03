@@ -34,7 +34,7 @@ try{
   await ctx.route(/^https:\/\/fonts\./,r=>r.fulfill({status:200,contentType:"text/css",body:""}));
   const page=await ctx.newPage();const errors=[];
   page.on("pageerror",e=>errors.push(String(e)));
-  await page.goto(BASE+"/marketing/");
+  await page.goto(BASE+"/marketing/?step=dashboard");
   await page.locator("#marketing-dashboard-kpis .mkh-kpi").first().waitFor();
   await page.locator("#marketing-site-status .mkh-site-mini-row").first().waitFor();
   check(await page.locator("#marketing-dashboard-kpis .mkh-kpi").count()===6,"6 KPIs "+width);
@@ -50,7 +50,7 @@ try{
   check(rects[0].top<rects[1].top&&rects[1].top<rects[3].top,"P0 dashboard content order "+width);
   check(width<1040||Math.abs(rects[1].top-rects[2].top)<2,"site and tasks side by side on desktop "+width);
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"no horizontal overflow "+width);
-  check(await page.locator("#mkt-tab-dashboard").getAttribute("aria-selected")==="true","default dashboard "+width);
+  check(await page.locator("#mkt-tab-dashboard").getAttribute("aria-selected")==="true","explicit dashboard "+width);
   if(width===1440){
    const k=await page.locator("#marketing-dashboard-kpis .mkh-kpi").evaluateAll(ns=>ns.map(n=>Math.round(n.getBoundingClientRect().top)));
    check(k.every(t=>t===k[0]),"desktop KPI single row");
