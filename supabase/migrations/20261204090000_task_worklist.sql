@@ -60,6 +60,28 @@ begin
   end if;
 end $$;
 
+-- The task list, calendar and existing task API share one completion event.
+create function public.gw_task_report_on_status() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare report_title text;
+begin
+  if new.is_template or (new.occ_key is not null and new.template_id is null and new.category is distinct from 'Slack依頼') then return new; end if;
+  if tg_op='UPDATE' and old.status is not distinct from new.status then return new; end if;
+  if new.status='done' then
+    if new.category='private' or coalesce(new.calendar_visibility,new.box_visibility,'shared')<>'shared' then return new; end if;
+    if not exists(select from public.gw_employees e where e.id=new.assignee_id and e.tenant_id=new.tenant_id) then return new; end if;
+    report_title:=case when new.category='Slack依頼' and not exists(select from public.gw_slack_task_imports i where i.tenant_id=new.tenant_id and i.task_id=new.id)
+      then 'Slackの依頼に対応' else new.title end;
+    perform public.gw_work_report(new.assignee_id,(coalesce(new.completed_at,now()) at time zone 'Asia/Tokyo')::date,new.id,report_title,true);
+  elsif tg_op='UPDATE' and old.status='done' and exists(select from public.gw_employees e where e.id=old.assignee_id and e.tenant_id=old.tenant_id) then
+    perform public.gw_work_report(old.assignee_id,(coalesce(old.completed_at,old.updated_at,now()) at time zone 'Asia/Tokyo')::date,old.id,old.title,false);
+  end if;
+  return new;
+end $$;
+revoke all on function public.gw_task_report_on_status() from public,anon,authenticated;
+create trigger gw_task_report_after_status after insert or update of status on public.gw_tasks
+for each row execute function public.gw_task_report_on_status();
+
 create function public.gw_work_task(p_tenant uuid,p_user uuid,p_manager boolean,p_action text,p_id uuid,p_version timestamptz,p_data jsonb)
 returns timestamptz language plpgsql security invoker set search_path='' as $$
 declare a public.gw_employees%rowtype; t public.gw_tasks%rowtype; target uuid; target_user uuid;
@@ -141,10 +163,6 @@ begin
     updated_at=clock_timestamp() where id=p_id returning updated_at into rev;
   perform set_config('gw.handoff_task','',true);
   if changed_owner then perform public.gw_work_note(p_tenant,target,'「'||new_title||'」の担当になりました','work-assign:'||p_id||':'||rev); end if;
-  if prev_status='done' and desired<>'done' then perform public.gw_work_report(t.assignee_id,(t.completed_at at time zone 'Asia/Tokyo')::date,p_id,new_title,false);
-  elsif desired='done' and prev_status<>'done' and t.category is distinct from 'private' and coalesce(t.calendar_visibility,t.box_visibility,'shared')='shared' then
-    perform public.gw_work_report(target,case when p_action='restore' then coalesce((t.completed_at at time zone 'Asia/Tokyo')::date,date_jst) else date_jst end,p_id,case when t.category='Slack依頼' and not exists(select from public.gw_slack_task_imports i where i.task_id=t.id) then 'Slackの依頼に対応' else new_title end,true);
-  end if;
   insert into public.gw_task_events(tenant_id,task_id,kind,actor_id,actor_name,detail) values
     (p_tenant,p_id,case when changed_owner then 'assigned' when p_action='create' then 'created' when desired<>prev_status then 'status' else 'edited' end,p_user,a.display_name,
       jsonb_build_object('action',p_action,'from',t.assignee_id,'to',target,'status',desired));
