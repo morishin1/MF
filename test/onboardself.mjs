@@ -255,12 +255,12 @@ ok("理由が分からない失敗は「もう一度お試しください」。e
   assert.equal(friendlyError({ message: "Failed to fetch", detail: "SELECT * FROM gw_x" }, "保存できませんでした"), "保存できませんでした。もう一度お試しください。");
 });
 
-ok("ログイン直後: 入社準備中の本人は /onboarding/。入社準備が終わった本人・管理者・社労士は今までどおり", () => {
+ok("ログイン直後: 入社準備中の本人は /onboarding/。在籍メンバーはダッシュボード", () => {
   const preparing = { key: "preparing", unlocked: false };
   assert.equal(homeFor("member", preparing), "/onboarding/");
-  assert.equal(homeFor("member", { key: "preparing", unlocked: true }), "timecard.html", "手続きが終わったら勤怠・申請");
-  assert.equal(homeFor("member", { key: "member", unlocked: false }), "timecard.html");
-  assert.equal(homeFor("member", null), "timecard.html");
+  assert.equal(homeFor("member", { key: "preparing", unlocked: true }), "home.html", "手続きが終わったらダッシュボード");
+  assert.equal(homeFor("member", { key: "member", unlocked: false }), "home.html");
+  assert.equal(homeFor("member", null), "home.html");
   assert.equal(homeFor("admin", preparing), "home.html", "管理者は段階で動かさない");
   assert.equal(homeFor("owner", preparing), "home.html");
   assert.equal(homeFor("sr", preparing), "advisor.html");

@@ -313,6 +313,8 @@
 
   .cal-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(205px,24%); gap:14px; align-items:start; }
   .cal-overview>section,.cal-rail,.cal-rail-card { min-width:0; }
+  .cal-main {display:grid;min-width:0;gap:12px}
+  html.cal-home-embed #calendar-tasks {display:none}
   .cal-rail { display:grid; gap:12px; }
   .cal-rail-card { padding:13px; background:#fff; border:1px solid var(--border); border-radius:11px; }
   .cal-rail-card summary {cursor:pointer;font-weight:650;padding:2px 0 6px}
@@ -320,6 +322,13 @@
   #quick-task-form {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
   #quick-task-form input,#quick-task-form select {min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:5px}
   #quick-task-form input {width:100%;box-sizing:border-box}
+  @media(min-width:621px) {
+    #quick-task-form input {flex:1;width:auto}
+    #calendar-tasks #quick-task-minutes {flex:0 1 auto}
+    #calendar-tasks .work-row {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+    #calendar-tasks .work-row small {grid-column:1}
+    #calendar-tasks .work-actions {grid-column:2;grid-row:1 / span 2;justify-content:flex-end}
+  }
   #quick-task-form select {flex:1}
   .quick-task-title {display:flex;align-items:flex-start;gap:7px;font-weight:650;cursor:pointer}
   .quick-task-title input {flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--primary)}
@@ -387,6 +396,8 @@
 .cal-memo-links a{display:block;padding:.25rem;overflow-wrap:anywhere}
 .cal-switch[hidden]{display:none}
 </style>
+<link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261204dash">
+<link rel="stylesheet" href="/css/work-task-list.css?v=worklist1">
 </head>
 <body class="gw-member-ui">
 <div class="wrap cal-wrap" id="wrap">
@@ -421,26 +432,49 @@
   <div id="cal-team-caption" class="ct-caption" hidden></div>
   <div id="cal-message" class="cal-state" role="status"></div>
   <div class="cal-overview">
+    <div class="cal-main">
     <section class="of-panel">
       <div class="oc-head"><b id="oc-month-heading">業務カレンダー</b><button type="button" class="btn btn-secondary btn-sm" id="cal-batch-open" onclick="openBatch(selected)">予定を一括登録</button></div>
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
-    <aside class="cal-rail" aria-label="自分の業務">
-      <details class="cal-rail-card" id="work-box" open>
-        <summary>タスクリスト <span id="box-count"></span></summary>
+    <section id="calendar-workdesk" class="wt-desk" aria-label="タスク管理"></section>
+    <details class="wt-advanced" id="calendar-advanced"><summary>指示の受諾・従来のタスク操作</summary>
+    <section id="calendar-tasks" class="cal-rail-card">
+      <div class="task-scope-bar">
+        <h2>タスクリスト</h2>
+        <div class="task-scope-switch" role="group" aria-label="タスクの担当">
+          <button type="button" data-task-scope="mine" aria-pressed="true">自分のタスク</button>
+          <button type="button" data-task-scope="members" aria-pressed="false">メンバーのタスク</button>
+        </div>
+      </div>
+      <div id="work-box" data-own-tasks>
         <form id="quick-task-form">
           <input id="quick-task-title" aria-label="タスク名" placeholder="タスク名を入力" required maxlength="200">
           <select id="quick-task-minutes" aria-label="所要時間の目安">
-            <option value="">所要時間なし</option><option value="5">5分</option><option value="10">10分</option>
+            <option value="">目安時間は任意</option><option value="5">5分</option><option value="10">10分</option>
             <option value="15">15分</option><option value="30">30分</option><option value="60">60分</option>
           </select>
           <button type="submit" class="btn btn-primary btn-sm" id="quick-task-add" disabled>追加</button>
         </form>
         <p id="quick-task-status" role="status"></p>
+        <p id="box-count" class="muted"></p>
         <div id="box-rows"></div>
-      </details>
-      <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
-      <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
+        <div id="scheduled-task-rows"></div>
+        <div id="other-own-task-rows"></div>
+        <details id="calendar-awaiting" hidden><summary>受諾待ち <span id="awaiting-count"></span></summary><div id="awaiting-task-rows"></div></details>
+      </div>
+      <div data-member-tasks hidden>
+        <label class="task-member-filter">担当者 <select data-member-filter aria-label="担当者"><option value="">全メンバー</option></select></label>
+        <div data-member-rows></div>
+        <p data-member-status role="status"></p>
+        <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
+      </div>
+    </section>
+    </details>
+    </div>
+    <aside class="cal-rail" aria-label="自分の業務">
+      <details class="cal-rail-card" id="calendar-formal"><summary>正式な引継ぎ</summary><div id="handoff-rows"></div></details>
+      <details class="cal-rail-card" id="work-people"><summary>正式な引継ぎ先</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
       <p id="handoff-status" role="status"></p>
       <section class="cal-rail-card">
         <h2>今日の業務</h2>
@@ -493,22 +527,7 @@
     </footer>
   </section>
 </div>
-<dialog id="assign-dialog" class="cal-form" aria-labelledby="assign-heading">
-  <form id="assign-form" class="cal-form-fields">
-    <h2 id="assign-heading">仕事の受け渡し</h2>
-    <label id="assign-source-label">タスク<select id="assign-source"></select></label>
-    <label id="assign-title-label">件名<input id="assign-title" required maxlength="200"></label>
-    <label id="assign-person-label">相手<select id="assign-person"></select></label>
-    <label id="assign-due-label">業務の期限<input id="assign-due" type="date"></label>
-    <label id="assign-unscheduled-label"><input id="assign-unscheduled" type="checkbox"> 日時未定で依頼する</label>
-    <div id="assign-times"><label>開始（日本時間）<input id="assign-start" type="datetime-local"></label>
-    <label>終了（日本時間）<input id="assign-end" type="datetime-local"></label></div>
-    <label id="assign-note-label">引継事項・返却理由<input id="assign-note" maxlength="1000"></label>
-    <label id="assign-consent-label"><input id="assign-consent" type="checkbox"> 件名・本文・リンクを選んだ相手に共有できることを確認しました</label>
-    <p id="assign-msg" role="status"></p>
-    <div><button type="button" onclick="this.closest('dialog').close()">閉じる</button> <button id="assign-submit" type="submit" class="btn btn-primary">依頼を送る</button></div>
-  </form>
-</dialog>
+
 <dialog id="cal-edit" class="cal-form" hidden aria-labelledby="cal-formtitle">
   <header class="cal-form-head">
     <h2 id="cal-formtitle">予定・タスクを追加</h2>
@@ -577,13 +596,15 @@
 </div>
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
-<script src="/js/calendar-team-board.js?v=20261203members"></script>
+<script src="/js/calendar-team-board.js?v=worklist1"></script>
 <script data-calendar-preferences>
   function initCalendarPreferences(employeeId){
     try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
   }
 </script>
-<script src="/js/calendar-handoffs.js?v=20261203list"></script>
+<script src="/js/calendar-task-scopes.js?v=20261204dash"></script>
+<script src="/js/work-task-list.js?v=worklist1"></script>
+<script src="/js/calendar-handoffs.js?v=worklist1"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -659,9 +680,13 @@
       visibility:task.calendar_visibility, work_status:task.status
     };
   }
+  const taskScopes=isHomeEmbed?null:CalendarTaskScopes.mount(el("calendar-tasks"),API,{
+    onChange:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();}
+  });
   let taskPlanReady=true, todayWork=[], openRequests=[], railSerial=0, railBusy=false;
   async function loadRail(){
     if(isHomeEmbed) return;
+    taskScopes.refresh();
     const refreshHandoffs=handoffs.refresh();
     const sequence=++railSerial, today=todayKey(), tomorrow=dateKey(add(localDate(today),1));
     const [schedule,tasks]=await Promise.allSettled([scheduleWork(today,tomorrow),API.listTasks("mine"),refreshHandoffs]);
@@ -886,8 +911,10 @@
   }
 
   function startAssignment(date,person,slot){
-    if(person===myEmployeeId){scope="mine";selected=date;current=localDate(date);load().then(()=>openForm(null,slot==="pm"?13:slot==="evening"?18:9));return;}
-    handoffs.open({mode:"request",person,day:date,hour:slot==="pm"?13:slot==="evening"?18:9});
+    const clock=slot==="pm"?"13":"18";const hour=slot==="am"||!slot?"09":clock;
+    const preset={start:date+"T"+hour+":00",end:date+"T"+hour+":10"};
+    if(isHomeEmbed&&parent!==window)parent.postMessage({type:"gw-new-work",owner:person,slot:preset},location.origin);
+    else calendarDesk?.focus(person,preset);
   }
   function openTeamCell(s,p,eventId,slot){if(slot){startAssignment(s,p,slot);return;}selected=s;openDayDrawer(s,p,eventId);renderDayEvents();}
   const memoLinks=document.createElement("div");
@@ -1447,16 +1474,25 @@
       selected=requestedDate;
     }
   }
-  const handoffs=CalendarHandoffs.mount({el,esc,api:API,at,jstDay,hm,pad,
+  let calendarDesk=null;
+  const handoffs=CalendarHandoffs.mount({el,esc,api:API,taskScopes,at,jstDay,hm,pad,
+    reviewTaskLink:id=>'<a href="/tasks.html#task-'+encodeURIComponent(id)+'">依頼を確認</a>',
     mine:()=>myEmployeeId,day:()=>selected,ownEvents:()=>scope==="mine"?events:[],
-    closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();},
+    closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail(),calendarDesk?.refresh()]);notifyHomeSchedule();},
     embed:isHomeEmbed});
+  if(isHomeEmbed)window.addEventListener("message",event=>{
+    if(event.origin!==location.origin||event.source!==window.parent)return;
+    if(event.data?.type==="gw-task-list-changed")load();
+    if(event.data?.type==="gw-work-open-week"){scope="mine";view="week";current=localDate(todayKey());selected=todayKey();load();}
+  });
   // 初回データ取得より先に、ホーム指定の「全員・週」をボタンへ反映する。
   header();
   KPLayout.init({active:"schedule",roles:["member","admin","owner"]}).then(ctx=>{
     if(!ctx)return;
     myEmployeeId=ctx.me?.gw?.employee?.id||ctx.gw?.employee?.id||ctx.employee?.id||null;
     window.initCalendarPreferences?.(myEmployeeId);
+    if(!isHomeEmbed)calendarDesk=window.GWWorkTasks?.mount(el("calendar-workdesk"),{api:API,me:myEmployeeId,
+      formal:id=>handoffs.open({mode:"request",id}),onChange:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();}});
     load();loadRail();
   });
 

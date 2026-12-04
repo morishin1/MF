@@ -47,14 +47,14 @@ try {
     await own.locator("#home-contract-handoffs").getByText("更新契約2026").waitFor();
     assert.equal(await own.getByRole("link",{name:"LegalSignで確認・署名"}).getAttribute("href"),"https://sign.example.test/recipient");
     assert.ok(await own.locator("#home-contract-handoffs").evaluate(e=>e.getBoundingClientRect().top<document.querySelector(".home-calendar-card").getBoundingClientRect().top));
-    await another.goto(BASE+"/home.html");await another.getByRole("heading",{name:"ホーム",exact:true}).waitFor();
+    await another.goto(BASE+"/home.html");await another.getByRole("heading",{name:"ダッシュボード",exact:true}).waitFor();
     assert.equal(await another.locator("#home-contract-handoffs").isVisible(),false);
     await office.getByRole("button",{name:/確認用社員.*本人署名待ち/}).click();
     await office.getByRole("button",{name:"締結確認を記録",exact:true}).first().click();
     await office.locator("#signing-proof").fill("締結完了通知を確認");await office.locator("#signing-check").check();
     office.once("dialog",d=>d.accept());await office.locator("#signing-submit").click();
     await office.getByRole("button",{name:/確認用社員.*締結確認済み/}).waitFor();
-    await own.reload();await own.getByRole("heading",{name:"ホーム",exact:true}).waitFor();assert.equal(await own.locator("#home-contract-handoffs").isVisible(),false);
+    await own.reload();await own.getByRole("heading",{name:"ダッシュボード",exact:true}).waitFor();assert.equal(await own.locator("#home-contract-handoffs").isVisible(),false);
     readOnly=true;await office.reload();await office.getByRole("button",{name:/確認用社員.*締結確認済み/}).click();
     await office.getByRole("button",{name:"次の契約を本人に渡す"}).click();
     assert.ok(await office.locator("#signing-submit").isDisabled());assert.equal(posts,2);

@@ -13,9 +13,11 @@ let html = read("calendar.html");
 // This downloadable demo keeps personal calendar preferences in memory only.
 html = html.replace(/<script data-calendar-preferences>[\s\S]*?<\/script>/, "");
 html = html.replace(/<link[^>]*>/g, "");
+// This isolated calendar-event review does not connect to the employee task list.
+html = html.replace(/<script src="\/js\/work-task-list\.js[^"]*"><\/script>/, "");
 html = html.replace("<title>カレンダー｜エイト</title>", "<title>カレンダー予定の複製｜確認用プレビュー</title>");
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
-const styles = ["css/app.css", "css/layout.css", "css/member-design.css"].map(read).join("\n");
+const styles = ["css/app.css", "css/layout.css", "css/member-design.css", "css/calendar-task-scopes.css"].map(read).join("\n");
 if (/url\(|@import/i.test(styles)) throw Error("Unexpected external CSS resource; inspect before publishing");
 html = html.replace("<style>", `<style>${styles}</style>\n<style>`);
 html = html.replace("</head>", `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{font-family:system-ui,sans-serif!important}.wrap.cal-wrap{margin:0 auto!important;max-width:1400px}.preview-banner{background:#16314b;color:#fff;padding:16px 22px;line-height:1.8}.preview-banner b{font-size:17px}.preview-banner p{margin:2px 0;font-size:13px}.preview-banner small{display:block;color:#e2edfa;font-size:12px}</style></head>`);
@@ -25,6 +27,7 @@ html = html.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/g, "$1（確認版では移動し
 html = html.replace(/<script src="\/js\/api-client\.js[^\"]*"><\/script>\s*<script src="\/js\/layout(?:-marketing)?\.js[^\"]*"><\/script>/, `<script>${read("scripts/calendar-duplicate-preview-mock.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-team-board\.js[^\"]*"><\/script>/, `<script>${read("js/calendar-team-board.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-handoffs\.js[^"]*"><\/script>/, () => `<script>${read("js/calendar-handoffs.js")}</script>`);
+html = html.replace(/<script src="\/js\/calendar-task-scopes\.js[^"]*"><\/script>/, () => `<script>${read("js/calendar-task-scopes.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-quantity\.js[^\"]*"><\/script>/, `<script>${read("js/calendar-quantity.js")}</script>`);
 html = html.replace(/<script src="\/js\/calendar-duplicate\.js[^\"]*"><\/script>/, `<script>${controller}</script>`);
 if (/<(?:script|link)[^>]*(?:src|href)=|\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/.test(html)) throw Error("Unexpected external resource or network call in preview");

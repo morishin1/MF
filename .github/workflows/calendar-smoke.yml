@@ -39,6 +39,7 @@ on:
       - "test/ui/calendarui.mjs"
       - "test/ui/calendar-day-all-ui.mjs"
       - "test/ui/home-own-schedule-ui.mjs"
+      - "test/ui/home-task-distribution.mjs"
       - "home.html"
       - "test/schedulebatchtest.mjs"
       - ".github/workflows/calendar-smoke.yml"
@@ -74,6 +75,7 @@ jobs:
       - run: node test/ui/calendarui.mjs
       - run: node test/ui/calendar-day-all-ui.mjs
       - run: node test/ui/home-own-schedule-ui.mjs
+      - run: node test/ui/home-task-distribution.mjs
       - run: node test/ui/calendarduplicateui.mjs
       - run: node test/ui/workweekui.mjs
       - run: node test/ui/nippoworkui.mjs
