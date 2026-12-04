@@ -49,8 +49,7 @@
 <div class="wrap">
   <h1 class="kp-greet">全員のタスク</h1>
   <p class="kp-greet-sub">
-    ここで決めたゴールを、AIが月〜金の行動まで割ります。
-    メンバーの朝の画面には、その日ぶんだけが出ます。
+    部門のイシューから、各メンバーの今週の成果と日別の仕事を決めます。
   </p>
 
   <div id="notice"></div>
@@ -76,8 +75,8 @@
 
   let data = null;
 
-  KPLayout.init({ active: "goals", roles: ["admin", "owner"] })
-    .then((ctx) => { if (ctx) load(); });
+  KPLayout.init({ active: "goals", roles: ["member", "admin", "owner"], access: "weekGoals" })
+    .then(ctx => { if (ctx) load(); });
 
   async function load() {
     try {
@@ -92,17 +91,11 @@
   }
 
   function render() {
-    el("notice").innerHTML = data.aiReady ? "" : `
-      <div class="banner warn" style="margin-bottom:16px;">
-        <span class="material-symbols-outlined">smart_toy</span>
-        <div>AIの鍵が設定されていないため、下書きと日ごとの割り振りは使えません。
-        ゴールの保存はできます（メンバーの朝の画面には出ません）。</div>
-      </div>`;
-
     const list = data.employees || [];
     el("list").innerHTML = list.length
       ? list.map(card).join("")
       : `<div class="empty">対象のメンバーがいません。</div>`;
+    list.forEach(e => fillDayFields(e.id));
   }
 
   function card(e) {
@@ -120,9 +113,30 @@
 
         <div class="g">
           <div class="wide">
-            <label>今週のKGI（何が終わっていればよいか）</label>
+            <label>部門のイシュー
+              <textarea data-f="issue" rows="2" maxlength="500"
+                placeholder="何を解決する週か">${esc(g.issue || "")}</textarea>
+            </label>
+          </div>
+          <div class="wide">
+            <label>今週のゴール（何が終わっていればよいか）</label>
             <textarea data-f="kgi" rows="2"
               placeholder="例：新規50社へ連絡し、5社が登録まで進んでいる">${esc(g.kgi || "")}</textarea>
+          </div>
+          <div class="wide">
+            <label>完了条件
+              <input data-f="completion_condition" maxlength="500" value="${esc(g.completion_condition || "")}"
+                placeholder="確認できる成果・件数・状態">
+            </label>
+          </div>
+          <div class="wide">
+            <label>確認担当（育成担当など）
+              <select data-f="reviewer_id">
+                <option value="">指定なし</option>
+                ${data.employees.filter(person => person.id !== e.id || person.id === g.reviewer_id).map(person =>
+                  `<option value="${esc(person.id)}" ${person.id === g.reviewer_id ? "selected" : ""}>${esc(person.display_name)}</option>`).join("")}
+              </select>
+            </label>
           </div>
           <div>
             <label>期限</label>
@@ -148,7 +162,7 @@
         </div>
 
         ${e.days?.length ? `
-          <label>AIが割った行動</label>
+          <label>日別の行動</label>
           <div class="days">
             ${e.days.map((d) => `
               <div class="day${d.started_at ? " started" : ""}">
@@ -161,10 +175,23 @@
               </div>`).join("")}
           </div>` : ""}
 
+        <details class="foot" data-day-editor>
+          <summary>日別の仕事を設定</summary>
+          <label>日付 <input type="date" data-day-date value="${esc(defaultPlanDate())}"
+            min="${esc(data.weekStart)}" max="${esc(weekEnd())}" onchange="fillDayFields('${esc(e.id)}')"></label>
+          <div class="g">
+            ${[0, 1, 2].map(i => `<div class="wide">
+              <label>${i === 0 ? "最優先" : "次にやること"}<input data-day-task maxlength="200"></label>
+              <label>完了条件<input data-day-condition maxlength="300"></label>
+            </div>`).join("")}
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="saveDay('${esc(e.id)}', this)">この日の仕事を保存</button>
+        </details>
         <div class="foot">
           <button class="btn btn-primary btn-sm" onclick="save('${esc(e.id)}', this)">
             <span class="material-symbols-outlined icon-inline">save</span>保存
           </button>
+          <button class="btn btn-secondary btn-sm" onclick="save('${esc(e.id)}', this, true)">本人に公開</button>
           ${data.aiReady ? `
             <button class="btn btn-secondary btn-sm" onclick="draft('${esc(e.id)}', this)">
               <span class="material-symbols-outlined icon-inline">smart_toy</span>AIに下書きしてもらう
@@ -205,15 +232,60 @@
     return out;
   }
 
-  async function save(id, btn) {
+  async function save(id, btn, publish = false) {
     const msg = el(`m-${id}`);
     msg.textContent = "";
     try {
-      await KPLayout.busy(btn, "保存中…", () => API.saveWeekGoal(readCard(id)));
+      await KPLayout.busy(btn, "保存中…", () => API.saveWeekGoal({ ...readCard(id), publish }));
       msg.textContent = "保存しました。";
       await load();
     } catch (e) {
       msg.textContent = e.hint || e.detail || e.message || "保存できませんでした";
+    }
+  }
+
+  const jstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  function weekEnd() {
+    const day = new Date(data.weekStart + "T00:00:00Z");
+    day.setUTCDate(day.getUTCDate() + 6);
+    return day.toISOString().slice(0, 10);
+  }
+  function defaultPlanDate() {
+    const today = jstToday();
+    return today >= data.weekStart && today <= weekEnd() ? today : data.weekStart;
+  }
+  function fillDayFields(id) {
+    const editor = el("c-" + id).querySelector("[data-day-editor]");
+    const date = editor.querySelector("[data-day-date]").value;
+    const employee = data.employees.find(person => person.id === id);
+    const day = employee?.days?.find(plan => plan.work_date === date);
+    const source = day?.actions || [];
+    const conditions = editor.querySelectorAll("[data-day-condition]");
+    editor.querySelectorAll("[data-day-task]").forEach((input, i) => {
+      input.value = source[i]?.task || (i === 0 ? day?.top_priority || "" : "");
+      conditions[i].value = source[i]?.done_when || "";
+    });
+  }
+  async function saveDay(id, btn) {
+    const editor = el("c-" + id).querySelector("[data-day-editor]");
+    const message = el("m-" + id);
+    const conditions = editor.querySelectorAll("[data-day-condition]");
+    const actions = [...editor.querySelectorAll("[data-day-task]")].map((input, i) => ({
+      task: input.value.trim(), done_when: conditions[i].value.trim(),
+    }));
+    const date = editor.querySelector("[data-day-date]").value;
+    try {
+      await KPLayout.busy(btn, "保存中…", () => API.saveWeekGoal({
+        employeeId: id, weekStart: data.weekStart, manualPlan: { date, actions },
+      }));
+      await load();
+      const nextEditor = el("c-" + id).querySelector("[data-day-editor]");
+      nextEditor.open = true;
+      nextEditor.querySelector("[data-day-date]").value = date;
+      fillDayFields(id);
+      el("m-" + id).textContent = "日別の仕事を保存しました。";
+    } catch (error) {
+      message.textContent = error.hint || error.message || "日別の仕事を保存できませんでした。";
     }
   }
 
@@ -247,7 +319,7 @@
     try {
       const r = await KPLayout.busy(btn, "割っています…", () => API.splitWeekGoal(id, data.weekStart));
       msg.textContent = `${r.days} 日ぶんを作りました。`
-        + (r.kept?.length ? `（${r.kept.join("・")} は開始済みのため、そのままです）` : "");
+        + (r.kept?.length ? `（${r.kept.join("・")} は開始済み・手動設定済みのため、そのままです）` : "");
       await load();
     } catch (e) {
       msg.textContent = e.hint || e.detail || e.message || "割れませんでした";

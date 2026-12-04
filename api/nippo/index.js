@@ -159,7 +159,18 @@ async function read(req, res, user, ctx) {
   // 今日の重要タスクと、明日ぶんの状態。
   // 翌営業日のタスクは任意で確認できる。
   const focus = await focusFor(sb, ctx, date);
-  const scheduledWork = await readReportSchedule(userClient(req), ctx, date);
+  const [scheduledWork, dayPlans] = await Promise.all([
+    readReportSchedule(userClient(req), ctx, date),
+    sb.from("gw_day_plans").select("actions, top_priority, source")
+      .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id).eq("work_date", date).maybeSingle(),
+  ]);
+  let dayPlan = dayPlans.data || null;
+  if (dayPlan?.source === "manual") {
+    const { data: published } = await sb.from("gw_week_goals").select("id")
+      .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id)
+      .eq("week_start", weekStart(date)).eq("status", "active").maybeSingle();
+    if (!published) dayPlan = null;
+  }
 
   return json(res, 200, {
     date,
@@ -198,6 +209,7 @@ async function read(req, res, user, ctx) {
     // Only the authenticated user's shared work schedule. Calendar slots are not
     // actual work time; no external business-system count is connected here.
     scheduledWork,
+    dayPlan,
     systemWork: SYSTEM_WORK_UNCONFIRMED,
     team: submittedTodayRows.sort((a, b) => (a.user_name || "").localeCompare(b.user_name || "", "ja")),
     notSubmitted: (roster || [])

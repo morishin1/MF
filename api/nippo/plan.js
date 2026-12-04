@@ -47,18 +47,30 @@ async function read(req, res, user, ctx) {
   const date = isDate(q.get("date")) ? q.get("date") : jstDate();
 
   const sb = admin();
-  const [{ data: plan }, { data: goal }] = await Promise.all([
+  const [day, weekly] = await Promise.all([
     sb.from("gw_day_plans").select("*")
-      .eq("employee_id", ctx.employee.id).eq("work_date", date).maybeSingle(),
-    sb.from("gw_week_goals").select("kgi, kpis, deadline, priority_work, note, status")
-      .eq("employee_id", ctx.employee.id).eq("week_start", weekStart(date)).maybeSingle(),
+      .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id).eq("work_date", date).maybeSingle(),
+    sb.from("gw_week_goals").select("*")
+      .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id).eq("week_start", weekStart(date)).maybeSingle(),
   ]);
-
+  if (day.error || weekly.error) return json(res, 503, { error: "day_plan_read_failed" });
+  const g = weekly.data?.status === "active" ? weekly.data : null;
+  let reviewer = null;
+  if (g?.reviewer_id) {
+    const { data } = await sb.from("gw_employees").select("display_name")
+      .eq("tenant_id", ctx.tenantId).eq("id", g.reviewer_id).maybeSingle();
+    reviewer = data?.display_name || null;
+  }
+  // Existing generated day plans are available to their owner. Manual work
+  // prepared in advance is published together with its weekly goal.
+  const plan = day.data?.source === "manual" && !g ? null : day.data || null;
   return json(res, 200, {
     date,
-    // 作りかけのゴールは本人に出さない
-    goal: goal?.status === "active" ? goal : null,
-    plan: plan || null,
+    goal: g ? {
+      kgi: g.kgi, kpis: g.kpis, deadline: g.deadline, priority_work: g.priority_work, note: g.note,
+      issue: g.issue, completionCondition: g.completion_condition, reviewer, status: g.status,
+    } : null,
+    plan,
     started: !!plan?.started_at,
   });
 }
@@ -74,6 +86,13 @@ async function start(res, user, ctx, body) {
   const sb = admin();
   const { data: plan } = await sb.from("gw_day_plans").select("*")
     .eq("employee_id", ctx.employee.id).eq("work_date", date).maybeSingle();
+  if (plan?.source === "manual") {
+    const { data: published, error } = await sb.from("gw_week_goals").select("id")
+      .eq("tenant_id", ctx.tenantId).eq("employee_id", ctx.employee.id)
+      .eq("week_start", weekStart(date)).eq("status", "active").maybeSingle();
+    if (error) return json(res, 503, { error: "week_goal_read_failed" });
+    if (!published) return json(res, 404, { error: "no_plan", hint: "今週のゴールが公開されると、今日の行動を開始できます" });
+  }
   if (!plan) {
     return json(res, 404, {
       error: "no_plan",
@@ -147,10 +166,11 @@ async function makeNext(res, user, ctx, body) {
   // 明日の案がある日だけ作り直す。
   // 週の最終日なら明日は無い（次の週のゴールは管理者が決める）
   const next = shiftDays(date, 1);
-  const { data: nextPlan } = await sb.from("gw_day_plans").select("id, started_at, week_start")
+  const { data: nextPlan } = await sb.from("gw_day_plans").select("id, started_at, week_start, source")
     .eq("employee_id", ctx.employee.id).eq("work_date", next).maybeSingle();
   if (!nextPlan) return json(res, 200, { ok: false, reason: "no_next_day" });
   if (nextPlan.started_at) return json(res, 200, { ok: false, reason: "already_started" });
+  if (nextPlan.source === "manual") return json(res, 200, { ok: false, reason: "manual_plan" });
 
   const { data: nippos } = await sb.from("tc_nippo")
     .select("work_date, top_priority, work_items")

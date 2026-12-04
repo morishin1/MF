@@ -65,36 +65,6 @@
     .prop .ed input[type="text"] { flex: 1; min-width: 180px; }
     .prop .ed input[type="date"] { width: auto; }
 
-    /* ── 今日やる3つ ──
-       この画面でいちばん大きく出す。たくさん登録することではなく、
-       3つ終えることを目的にしているので、数（0/3）を常に見せる */
-    .f3 { border:2px solid var(--primary); border-radius:14px; padding:18px 20px; margin-bottom:18px;
-          background:linear-gradient(180deg,#f5f9ff 0%,#fff 60%); }
-    .f3.all { border-color:#3e9c5a; background:linear-gradient(180deg,#f2faf5 0%,#fff 60%); }
-    .f3 > .hd { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
-    .f3 > .hd h2 { font-size:19px; font-weight:700; color:var(--primary-dark); margin:0;
-                   display:flex; align-items:center; gap:7px; }
-    .f3 > .hd .cnt { margin-left:auto; font-size:20px; font-weight:700;
-                     font-variant-numeric:tabular-nums; color:var(--primary-dark); }
-    .f3.all > .hd .cnt { color:#256b36; }
-    .f3 > .hd .cnt small { font-size:12px; font-weight:600; color:var(--muted); margin-left:4px; }
-    .f3 .bar { height:8px; border-radius:999px; background:#e4e8ee; overflow:hidden; margin:10px 0 14px; }
-    .f3 .bar span { display:block; height:100%; background:var(--primary); transition:width .3s; }
-    .f3.all .bar span { background:#3e9c5a; }
-
-    .f3-item { display:flex; gap:12px; align-items:flex-start; padding:13px 0;
-               border-top:1px solid var(--border); }
-    .f3-item .no { flex:0 0 26px; height:26px; border-radius:50%; background:var(--primary);
-                   color:#fff; font-size:13px; font-weight:700; display:flex;
-                   align-items:center; justify-content:center; }
-    .f3-item .bd { flex:1; min-width:0; }
-    .f3-item .ti { font-size:15.5px; font-weight:700; color:var(--primary-dark); }
-    .f3-item .me { font-size:12.5px; color:var(--muted); margin-top:3px; line-height:1.8; }
-    .f3-item .ac { flex:0 0 auto; }
-    .f3-item.done .no { background:#3e9c5a; }
-    .f3-item.done .ti { color:var(--muted); font-weight:500; text-decoration:line-through; }
-    .f3-done { text-align:center; padding:14px 0 2px; font-size:16px; font-weight:700; color:#256b36; }
-
     /* 10か条。円グラフは読みにくいので横棒にした */
     .act-row { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; }
     .act-row .n { width: 52px; color: var(--muted); }
@@ -174,7 +144,25 @@
     .home-secondary>summary{cursor:pointer;font-weight:700;color:#405575;font-size:13px}
     .home-secondary[open]>summary{margin-bottom:16px}
     @media(max-width:700px){.home-wrap{padding:10px!important}.home-task-card{padding:12px 10px}.home-task-title{font-size:16px}.home-task-table{min-width:530px}.home-task-table th,.home-task-table td{padding:8px 7px}}
-  </style>
+      .today-work[hidden]{display:none}
+    .today-work{margin:12px 0 16px;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff}
+    .today-work h2,.today-work h3,.today-work p{margin:0}
+    .today-work h2{font-size:19px}
+    .today-work h3{font-size:14px;color:var(--primary-dark)}
+    .today-work-header,.today-work-row,.today-work-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .today-work-header,.today-work-row{justify-content:space-between}
+    .today-work-goal{margin:12px 0;padding:10px 12px;border-radius:8px;background:#f4f7fb;overflow-wrap:anywhere}
+    .today-work-goal-text,.today-work-task{font-weight:700}
+    .today-work-rank{font-size:11px;color:var(--primary-dark);margin-right:8px}
+    .today-work-list{padding:0;margin:6px 0;list-style:none}
+    .today-work-row{padding:9px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+    .today-work-row>div:first-child{min-width:0;flex:1 1 200px}
+    .today-work summary{cursor:pointer;font-size:13px;margin-top:8px}
+    .today-work dl{margin:6px 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13px}
+    .today-work dd{margin:0;min-width:0}
+    .today-work a,.today-work .muted{font-size:13px}
+    #today-work-message:empty{display:none}
+</style>
   <script>
     // 権限を覚えていれば、最初の描画からサイドメニュー分の余白を確保する。
     // これが無いと、本文が中央→左寄せへずれてから枠が出る。
@@ -194,6 +182,26 @@
 <div class="wrap home-wrap">
   <h1 id="greet" class="kp-greet">読み込み中…</h1>
   <p id="greet-sub" class="kp-greet-sub"></p>
+  <section class="today-work" id="home-today" aria-labelledby="today-work-title" hidden>
+    <div class="today-work-header">
+      <h2 id="today-work-title">今日の仕事</h2>
+      <div class="today-work-actions">
+        <a class="btn btn-secondary btn-sm" href="/timecard.html">打刻</a>
+        <a class="btn btn-primary btn-sm" href="/nippo.html#write-card">日報を書く</a>
+      </div>
+    </div>
+    <div class="today-work-goal">
+      <h3>今週のゴール</h3>
+      <div data-today-goal>読み込み中…</div>
+    </div>
+    <h3>今日やること</h3>
+    <div data-today-tasks>読み込み中…</div>
+    <details>
+      <summary>Slackからの依頼<span data-today-slack-count></span></summary>
+      <div data-today-slack>読み込み中…</div>
+    </details>
+    <p id="today-work-message" class="err-text" data-today-message role="status"></p>
+  </section>
 <section class="cr-member" id="cr-member-home" aria-label="Officeからの書類" aria-live="polite" hidden></section>
   <section id="home-contract-handoffs" class="member-sign-card" aria-label="契約書の確認・署名" aria-live="polite" hidden></section>
   <p id="marketing-shortcut" hidden style="margin:4px 0 14px"><a class="btn btn-secondary btn-sm" href="/marketing/"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>マーケティングを開く</a></p>
@@ -292,12 +300,6 @@
   <!-- 会社から契約・入社手続き・キャリアの確認が届いているときだけ、いま必要なもの1つ（api/career/me?summary=1） -->
   <div id="career-ask" class="hidden"></div>
   <a class="card" href="/contracts.html" id="home-documents" style="display:block;margin-bottom:16px;text-decoration:none;"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span> 契約・書類 <span class="muted">提出状況・自分のアップロード・契約の控えを確認する →</span></a>
-
-  <!-- 今日やる3つ。この画面でいちばん上・いちばん大きく。
-       10件あっても、まずこの3つを終わらせる -->
-  <div id="f3" class="hidden"></div>
-
-
 
   <!-- とりあえずメモ。期日・担当は要らない。1行だけ吐き出せる場所。
        日中に発生した業務を、その場で1秒で残す。退勤時（日報）にAIが見て、
@@ -433,6 +435,7 @@
 <script src="js/task-drawer.js?v=20261114portal2"></script>
 <script src="js/home-weekly-feedback.js"></script>
 <script src="/js/member-contract-handoffs.js"></script>
+<script src="/js/home-today.js"></script>
 <script>
   const el = (id) => document.getElementById(id);
   const esc = KPLayout.esc;
@@ -441,6 +444,7 @@
   KPLayout.init({ active: "home", roles: ["member", "admin", "owner"] })
     .then((ctx) => { if (ctx) start(ctx); });
 
+  let todayWork = null;
   async function start(ctx) {
     const marketingAllowed=Boolean(ctx.me?.access?.marketing) && ctx.me?.appRole!=="sr";
     el("marketing-shortcut").hidden=!marketingAllowed;
@@ -462,12 +466,23 @@
 
     // ホームの初回ロードは、予定と本人のタスクだけ。旧集計は必要になった時だけ取得。
     homeTasksInit(ctx);
+    const me = ctx.me;
+    const employee = me?.gw?.employee;
+    if (employee && !["invited", "left"].includes(employee.status) &&
+        !["preparing", "candidate", "left"].includes(me.gw?.stage?.key)) {
+      const section = el("home-today");
+      section.hidden = false;
+      todayWork = HomeToday.mount(section, {
+        canManage: KPLayout.hasAccess(me, "weekGoals"),
+        onChange: homeLoadTasks,
+      });
+    }
     let loadedExtras = false;
     el("home-secondary").addEventListener("toggle", () => {
       if (!el("home-secondary").open || loadedExtras) return;
       loadedExtras = true;
       if (ctx.me?.gw?.employee) loadCareerAsk();
-      loadFocus().then(() => loadMemberSchedule());
+      void (async () => loadMemberSchedule(await todayWork?.nextWorkday()))();
       loadDashboard();
       API.swr(HOME.statsKey(), loadStats, renderTiles).catch(() => {});
       loadNotices();
@@ -571,7 +586,9 @@
       return '<tr data-task-id="'+esc(id)+'" class="'+(t.status==="done"?"is-done ":"")+(isSelected?"is-selected":"")+'">'+
         '<td><input type="checkbox" class="home-task-picker" aria-label="選択: '+esc(t.title)+'"'+
         (isSelected?" checked":"")+(t.needsAccept?' disabled title="先に依頼を引き受けてください"':"")+'></td>'+
-        '<td class="home-task-name">'+esc(t.title)+(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+'</td>'+
+        '<td class="home-task-name">'+esc(t.title)+(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+
+        (todayWork&&homeTaskOpen(t)&&!t.needsAccept
+          ? '<button type="button" class="btn btn-secondary btn-sm" data-set-task-today="'+esc(id)+'">今日に入れる</button>' : "")+'</td>'+
         '<td><span class="ht-pill '+pri+'">'+pLabel+'</span></td>'+
         '<td class="ht-due '+(t.due_on&&t.due_on<today&&homeTaskOpen(t)?"late":"")+'">'+esc(due)+'</td>'+
         '<td>'+esc(who)+'</td><td><span class="ht-pill '+sc+'">'+status+'</span></td>'+(homeTaskFilter==="done"?'<td><time>'+esc(completed)+'</time></td>':"")+'</tr>';
@@ -628,6 +645,7 @@
         el("home-task-bulk-note").textContent=(count+unchanged+failed.length)+" / "+selected.length+" 件処理中";
       }
       await homeLoadTasks();
+      await todayWork?.refresh();
       const message=count+"件を更新しました"+(unchanged?"（変更不要 "+unchanged+"件）":"")+
         (failed.length?"。"+failed.length+"件は更新できませんでした: "+failed.map(x=>x.title+"（"+x.error+"）").join("、"):"。");
       el("home-task-message").textContent=message;
@@ -651,9 +669,17 @@
       homeRenderTasks();
     }));
     el("home-task-rows").addEventListener("click",e=>{
+      const todayButton=e.target.closest("[data-set-task-today]");
+      if(todayButton && todayWork){
+        void todayWork.setTaskToday(todayButton.dataset.setTaskToday,true,todayButton);
+        return;
+      }
       if(e.target.closest("input"))return;
       const row=e.target.closest("tr[data-task-id]");
-      if(row)KPTaskDrawer.open(row.dataset.taskId,{onChange:homeLoadTasks});
+      if(row)KPTaskDrawer.open(row.dataset.taskId,{onChange:async()=>{
+        await homeLoadTasks();
+        await todayWork?.refresh();
+      }});
     });
     el("home-task-rows").addEventListener("change",e=>{
       if(!e.target.matches(".home-task-picker")||homeTaskSaving)return;
@@ -788,9 +814,9 @@
       '</div></div>').join('')+
       (events.length>3?'<div class="member-dash-empty">ほか '+(events.length-3)+' 件</div>':'');
   };
-  async function loadMemberSchedule(){
+  async function loadMemberSchedule(nextWorkday){
     const today=msJstDate(new Date());
-    const target=focusData?.tomorrowDate||msNextWorkday(today);
+    const target=nextWorkday||msNextWorkday(today);
     el("member-today-date").textContent=today.slice(5).replace("-","/");
     el("member-next-date").textContent=target.slice(5).replace("-","/");
     el("member-next-link").href="calendar.html?date="+encodeURIComponent(target);
@@ -807,95 +833,6 @@
       el("member-today-events").innerHTML=error;
       el("member-next-events").innerHTML=error;
     }
-  }
-
-  // ---- 今日やる3つ ------------------------------------------------------------
-  //
-  // 前の晩に決めて確定したものが、翌朝ここに出る。
-  // 「0 / 3 完了」を常に出して、3つ終えることを目的にする
-  let focusData = null;
-
-  async function loadFocus() {
-    try {
-      // 2回目からは前回の内容をすぐ出し、裏で最新にする（違っていたときだけ描き直す）
-      await API.swr("home:focus", HOME.focus, (d) => { focusData = d; renderFocus(); });
-    } catch (e) {
-      // 072 をまだ流していない環境・名簿に無い人。カードごと出さない
-    }
-  }
-
-  function renderFocus() {
-    const box = el("f3");
-    const list = focusData?.todayTasks || [];
-    const p = focusData?.todayProgress || { done: 0, total: 0 };
-    // 今日ぶんが無い日は、決める場所へ案内するだけ
-    if (!list.length) {
-      box.classList.remove("hidden");
-      box.innerHTML = `
-        <div class="f3">
-          <div class="hd"><h2>
-            <span class="material-symbols-outlined">bolt</span>今日やる3つ</h2></div>
-          <p class="muted" style="font-size:13px;margin:6px 0 12px;">
-            今日の重要タスクは決まっていません。日報の画面で、次の営業日ぶんを決められます。</p>
-          <a class="btn btn-primary btn-sm" href="nippo.html#focus">
-            <span class="material-symbols-outlined icon-inline">edit_note</span>重要タスクを決める</a>
-        </div>`;
-      return;
-    }
-
-    box.classList.remove("hidden");
-    box.innerHTML = `
-      <div class="f3 ${p.allDone ? "all" : ""}">
-        <div class="hd">
-          <h2><span class="material-symbols-outlined">bolt</span>今日やる3つ</h2>
-          <span class="cnt">${p.done} / ${p.total}<small>完了</small></span>
-        </div>
-        <div class="bar"><span style="width:${p.pct}%"></span></div>
-        ${list.map(focusItem).join("")}
-        ${p.allDone
-          ? `<div class="f3-done">
-               <span class="material-symbols-outlined" style="vertical-align:-4px;">celebration</span>
-               今日の重要タスク完了</div>`
-          : ""}
-      </div>`;
-  }
-
-  function focusItem(t, i) {
-    const done = t.status === "done";
-    const due = t.dueOn ? String(t.dueOn).slice(5).replace("-", "/") : "";
-    return `
-      <div class="f3-item ${done ? "done" : ""}">
-        <span class="no">${done ? "✓" : i + 1}</span>
-        <div class="bd">
-          <div class="ti">${esc(t.title)}</div>
-          <div class="me">
-            ${due ? `期限 ${esc(due)}` : ""}
-            ${t.doneCondition ? `${due ? "　" : ""}完了条件：${esc(t.doneCondition)}` : ""}
-            ${t.carryCount ? `<br>持ち越し ${t.carryCount} 回目` : ""}
-          </div>
-        </div>
-        <div class="ac">
-          ${done
-            ? `<button class="btn btn-secondary btn-sm" onclick="undoFocus('${esc(t.id)}', this)">戻す</button>`
-            : `<button class="btn btn-primary btn-sm" onclick="doneFocus('${esc(t.id)}', this)">
-                 <span class="material-symbols-outlined icon-inline">check</span>完了する</button>`}
-        </div>
-      </div>`;
-  }
-
-  async function doneFocus(id, btn) {
-    try {
-      const r = await KPLayout.busy(btn, "…", () => API.focusComplete(id));
-      await loadFocus();
-      if (r.done) window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (e) { alert(e.hint || e.detail || e.message || "できませんでした"); }
-  }
-
-  async function undoFocus(id, btn) {
-    try {
-      await KPLayout.busy(btn, "…", () => API.focusReopen(id));
-      await loadFocus();
-    } catch (e) { alert(e.hint || e.detail || e.message || "できませんでした"); }
   }
 
   // --- ① 今日の最優先 ／ ② KPI ／ ③ 昨日のふりかえり ／ ④ 今週 ---------------
@@ -1741,7 +1678,6 @@
     dashboardKey: () => `home:dashboard:${dayStr(new Date())}`,
     statsKey: () => `home:stats:${dayStr(new Date())}`,
     dashboard: () => API.dashboard({ date: dayStr(new Date()) }),
-    focus: () => API.focus(),
     notices: () => API.listNotices(),
   };
   // 旧集計の先読みをやめ、初回表示のAPI負荷を抑える。
