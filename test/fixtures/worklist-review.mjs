@@ -6,9 +6,14 @@ try{
   if(!response.ok)throw new Error("初期データを取得できませんでした。");
   await db.exec(await response.text());
   const session=await workSession(db),[self,other,third]=session.people;
-  for(const [title,owner] of [["湯前町返信",self],["採用面談の日程調整",self],["契約書類の確認",other]]){
+  for(const [title,owner] of [["湯前町返信",self],["契約書類の確認",other]]){
     await session.write(self,{id:crypto.randomUUID(),action:"create"},{title,owner:owner.id});
   }
+  // Use the same import transaction as Slack, with fictitious IDs and no external link.
+  const lease=crypto.randomUUID(),src=["TSAMPLE","CSAMPLE","1000000000.000001"];
+  await session.query("insert into gw_slack_task_inbox(tenant_id,workspace,channel,message_ts,payload) values($1,$2,$3,$4,'{}')",[session.tenant,...src]);
+  await session.query("select gw_work_sync_claim($1,$2)",[session.tenant,lease]);
+  await session.query("select gw_work_import($1,$2,$3,$4,$5,$6)",[session.tenant,lease,...src,JSON.stringify([{recipient:"USAMPLE",employee:self.id,title:"採用面談の日程調整"}])]);
   const dates=Array.from({length:7},(_,i)=>new Date(Date.parse(today()+"T00:00:00Z")+i*86400000).toISOString().slice(0,10));
   const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
   const when=v=>new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(v));

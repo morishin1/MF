@@ -35,6 +35,13 @@ await edit(b,"status",id,{status:"done"});await q("update tc_nippo set submitted
 await edit(b,"status",id,{status:"doing"});assert.deepEqual((await report()).work_items,saved);
 await edit(b,"plan",id,{start:"2020-01-01T09:00:00Z",end:"2020-01-01T09:10:00Z"});await edit(b,"assign",id,{owner:a.id});
 assert.equal((await q("select * from gw_calendar_events where employee_id=$1",[b.id])).length,1);
+// Calendar and legacy task actions update this table directly.
+const legacyId=uid();await work(a,"create",legacyId,null,{title:"別画面の作業"});
+await q("update gw_tasks set status='done',completed_at=now() where id=$1",[legacyId]);
+const ownItems=async()=>(await q("select work_items from tc_nippo where user_id=$1",[a.user]))[0].work_items;
+assert.ok((await ownItems()).some(item=>item.task_id===legacyId));
+await q("update gw_tasks set status='todo',completed_at=null where id=$1",[legacyId]);
+assert.ok(!(await ownItems()).some(item=>item.task_id===legacyId));
 const config={teamId:"TDEMO",appId:"ADEMO",workspace:"example.slack.com",channels:new Set(["CDEMO"]),tenantId:tenant};
 const payload={type:"event_callback",team_id:"TDEMO",api_app_id:"ADEMO",event:{type:"message",channel_type:"channel",channel:"CDEMO",ts:"1800000000.000002",thread_ts:"1800000000.000001",user:"UAUTH",text:"<@UAAAA> <@UBBBB> 各自確認してください"}};
 const event=mentionEnvelope(payload,config);
