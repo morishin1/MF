@@ -189,6 +189,7 @@
   <link rel="stylesheet" href="/css/member-contract-handoffs.css">
 <link rel="stylesheet" href="/css/member-contract-register.css">
 <link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261204dash">
+<link rel="stylesheet" href="/css/work-task-list.css?v=worklist1">
 </head>
 <body class="gw-member-ui">
 
@@ -200,41 +201,14 @@
   <p id="marketing-shortcut" hidden style="margin:4px 0 14px"><a class="btn btn-secondary btn-sm" href="/marketing/"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>マーケティングを開く</a></p>
 
 
-  <section id="member-dashboard" aria-label="自分の業務ダッシュボード">
-    <div class="member-dash-top">
-      <h2>今日の仕事</h2>
-      <div class="member-dash-actions">
-        <button type="button" id="dash-assign" data-work-action="request" class="btn btn-primary btn-sm" disabled>タスクを振り分ける</button>
-        <a class="btn btn-secondary btn-sm" href="nippo.html">日報を書く</a>
-      </div>
-    </div>
-    <p id="handoff-status" role="status"></p>
-    <p id="dash-loading-error" role="status" hidden>一部の業務情報を取得できませんでした。<button type="button" class="btn btn-secondary btn-sm" id="dash-retry">再読み込み</button></p>
-    <div class="member-dash-grid">
-      <section class="member-dash-card" aria-label="今日の予定">
-        <div class="dh"><b><span class="material-symbols-outlined">today</span>今日の予定</b><small id="member-today-date"></small></div>
-        <div id="member-today-events"><div class="member-dash-empty">予定を読み込み中…</div></div>
-        <a class="member-dash-more" href="calendar.html">予定の登録・確認 →</a>
-      </section>
-      <section class="member-dash-card" aria-labelledby="dash-work-title">
-        <div class="dh"><h3 id="dash-work-title">今日対応するタスク</h3><small id="dash-work-count"></small></div>
-        <div id="dash-work" aria-live="polite">読み込み中…</div>
-        <a class="member-dash-more" href="#home-tasks">タスク一覧へ</a>
-      </section>
-      <section class="member-dash-card" aria-labelledby="dash-inbox-title">
-        <div class="dh"><h3 id="dash-inbox-title">確認が必要な依頼</h3><small id="dash-inbox-count"></small></div>
-        <div id="dash-inbox" aria-live="polite">読み込み中…</div>
-      </section>
-    </div>
-    <details id="dash-sent" class="dash-sent">
-      <summary>相手の回答待ち <span id="dash-sent-count"></span></summary><div id="dash-sent-rows"></div>
-    </details>
-  </section>
+  <div id="work-metrics" class="wt-metrics" aria-label="自分の今日の仕事"></div>
   <details id="home-week-calendar" class="home-calendar-card">
     <summary>メンバー別・週間スケジュール</summary>
     <template id="home-calendar-template"><iframe id="home-calendar-frame" class="home-calendar-frame" src="calendar.html?embed=home&amp;scope=team&amp;view=week" title="予定カレンダー"></iframe></template>
   </details>
-  <section id="home-tasks" class="home-task-card" aria-label="やるべきタスク">
+  <section id="home-tasks" class="wt-desk" aria-label="タスク管理"></section>
+  <details class="wt-advanced" id="advanced-tasks"><summary>指示の受諾・優先度の管理</summary>
+  <section id="home-task-details" class="home-task-card" aria-label="やるべきタスク">
     <div class="task-scope-bar">
         <h2 class="home-task-title"><span class="material-symbols-outlined">checklist</span>タスク一覧</h2>
         <div class="task-scope-switch" role="group" aria-label="タスクの担当">
@@ -298,6 +272,39 @@
         <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
       </div>
   </section>
+  </details>
+  <details class="wt-advanced" id="formal-overview"><summary>今日の予定・正式な引継ぎの状況</summary>
+  <section id="member-dashboard" aria-label="自分の業務ダッシュボード">
+    <div class="member-dash-top">
+      <h2>今日の仕事</h2>
+      <div class="member-dash-actions">
+        <button type="button" id="dash-assign" data-work-action="request" class="btn btn-secondary btn-sm" disabled>正式な引継ぎを依頼</button>
+        <a class="btn btn-secondary btn-sm" href="nippo.html">日報を書く</a>
+      </div>
+    </div>
+    <p id="handoff-status" role="status"></p>
+    <p id="dash-loading-error" role="status" hidden>一部の業務情報を取得できませんでした。<button type="button" class="btn btn-secondary btn-sm" id="dash-retry">再読み込み</button></p>
+    <div class="member-dash-grid">
+      <section class="member-dash-card" aria-label="今日の予定">
+        <div class="dh"><b><span class="material-symbols-outlined">today</span>今日の予定</b><small id="member-today-date"></small></div>
+        <div id="member-today-events"><div class="member-dash-empty">予定を読み込み中…</div></div>
+        <a class="member-dash-more" href="calendar.html">予定の登録・確認 →</a>
+      </section>
+      <section class="member-dash-card" aria-labelledby="dash-work-title">
+        <div class="dh"><h3 id="dash-work-title">今日対応するタスク</h3><small id="dash-work-count"></small></div>
+        <div id="dash-work" aria-live="polite">読み込み中…</div>
+        <a class="member-dash-more" href="#home-tasks">タスク一覧へ</a>
+      </section>
+      <section class="member-dash-card" aria-labelledby="dash-inbox-title">
+        <div class="dh"><h3 id="dash-inbox-title">確認が必要な依頼</h3><small id="dash-inbox-count"></small></div>
+        <div id="dash-inbox" aria-live="polite">読み込み中…</div>
+      </section>
+    </div>
+    <details id="dash-sent" class="dash-sent">
+      <summary>相手の回答待ち <span id="dash-sent-count"></span></summary><div id="dash-sent-rows"></div>
+    </details>
+  </section>
+  </details>
   <section id="home-weekly-feedback" aria-label="公開された今週の振り返り" hidden></section>
   <details id="home-secondary" class="home-secondary">
     <summary>その他の情報・重要タスク・お知らせを表示</summary>
@@ -457,7 +464,8 @@
 <script src="js/journey-bar.js?v=20261114portal2"></script>
 <script src="js/notice-ui.js?v=20261114portal2"></script>
 <script src="js/task-drawer.js?v=20261114portal2"></script>
-<script src="/js/calendar-handoffs.js?v=20261204dash"></script>
+<script src="/js/work-task-list.js?v=worklist1"></script>
+<script src="/js/calendar-handoffs.js?v=worklist1"></script>
 <script src="/js/calendar-task-scopes.js?v=20261204dash"></script>
 <script src="js/home-weekly-feedback.js"></script>
 <script src="/js/member-contract-handoffs.js"></script>
@@ -489,8 +497,20 @@
     }
 
     // ホームの初回ロードは、予定と本人のタスクだけ。旧集計は必要になった時だけ取得。
-    homeTaskScopes=CalendarTaskScopes.mount(el("home-tasks"),API,{onChange:homeTasksChanged});
+    homeTaskScopes=CalendarTaskScopes.mount(el("home-task-details"),API,{onChange:homeTasksChanged});
     homeTasksInit(ctx);
+    homeDesk=GWWorkTasks.mount(el("home-tasks"),{api:API,me:homeEmployeeId,myName:homeEmployeeName,overview:el("work-metrics"),
+      onChange:()=>homeTasksChanged(true),formal:id=>homeHandoffs?.open({mode:"request",id}),gridFrame:()=>el("home-calendar-frame"),
+      openWeek:mine=>{
+        el("home-week-calendar").open=true;
+        if(!el("home-calendar-frame"))el("home-week-calendar").append(el("home-calendar-template").content.cloneNode(true));
+        if(mine){const frame=el("home-calendar-frame"),show=()=>frame.contentWindow.postMessage({type:"gw-work-open-week"},location.origin);
+          if(frame.contentDocument?.readyState==="complete")show();frame.addEventListener("load",show,{once:true});}
+      }});
+    window.addEventListener("message",event=>{
+      if(event.origin===location.origin&&event.source===el("home-calendar-frame")?.contentWindow&&event.data?.type==="gw-new-work")
+        homeDesk?.focus(event.data.owner,event.data.slot);
+    });
     el("home-week-calendar").addEventListener("toggle",()=>{
       if(el("home-week-calendar").open && !el("home-calendar-frame"))
         el("home-week-calendar").append(el("home-calendar-template").content.cloneNode(true));
@@ -528,6 +548,7 @@
     if(Number.isFinite(h)&&h>=460)el("home-calendar-frame").style.height=Math.min(h,2600)+"px";
   });
   let homeTaskScopes,homeHandoffs;
+  let homeDesk=null;
   let assignableTasks=new Set();
   function dashboardRows(id,rows,empty){
     const first=rows.slice(0,3).join("");
@@ -547,7 +568,7 @@
       const timing=scheduled(t)?msTime(t.planned_starts_at)+" 開始":"";
       const parts=[t.due_on&&CalendarTaskScopes.dueLabel(t.due_on,today),timing,t.status==="doing"&&"対応中"].filter(Boolean);
       return '<div class="dash-work-row"><div><strong>'+esc(t.title)+'</strong><small'+(t.due_on&&t.due_on<today?' class="late"':'')+'>'+esc(parts.join(" ／ "))+'</small></div>'+
-        (assignableTasks.has(t.id)?'<button type="button" class="btn btn-secondary btn-sm" data-work-action="request" data-work-id="'+esc(t.id)+'">振り分ける</button>':'')+'</div>';
+        (assignableTasks.has(t.id)?'<button type="button" class="btn btn-secondary btn-sm" data-work-action="request" data-work-id="'+esc(t.id)+'">正式な引継ぎ</button>':'')+'</div>';
     }),ownedReady?"今日が期限のタスク、期限超過、対応中、今日の予定に入れたタスクはありません。":"タスクを取得できませんでした。");
     const needsReply=r=>r.state==="pending"?r.recipient_id===homeEmployeeId:r.sender_id===homeEmployeeId;
     const open=requests.filter(r=>["pending","countered"].includes(r.state));
@@ -563,7 +584,8 @@
     el("dash-loading-error").hidden=ready;
     if(homeTasks.length)homeRenderTasks();
   }
-  async function homeTasksChanged(){
+  async function homeTasksChanged(fromDesk=false){
+    if(fromDesk!==true)await homeDesk?.refresh();
     await Promise.all([homeLoadTasks(),homeHandoffs?.refresh(),loadMemberSchedule()]);
     el("home-calendar-frame")?.contentWindow?.postMessage({type:"gw-task-list-changed"},location.origin);
   }
@@ -656,7 +678,7 @@
       return '<tr data-task-id="'+esc(id)+'" class="'+(t.status==="done"?"is-done ":"")+(isSelected?"is-selected":"")+'">'+
         '<td><input type="checkbox" class="home-task-picker" aria-label="選択: '+esc(t.title)+'"'+
         (isSelected?" checked":"")+(t.needsAccept?' disabled title="先に依頼を引き受けてください"':"")+'></td>'+
-        '<td class="home-task-name"><button type="button" data-home-title>'+esc(t.title)+'</button> <button type="button" data-home-details aria-label="'+esc(t.title+"の詳細")+'">詳細</button>' +(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+(assignableTasks.has(t.id)?' <button type="button" class="home-assign-row" data-work-action="request" data-work-id="'+esc(t.id)+'">振り分ける</button>':'')+'</td>'+
+        '<td class="home-task-name"><button type="button" data-home-title>'+esc(t.title)+'</button> <button type="button" data-home-details aria-label="'+esc(t.title+"の詳細")+'">詳細</button>' +(t.requester?'<div style="font-size:11px;color:#7b8797">'+esc(t.requester)+'さんから</div>':"")+(assignableTasks.has(t.id)?' <button type="button" class="home-assign-row" data-work-action="request" data-work-id="'+esc(t.id)+'">正式な引継ぎ</button>':'')+'</td>'+
         '<td><span class="ht-pill '+pri+'">'+pLabel+'</span></td>'+
         '<td class="ht-due '+(t.due_on&&t.due_on<today&&homeTaskOpen(t)?"late":"")+'">'+esc(due)+'</td>'+
         '<td>'+esc(who)+'</td><td><span class="ht-pill '+sc+'">'+status+'</span></td>'+(homeTaskFilter==="done"?'<td><time>'+esc(completed)+'</time></td>':"")+'</tr>';
@@ -889,15 +911,18 @@
     // カレンダーで別の日に飛びたい場合も既存の予定画面から遷移できる。
     const from=today+"T00:00:00+09:00",to=msPlus(target,1)+"T00:00:00+09:00";
     try{
-      const data=await API.schedule(from,to);
+      const data=await API.api("/api/schedule?"+new URLSearchParams({from,to,work:"1"}));
       if(data.eventsStatus==="unavailable")throw Error("schedule_unavailable");
       const events=(data.events||[]).filter(e=>e.source==="self"&&e.category!=="private");
       const key=e=>new Date(new Date(e.starts_at).getTime()+9*3600000).toISOString().slice(0,10);
+      const overlapping=(x,start,end)=>Date.parse(x[start])<Date.parse(msPlus(today,1)+"T00:00:00+09:00")&&Date.parse(x[end])>Date.parse(from);
+      homeDesk?.setTodayCount(data.plannedTasksState==="unavailable"?null:events.filter(e=>overlapping(e,"starts_at","ends_at")).length+
+        (data.plannedTasks||[]).filter(t=>overlapping(t,"planned_starts_at","planned_ends_at")).length);
       msRender("member-today-events",events.filter(e=>key(e)===today),false);
       msRender("member-next-events",events.filter(e=>key(e)===target),true);
     }catch(e){
       const error='<div class="member-dash-empty">予定を取得できませんでした。カレンダーで確認してください。</div>';
-      el("member-today-events").innerHTML=error;
+      homeDesk?.setTodayCount(null);el("member-today-events").innerHTML=error;
       el("member-next-events").innerHTML=error;
     }
   }

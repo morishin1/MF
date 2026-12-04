@@ -19,6 +19,12 @@ on:
       - "test/ui/marketingprlistui.mjs"
       - "api/marketing/pr-drafts.js"
       - "js/marketing-handoff-composer.js"
+      - "js/marketing-simple-pr-list.js"
+      - "js/marketing-story.js"
+      - "lib/marketing-story-ai.js"
+      - "test/marketing-story.mjs"
+      - "css/marketing-simple-pr-list.css"
+      - "test/marketing-simple-pr-list.mjs"
       - "js/marketing-word-import.js"
       - "js/marketing-word-import-ui.js"
       - "test/marketingwordimport.mjs"
@@ -53,6 +59,9 @@ jobs:
       - run: node --experimental-test-module-mocks test/marketingprdraftsapi.mjs
       - run: node test/marketing-press-lp.mjs
       - run: node test/marketing-md.mjs
+      - run: node test/marketingprlist.mjs
+      - run: node test/marketing-simple-pr-list.mjs
+      - run: node test/marketing-story.mjs
       - run: node test/marketing-lp-db.mjs
       - run: node --experimental-test-module-mocks test/marketing-lp-api.mjs
       - run: node --experimental-test-module-mocks test/marketingprtimes.mjs

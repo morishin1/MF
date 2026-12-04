@@ -970,7 +970,8 @@
   function renderMorning() {
     const t = data.today;
     const isToday = data.date === jstToday();
-    const reported = !!t?.submitted_at || (t?.work_items || []).some((w) => isDone(w) || w.undone_reason);
+    const morningItems = (t?.work_items || []).filter(w => !w.worklist_auto && !Object.hasOwn(w, "worklist_prior_done"));
+    const reported = !!t?.submitted_at || morningItems.some((w) => isDone(w) || w.undone_reason);
 
     el("am-card").classList.toggle("hidden", !isToday || reported);
     if (!isToday || reported) return;
@@ -995,9 +996,9 @@
                value="${esc(t?.top_priority || "")}">
         <label style="margin-top:10px;">ほかに今日やること（任意・2件まで）</label>
         <input id="am-a1" type="text" maxlength="300"
-               value="${esc(t?.work_items?.[0]?.task || "")}">
+               value="${esc(morningItems[0]?.task || "")}">
         <input id="am-a2" type="text" maxlength="300"
-               value="${esc(t?.work_items?.[1]?.task || "")}">
+               value="${esc(morningItems[1]?.task || "")}">
         <button class="btn btn-primary" style="margin-top:12px;" onclick="saveOwnMorning(this)">
           <span class="material-symbols-outlined icon-inline">check</span>これで決める
         </button>

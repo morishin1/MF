@@ -43,8 +43,9 @@ await page.route("**/api/**",route=>{
 });
 try{
  await page.goto(BASE+"/home.html");
+ await page.locator("#advanced-tasks > summary").click();
  await page.locator("#home-task-rows tr[data-task-id]").first().waitFor({state:"visible",timeout:15000});
- check((await page.locator("#home-tasks .home-task-title").innerText()).includes("タスク一覧"),"見出しはタスク一覧");
+ check((await page.locator("#home-task-details .home-task-title").innerText()).includes("タスク一覧"),"見出しはタスク一覧");
  check(await page.locator('[data-home-filter="open"]').getAttribute("aria-pressed")==="true","デフォルトは未完了");
  check(await page.locator("#home-task-rows tr[data-task-id]").count()===2,"未完了の2件だけ表示");
  check(!(await page.locator("#home-task-rows").innerText()).includes("朝MTG"),"カレンダーの朝MTGはタスクに混ざらない");

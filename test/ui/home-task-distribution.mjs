@@ -67,6 +67,7 @@ async function openSession(person, width) {
   await page.goto(BASE+"/index.html");
   await page.waitForURL("**/home.html");
   await page.getByRole("heading",{name:"ダッシュボード",exact:true}).waitFor();
+  await page.locator("#formal-overview > summary").click();
   return page;
 }
 
@@ -112,13 +113,13 @@ try {
   await from.locator("#assign-submit").click();
   await from.locator("#assign-dialog").waitFor({state:"hidden"});
   assert.equal(writes.at(-1).startsAt,tomorrow+"T11:00:00+09:00");
-  await to.reload();
+  await to.reload();await to.locator("#formal-overview > summary").click();
   await incoming("新しい振り分け").getByText("日時を提案").click();
   await to.locator("#assign-start").fill(tomorrow+"T13:00");
   await to.locator("#assign-end").fill(tomorrow+"T13:10");
   await to.locator("#assign-submit").click();
   await to.locator("#assign-dialog").waitFor({state:"hidden"});
-  await from.reload();
+  await from.reload();await from.locator("#formal-overview > summary").click();
   await from.locator("#dash-inbox .work-row").filter({hasText:"新しい振り分け"}).getByText("提案を受け入れる").click();
   await from.locator("#handoff-status").getByText("受け渡しが確定しました。").waitFor();
   assert.equal(tasks.at(-1).assignee_id,recipient.id);
@@ -130,7 +131,7 @@ try {
   assert.equal(pending.assignee_id,sender.id);
 
   failPeople=true;
-  await from.reload();
+  await from.reload();await from.locator("#formal-overview > summary").click();
   await from.locator("#dash-loading-error").waitFor();
   assert.equal(await from.locator("#dash-assign").isDisabled(),true);
   failPeople=false;

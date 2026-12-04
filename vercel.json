@@ -45,6 +45,8 @@
     "api/cron/sales-company-classify.js": {
       "maxDuration": 60
     },
+    "api/cron/slack-work.js": { "maxDuration": 60 },
+    "api/tasks/worklist.js": { "maxDuration": 60 },
     "api/cron/hr-intake.js": {
       "maxDuration": 60
     },
@@ -304,6 +306,7 @@
     }
   ],
   "crons": [
+    { "path": "/api/cron/slack-work", "schedule": "17 * * * *" },
     {
       "path": "/api/cron/escalate",
       "schedule": "0 0 * * *"

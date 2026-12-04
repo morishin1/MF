@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="../css/marketing-pr-handoff.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-pr-compact.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-word-import.css?v=20261114portal2">
+  <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261204story1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -152,24 +153,23 @@
   <div class="of-head">
     <div>
       <h1 class="of-title">マーケティング</h1>
-      <p class="of-sub">PRを作る → 各サイト・SNSへ展開 → 公開 → アクセス分析 → 改善。</p>
+      
     </div>
-    <div class="mkt-step-links"><a class="of-btn sec" href="lp.html"><span class="material-symbols-outlined" aria-hidden="true">web</span> LP管理</a><button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ PR・LPを作成</button></div>
+    <div class="mkt-step-links"><button type="button" class="of-btn" data-marketing-step="pr" data-new-original="true">＋ 新規企画</button></div>
   </div>
 
-  <div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div>
-  <details class="mkcs-usage"><summary>運用上の注意を見る</summary><p>下書き保存・社内本登録は実データに保存されます。社内本登録はPR TIMESやSNSへの公開ではありません。効果計測は別途接続が必要です。</p></details>
+  <details class="mkcs-usage"><summary>連携状況・運用上の注意</summary><div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div><p>下書き保存・社内本登録は実データに保存されます。社内本登録はPR TIMESやSNSへの公開ではありません。効果計測は別途接続が必要です。</p></details>
   <nav id="marketing-primary-tabs" class="mkt-primary-tabs" aria-label="マーケティングの操作" role="tablist">
-    <button type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="true" data-marketing-step="dashboard"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
-    <button type="button" role="tab" id="mkt-tab-pr" aria-controls="mkt-panel-pr" aria-selected="false" data-marketing-step="pr"><span class="mkt-tab-icon" aria-hidden="true">edit_note</span>PRを作る</button>
-    <button type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP管理</button>
-    <button type="button" role="tab" id="mkt-tab-distribution" aria-controls="mkt-panel-distribution" aria-selected="false" data-marketing-step="distribution"><span class="mkt-tab-icon" aria-hidden="true">campaign</span>拡散する</button>
-    <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="false" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">list_alt</span>PR・コラム</button>
-    <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果を分析</button>
+    <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="true" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
+    <button type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP一覧</button>
+    <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果分析</button>
+    <button hidden type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="false" data-marketing-step="dashboard">制作・公開の集計</button>
+    <button hidden type="button" role="tab" id="mkt-tab-pr" aria-controls="mkt-panel-pr" aria-selected="false" data-marketing-step="pr">企画作成</button>
+    <button hidden type="button" role="tab" id="mkt-tab-distribution" aria-controls="mkt-panel-distribution" aria-selected="false" data-marketing-step="distribution">拡散・共有</button>
   </nav>
 
   <section class="mkt-primary-panel" id="mkt-panel-lp" role="tabpanel" aria-labelledby="mkt-tab-lp" hidden>
-    <h2>LP管理</h2>
+    <h2>LP一覧</h2>
     <form id="lp-list-form" class="mkt-step-links"><label>状態 <select id="lp-list-filter"><option value="">すべて</option><option value="draft">下書き</option><option value="review">確認待ち</option><option value="live">公開済み</option><option value="stopped">公開停止</option><option value="failed">確認失敗</option></select></label>
     <label>事業 <select id="lp-list-site"><option value="">すべて</option></select></label>
     <label>LP名 <input type="search" id="lp-list-search" maxlength="120"></label><button class="of-btn sec">検索</button>
@@ -201,11 +201,11 @@
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-list" role="tabpanel" aria-labelledby="mkt-tab-list" hidden>
-    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR・コラム一覧</h2><p>PRとコラムを分けて確認できます。その他の記事・制作予定も残しています。</p></div><div class="mkt-step-links"><a class="of-btn sec" href="lp.html">PRからLPを作成</a></div></div>
+    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR一覧</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-resume-pr" data-marketing-step="pr">企画編集</button></div></div>
     <div id="prodCategoryTabs" class="mkt-site-tabs" role="tablist" aria-label="コンテンツの種類"></div>
     <div id="siteArticleActions" class="mkt-step-links" aria-live="polite"></div>
     <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
-  <section id="pane-production" aria-label="原稿・制作予定の一覧">
+  <details id="pr-original-details" open><summary>サイト原本・制作予定の詳細</summary><section id="pane-production" aria-label="原稿・制作予定の一覧">
     <div id="prodSiteTabs" class="mkt-site-tabs" role="tablist" aria-label="サイト記事・制作予定のサイト"></div>
     <details class="mkt-list-sources"><summary>取得元・表示範囲を確認</summary>
       <p class="mk-note">自社サイト記事は下書き・公開予定・直近30日の公開分（取得上限500件）、制作予定は最新300件です。未接続・権限なしの原本は含みません。</p>
@@ -222,11 +222,11 @@
     <p class="mk-note" id="prodScope" aria-live="polite"></p>
     <div class="mk-list" id="prodList" aria-live="polite"><div class="mk-state">読み込み中…</div></div>
     <nav class="mkt-list-pagination" id="prodPagination" aria-label="PR一覧のページ"></nav>
-  </section>
+  </section></details>
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-analytics" role="tabpanel" aria-labelledby="mkt-tab-analytics" hidden>
-    <div class="mkt-step-head"><div><h2>効果を分析する</h2><p>Web・SNS・ブラストメールの成果を比較し、改善につなげます。</p></div></div>
+    <div class="mkt-step-head"><div><h2>効果分析</h2><p>Web・SNS・ブラストメールの成果を比較し、改善につなげます。</p></div><button type="button" class="of-btn sec" data-marketing-step="dashboard">制作・公開の集計</button></div>
     <section id="marketing-omnichannel" aria-label="Web・SNS・ブラストメールの成果ダッシュボード" aria-live="polite"><h2>マーケティングの成果</h2><p>連携状況を確認しています。</p></section>
     <details id="mk-raw-dashboard" class="om-lowpriority">
       <summary>既存データの対応状況・制作進行の詳細を見る</summary>
@@ -253,7 +253,7 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-pr" role="tabpanel" aria-labelledby="mkt-tab-pr" hidden>
     <div class="mkt-step-head">
-      <div><h2>PRを作る</h2><p>1つの原稿をつくり、各サイト・SNS・メール向けに展開します。</p></div>
+      <div><h2>企画作成・編集</h2><p>一つの企画からWord原稿とLPを作成します。</p></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-share-pr" data-marketing-step="distribution">拡散・共有</button><button type="button" class="of-btn sec" data-marketing-step="list">一覧へ戻る</button></div>
       
     </div>
     <div id="marketing-handoff-pr-composer"></div>
@@ -298,9 +298,11 @@
 <script src="../js/marketing-word-import.js?v=20261203md1"></script>
 <script src="../js/marketing-word-import-ui.js?v=20261203md1"></script>
 <script src="../js/marketing-image-preview.js?v=20261114portal2"></script>
-<script src="../js/marketing-handoff-composer.js?v=20261203md1"></script>
+<script src="../js/marketing-simple-pr-list.js?v=20261204story1"></script>
+<script src="../js/marketing-story.js?v=20261204story1"></script>
+<script src="../js/marketing-handoff-composer.js?v=20261204story1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
-<script src="../js/marketing-pr-list.js?v=20261203md1"></script>
+<script src="../js/marketing-pr-list.js?v=20261204story1"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
 <script>
 (function () {
@@ -373,7 +375,7 @@
     if (!STEPS.includes(step)) return;
     primaryStep = step;
     for (const button of document.querySelectorAll('#marketing-primary-tabs [role="tab"]')) {
-      const active=button.dataset.marketingStep===step;
+      const active=!button.hidden && button.dataset.marketingStep===(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step);
       button.setAttribute("aria-selected", String(active));
       button.tabIndex=active?0:-1;
     }
@@ -383,7 +385,7 @@
     if(step==="lp")import("../js/marketing-lp-list.js?v=20261203md1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
     if(step==="list") S.tab="production";
     if(updateUrl)setUrl(true);
-    const activeTab=el("mkt-tab-"+step);
+    const activeTab=el("mkt-tab-"+(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step));
     if(updateUrl && activeTab) activeTab.scrollIntoView({block:"nearest",inline:"nearest"});
   }
   const primaryNav=el("marketing-primary-tabs");
@@ -397,7 +399,7 @@
   });
   primaryNav.addEventListener("keydown",e=>{
     if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
-    const buttons=[...primaryNav.querySelectorAll('[role="tab"]')];
+    const buttons=[...primaryNav.querySelectorAll('[role="tab"]')].filter(b=>!b.hidden);
     const i=buttons.indexOf(document.activeElement);
     if(i<0)return;
     e.preventDefault();
@@ -941,6 +943,9 @@
   function renderProd() {
     el("prodCategoryTabs").innerHTML = PRList.categories.map(([key,label,icon]) => `<button type="button" role="tab" id="content-type-${key}" aria-controls="pane-production savedPrList" aria-selected="${S.listCategory===key}" tabindex="${S.listCategory===key?0:-1}" data-category="${key}"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${esc(label)}</button>`).join("");
     el("savedPrList").hidden = !["all","pr"].includes(S.listCategory);
+    window.MarketingHandoffComposer.setProduction?.(S.prod,S.prodErr,S.listSite);
+    const details=el("pr-original-details");
+    if(details && details.dataset.category!==S.listCategory){details.open=S.listCategory!=="pr";details.dataset.category=S.listCategory;}
     const articleKind = S.listCategory === "news" ? "お知らせ" : S.listCategory === "column" ? "エイトコラム" : null;
     el("siteArticleActions").replaceChildren();
     if(articleKind){

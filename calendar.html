@@ -397,6 +397,7 @@
 .cal-switch[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="/css/calendar-task-scopes.css?v=20261204dash">
+<link rel="stylesheet" href="/css/work-task-list.css?v=worklist1">
 </head>
 <body class="gw-member-ui">
 <div class="wrap cal-wrap" id="wrap">
@@ -436,6 +437,8 @@
       <div class="oc-head"><b id="oc-month-heading">業務カレンダー</b><button type="button" class="btn btn-secondary btn-sm" id="cal-batch-open" onclick="openBatch(selected)">予定を一括登録</button></div>
       <div id="cal-grid" class="cal-scroll" aria-label="業務カレンダー"></div>
     </section>
+    <section id="calendar-workdesk" class="wt-desk" aria-label="タスク管理"></section>
+    <details class="wt-advanced" id="calendar-advanced"><summary>指示の受諾・従来のタスク操作</summary>
     <section id="calendar-tasks" class="cal-rail-card">
       <div class="task-scope-bar">
         <h2>タスクリスト</h2>
@@ -467,10 +470,11 @@
         <button type="button" class="btn btn-secondary btn-sm" data-member-more hidden>続きを表示</button>
       </div>
     </section>
+    </details>
     </div>
     <aside class="cal-rail" aria-label="自分の業務">
-      <details class="cal-rail-card" open><summary>仕事の受け渡し</summary><div id="handoff-rows"></div></details>
-      <details class="cal-rail-card" id="work-people"><summary>仕事を依頼する相手</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
+      <details class="cal-rail-card" id="calendar-formal"><summary>正式な引継ぎ</summary><div id="handoff-rows"></div></details>
+      <details class="cal-rail-card" id="work-people"><summary>正式な引継ぎ先</summary><label>氏名・部署で検索 <input id="person-query" type="search"></label><div id="person-rows"></div></details>
       <p id="handoff-status" role="status"></p>
       <section class="cal-rail-card">
         <h2>今日の業務</h2>
@@ -592,14 +596,15 @@
 </div>
 <script src="/js/api-client.js?v=20261114portal2"></script>
 <script src="/js/layout-marketing.js"></script>
-<script src="/js/calendar-team-board.js?v=20261203members"></script>
+<script src="/js/calendar-team-board.js?v=worklist1"></script>
 <script data-calendar-preferences>
   function initCalendarPreferences(employeeId){
     try{CalendarTeamBoard.usePreferences(employeeId,window.localStorage);}catch{}
   }
 </script>
 <script src="/js/calendar-task-scopes.js?v=20261204dash"></script>
-<script src="/js/calendar-handoffs.js?v=20261204dash"></script>
+<script src="/js/work-task-list.js?v=worklist1"></script>
+<script src="/js/calendar-handoffs.js?v=worklist1"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -906,8 +911,10 @@
   }
 
   function startAssignment(date,person,slot){
-    if(person===myEmployeeId){scope="mine";selected=date;current=localDate(date);load().then(()=>openForm(null,slot==="pm"?13:slot==="evening"?18:9));return;}
-    handoffs.open({mode:"request",person,day:date,hour:slot==="pm"?13:slot==="evening"?18:9});
+    const clock=slot==="pm"?"13":"18";const hour=slot==="am"||!slot?"09":clock;
+    const preset={start:date+"T"+hour+":00",end:date+"T"+hour+":10"};
+    if(isHomeEmbed&&parent!==window)parent.postMessage({type:"gw-new-work",owner:person,slot:preset},location.origin);
+    else calendarDesk?.focus(person,preset);
   }
   function openTeamCell(s,p,eventId,slot){if(slot){startAssignment(s,p,slot);return;}selected=s;openDayDrawer(s,p,eventId);renderDayEvents();}
   const memoLinks=document.createElement("div");
@@ -1467,13 +1474,16 @@
       selected=requestedDate;
     }
   }
+  let calendarDesk=null;
   const handoffs=CalendarHandoffs.mount({el,esc,api:API,taskScopes,at,jstDay,hm,pad,
     reviewTaskLink:id=>'<a href="/tasks.html#task-'+encodeURIComponent(id)+'">依頼を確認</a>',
     mine:()=>myEmployeeId,day:()=>selected,ownEvents:()=>scope==="mine"?events:[],
-    closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();},
+    closeEdit:()=>closeForm(),reload:async()=>{await Promise.all([load(),loadRail(),calendarDesk?.refresh()]);notifyHomeSchedule();},
     embed:isHomeEmbed});
   if(isHomeEmbed)window.addEventListener("message",event=>{
-    if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==="gw-task-list-changed")load();
+    if(event.origin!==location.origin||event.source!==window.parent)return;
+    if(event.data?.type==="gw-task-list-changed")load();
+    if(event.data?.type==="gw-work-open-week"){scope="mine";view="week";current=localDate(todayKey());selected=todayKey();load();}
   });
   // 初回データ取得より先に、ホーム指定の「全員・週」をボタンへ反映する。
   header();
@@ -1481,6 +1491,8 @@
     if(!ctx)return;
     myEmployeeId=ctx.me?.gw?.employee?.id||ctx.gw?.employee?.id||ctx.employee?.id||null;
     window.initCalendarPreferences?.(myEmployeeId);
+    if(!isHomeEmbed)calendarDesk=window.GWWorkTasks?.mount(el("calendar-workdesk"),{api:API,me:myEmployeeId,
+      formal:id=>handoffs.open({mode:"request",id}),onChange:async()=>{await Promise.all([load(),loadRail()]);notifyHomeSchedule();}});
     load();loadRail();
   });
 

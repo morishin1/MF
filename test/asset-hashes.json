@@ -292,16 +292,16 @@
       "hash": "173e3231ad0c6bf8"
     },
     "js/calendar-team-board.js": {
-      "version": "20261203members",
-      "hash": "cb90247507b1368b"
+      "version": "worklist1",
+      "hash": "208d3f5c780ec5f2"
     },
     "js/company-phones.js": {
       "version": "20261203contracts",
       "hash": "e13233c439af45f4"
     },
     "js/calendar-handoffs.js": {
-      "version": "20261204dash",
-      "hash": "84619a333f39cf1a"
+      "version": "worklist1",
+      "hash": "b14d9ae573616e4e"
     },
     "js/marketing-word-import.js": {
       "version": "20261203md1",
@@ -312,12 +312,12 @@
       "hash": "391d49c74bb63d74"
     },
     "js/marketing-handoff-composer.js": {
-      "version": "20261203md1",
-      "hash": "4d1c0fd7aa5942dc"
+      "version": "20261204story1",
+      "hash": "da774b8a2fda82d8"
     },
     "js/marketing-pr-list.js": {
-      "version": "20261203md1",
-      "hash": "c7a38175ea35ee9a"
+      "version": "20261204story1",
+      "hash": "85c0579b7ac9ef33"
     },
     "js/marketing-manual-share.js": {
       "version": "20261203md1",
@@ -334,6 +334,14 @@
     "css/calendar-task-scopes.css": {
       "version": "20261204dash",
       "hash": "7b572f53e22c8a25"
+    },
+    "js/work-task-list.js": {
+      "version": "worklist1",
+      "hash": "4c11e4012c3b21ed"
+    },
+    "css/work-task-list.css": {
+      "version": "worklist1",
+      "hash": "5879f758d20d9022"
     }
   }
 }

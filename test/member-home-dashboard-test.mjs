@@ -16,7 +16,7 @@ assert(home.includes('href="calendar.html"'),"新しい月間カレンダーへ�
 assert(home.includes('member-next-link').toString() && home.includes('"calendar.html?date="'),"翌営業日へ直接予定登録");
 assert(home.includes('loadFocus().then(() => loadMemberSchedule())'),"祝日を含む翌営業日を取得してから表示");
 assert(home.includes('focusData?.tomorrowDate||msNextWorkday(today)'),"翌営業日を既存の業務ロジックと合わせる");
-assert(home.includes("API.schedule(from,to)"),"本人予定の既存APIだけを使う");
+assert(home.includes('API.api("/api/schedule?"+new URLSearchParams({from,to,work:"1"}))'),"本人予定の既存APIだけを使う");
 assert(home.includes('e.source==="self"&&e.category!=="private"'),"業務予定だけを表示する");
 assert(home.includes("msRender(\"member-today-events\""),"今日の予定描画");
 assert(home.includes("msRender(\"member-next-events\""),"翌営業日予定描画");

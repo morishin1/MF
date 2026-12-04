@@ -13,6 +13,8 @@ let html = read("calendar.html");
 // This downloadable demo keeps personal calendar preferences in memory only.
 html = html.replace(/<script data-calendar-preferences>[\s\S]*?<\/script>/, "");
 html = html.replace(/<link[^>]*>/g, "");
+// This isolated calendar-event review does not connect to the employee task list.
+html = html.replace(/<script src="\/js\/work-task-list\.js[^"]*"><\/script>/, "");
 html = html.replace("<title>カレンダー｜エイト</title>", "<title>カレンダー予定の複製｜確認用プレビュー</title>");
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 const styles = ["css/app.css", "css/layout.css", "css/member-design.css", "css/calendar-task-scopes.css"].map(read).join("\n");

@@ -7,7 +7,7 @@ const code=read('js/marketing-pr-list.js'),page=read('marketing/index.html'),css
 const ctx={window:{}};vm.runInNewContext(code,ctx);const M=ctx.window.MarketingPRList;
 let checks=0;const check=(v,label)=>{assert.ok(v,label);checks++;};
 const state=q=>M.fromUrl(new URLSearchParams(q));
-check(state('').step==='dashboard','default dashboard');
+check(state('').step==='list'&&state('').category==='pr','default PR list');
 check(state('tab=production&biz=mugen').step==='list'&&state('tab=production&biz=mugen').site==='mugen','legacy production business link');
 check(state('tab=work&biz=space').step==='pr'&&state('tab=work&biz=space').tab==='work','legacy inquiry link');
 check(state('step=pr&tab=production').step==='pr','explicit creation link still creates');
@@ -15,7 +15,7 @@ check(state('step=list&biz=mugen').site==='','new list must not inherit unrelate
 check(state('step=list&biz=mugen&prSite=').site==='','all-sites survives reload with dashboard filter');
 check(state('step=list&prSite=space&prPage=3').site==='space'&&state('step=list&prSite=space&prPage=3').page===3,'independent site and page deep-link');
 for(const bad of ['-1','0','1.5','NaN','Infinity','9007199254740992'])check(state('prPage='+bad).page===1,'invalid page '+bad);
-check(state('step=unknown&prSite=machi&biz=unknown').site===''&&state('step=unknown').step==='dashboard','unknown routes and unsupported site fail safe');
+check(state('step=unknown&prSite=machi&biz=unknown').site===''&&state('step=unknown').step==='list','unknown routes and unsupported site fail safe');
 const prod={sources:[{key:'site_news',biz:'site',state:'ok'},{key:'plan',biz:null,state:'ok'},{key:'mugen_contents',biz:'mugen',state:'not_connected'},{key:'space_articles',biz:'space',state:'forbidden'},{key:'ec_sns',biz:'ec',state:'not_ready'}],items:[...Array.from({length:45},(_,i)=>({origin:'site_news',biz:'site',key:'news:'+i})),{origin:'plan',biz:'mugen',key:'plan:1'},{origin:'mugen_contents',biz:'mugen',key:'unavailable:1'}]};
 check(M.items(prod,'site').length===45,'corporate source only');
 check(M.items(prod,'mugen').length===1,'manual plan allowed but unavailable original excluded');
@@ -34,7 +34,7 @@ check(M.items(prod,'site').map(x=>x.key).join()===rows.map(x=>x.key).join(),'sou
 check(M.sites.map(x=>x[0]).join(',')===',site,mugen,space,ec','only verified biz sites');
 check(M.steps.join(',')==='dashboard,pr,lp,distribution,list,analytics','six primary tab order');
 check(!/\bfetch\(|API\.|localStorage|sessionStorage|service_role/.test(code),'helper never reads or writes services');
-check(page.indexOf('id="mkt-tab-distribution"')<page.indexOf('id="mkt-tab-list"')&&page.indexOf('id="mkt-tab-list"')<page.indexOf('id="mkt-tab-analytics"'),'list primary between distribution and analytics');
+check(page.indexOf('id="mkt-tab-list"')<page.indexOf('id="mkt-tab-lp"')&&page.indexOf('id="mkt-tab-lp"')<page.indexOf('id="mkt-tab-analytics"'),'three visible primary tabs: list, lp, analytics');
 const list=page.slice(page.indexOf('id="mkt-panel-list"'),page.indexOf('id="mkt-panel-analytics"'));
 const create=page.slice(page.indexOf('id="mkt-panel-pr"'),page.indexOf('<div id="mk-modal-root"'));
 check(list.includes('id="prodList"')&&!create.includes('id="prodList"'),'list removed from composer panel');

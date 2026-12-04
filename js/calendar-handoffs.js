@@ -55,7 +55,7 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     buttons.push(button(bounds(t).start?"日時を変更":"日時を設定","plan",t.id));
     if(bounds(t).start)buttons.push(button("日時を外す","box",t.id));
     if(transferable(t)){
-      buttons.push(button("振り分ける","request",t.id));
+      buttons.push(button("正式な引継ぎ","request",t.id));
       if(previous(t.id))buttons.push(button("前の依頼者へ返却","return",t.id));
     }
     return '<span class="work-actions">'+buttons.join("")+'</span>';
@@ -162,7 +162,7 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
     const members=el("assign-person");members.replaceChildren(new Option("選択してください",""));
     for(const p of people)members.add(new Option(p.display_name+(p.department?"（"+p.department+"）":""),p.id));
     members.value=person||"";members.disabled=mode==="return";members.required=asking;
-    el("assign-heading").textContent=({request:"タスクを振り分ける",return:"前の依頼者に返却を依頼",plan:"自分の予定に入れる",counter:"希望日時を提案",decline:"今回は辞退する",cancel:"依頼を取り消す"})[mode];
+    el("assign-heading").textContent=({request:"正式な引継ぎを依頼",return:"前の依頼者に返却を依頼",plan:"自分の予定に入れる",counter:"希望日時を提案",decline:"今回は辞退する",cancel:"依頼を取り消す"})[mode];
     el("assign-submit").textContent=({plan:"予定を保存",counter:"変更を提案",decline:"辞退する",cancel:"取り消す"})[mode]||"依頼を送る";
     for(const [field,shown] of Object.entries({source:asking,title:asking,person:asking,due:asking,unscheduled:asking||mode==="counter",note:mode!=="plan",consent:asking}))
       el("assign-"+field+"-label").hidden=!shown;

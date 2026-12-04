@@ -44,7 +44,8 @@ try{
       return reply({});
     });
     await page.goto(BASE+"/"+path);
-    const root=page.locator(path==="home.html"?"#home-tasks":"#calendar-tasks");
+    await page.locator(path==="home.html"?"#advanced-tasks > summary":"#calendar-advanced > summary").click();
+    const root=page.locator(path==="home.html"?"#home-task-details":"#calendar-tasks");
     const dlg=root.locator(".task-list-editor"),bar=root.locator(".task-list-tools");
     const open=async title=>{
       const name=root.getByRole("button",{name:title,exact:true});
