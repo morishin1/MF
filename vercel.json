@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": null,
-  "installCommand": null,
+  "buildCommand": "node scripts/build-worklist-review.mjs",
+  "installCommand": "npm ci --include=dev --no-audit --no-fund",
   "outputDirectory": ".",
   "trailingSlash": false,
   "functions": {
@@ -45,8 +45,12 @@
     "api/cron/sales-company-classify.js": {
       "maxDuration": 60
     },
-    "api/cron/slack-work.js": { "maxDuration": 60 },
-    "api/tasks/worklist.js": { "maxDuration": 60 },
+    "api/cron/slack-work.js": {
+      "maxDuration": 60
+    },
+    "api/tasks/worklist.js": {
+      "maxDuration": 60
+    },
     "api/cron/hr-intake.js": {
       "maxDuration": 60
     },
@@ -306,7 +310,10 @@
     }
   ],
   "crons": [
-    { "path": "/api/cron/slack-work", "schedule": "17 * * * *" },
+    {
+      "path": "/api/cron/slack-work",
+      "schedule": "17 * * * *"
+    },
     {
       "path": "/api/cron/escalate",
       "schedule": "0 0 * * *"
