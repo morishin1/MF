@@ -19,3 +19,9 @@ const data=new Uint8Array(await blob.arrayBuffer());const view=new DataView(data
 assert.equal(view.getUint32(0,true),0x04034b50);assert.equal(view.getUint32(data.length-22,true),0x06054b50);
 const txt=new TextDecoder().decode(data);assert.ok(txt.includes("word/document.xml")&&txt.includes("本文 &lt;テスト&gt;")&&txt.includes("日本語 &amp; タイトル"));
 console.log("Simple PR list model and DOCX package checks passed");
+
+const owner={...model,fileFirst:true,teamScope:"owner",teamItems:[{id:"t",title:"社内の別担当PR",status:"draft",date:null,planned:null,archived:false,updatedAt:"2026-12-05"},{id:"u",title:"非表示の別担当PR",status:"draft",archived:true}]};
+const team=m.rows(owner,false,"別担当");assert.equal(team.length,1);assert.equal(team[0].team,true);assert.equal(team[0].item,undefined);assert.equal(team[0].status,"下書き");
+assert.ok(m.rows(owner,true,"別担当").some(r=>r.key==="u"));
+assert.equal(m.rows({...owner,teamScope:""},false,"別担当").length,0);
+assert.equal(m.rows({...owner,ready:false},false,"別担当").length,0);

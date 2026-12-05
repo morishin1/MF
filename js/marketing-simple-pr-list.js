@@ -13,8 +13,9 @@ function rows(model,archived,search){
  });
  const ready=new Set((model.production?.sources||[]).filter(x=>x.state==="ok").map(x=>x.key));
  const source=archived||model.fileFirst?[]:(model.production?.items||[]).filter(x=>ready.has(x.origin)&&x.sourceKind==="プレスリリース"&&(!model.site||model.site===x.biz)).map(x=>({key:x.key,title:x.title||"無題",date:null,planned:null,status:x.state?.key==="published"?"サイト公開済":x.state?.label||"未確認",source:x,updated:x.updatedAt||""}));
+ const team=model.ready&&model.fileFirst&&model.teamScope==="owner"?(model.teamItems||[]).filter(i=>!!i.id&&i.archived===archived).map(i=>({key:i.id,team:true,title:i.title||"無題",date:dateOk(i.date)?i.date:null,planned:dateOk(i.planned)?i.planned:null,status:dateOk(i.date)?"配信済":dateOk(i.planned)?"配信予定":"下書き",registered:i.status==="registered",updated:i.updatedAt||""})):[];
  const term=String(search||"").normalize("NFKC").toLowerCase().trim();
- return [...own,...source].filter(r=>r.title.normalize("NFKC").toLowerCase().includes(term)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.planned||"").localeCompare(String(a.planned||""))||String(b.updated).localeCompare(String(a.updated))||a.title.localeCompare(b.title,"ja"));
+ return [...own,...team,...source].filter(r=>r.title.normalize("NFKC").toLowerCase().includes(term)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.planned||"").localeCompare(String(a.planned||""))||String(b.updated).localeCompare(String(a.updated))||a.title.localeCompare(b.title,"ja"));
 }
 function lpFor(item,items){
  return items.filter(lp=>lp.pr===item.id).sort((a,b)=>Number(Boolean(b.url))-Number(Boolean(a.url))||String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
@@ -63,6 +64,8 @@ function mount(root,actions){
   const visible=rr.slice((page-1)*20,page*20), own=rr.filter(r=>r.item);
   const validIds=new Set(own.map(r=>r.key));for(const id of selected)if(!validIds.has(id))selected.delete(id);
   const disabled=pending||model.busy||model.dirty||model.readOnly||!model.ready;
+  if(model.teamScope==="failed")root.append(h("p","mk-note","社内の他の原稿を取得できませんでした。再読込してください。"));
+  if(model.teamMore)root.append(h("p","mk-note","他の作成者の最新200件を表示しています。"));
   root.append(h("p","mk-note",(!model.checked?"社内PR原稿を取得中":!model.ready?"社内PR原稿は取得できません":rr.length+"件（取得範囲内）")+"　"+(model.lpStatus==="failed"?"LP取得失敗：未登録とは限りません。":model.lpStatus==="loading"?"関連LPを確認中。":"")));
   if(!model.fileFirst&&!archived&&(model.productionError||!model.production||!(model.production.sources||[]).some(x=>x.key==="site_news"&&x.state==="ok")))root.append(h("p","mk-note","サイト原本は未取得または閲覧権限外です。"));
   if(model.dirty)root.append(h("p","mk-note","編集中の原稿を保存すると別のPRを開いたり一括変更できます。"));
@@ -114,6 +117,13 @@ function mount(root,actions){
      else if(!disabled)w.append(icon("Wordをアップロード","W",null,()=>actions.upload(r.item,links),false,true));
      else w.append(icon("Word未登録","W",null,null,true,true));
      if(model.fileFirst&&!archived&&!disabled)t.append(button("ファイル管理",()=>actions.upload(r.item,links),false,"spr-file-action"));
+    }else if(r.team){
+     t.append(h("span","spr-title-button",r.title));
+     t.append(h("small","spr-muted","他の作成者・閲覧用"));
+     if(r.registered&&!r.date&&!r.planned)t.append(h("small","spr-muted","社内本登録済"));
+     d.textContent=r.date?r.date.replaceAll("-","/"):r.planned?r.planned.replaceAll("-","/")+"（予定）":"未配信";
+     l.append(icon("関連LPは作成者が確認できます","language",null,null,true));
+     w.append(icon("原稿・Wordは作成者が確認できます","W",null,null,true,true));
     }else{
      const src=r.source;const href=typeof src.originalUrl==="string"&&src.originalUrl.startsWith("/admin-site-news.html")?src.originalUrl:safeUrl(src.publicUrl);
      if(href){const a=h("a","spr-title-button",r.title);a.href=href;a.target="_blank";a.rel="noopener noreferrer";t.append(a);}else t.append(h("span","",r.title));
@@ -125,7 +135,7 @@ function mount(root,actions){
    table.append(tbody);wrap.append(table);root.append(wrap);
   }
   if(pages>1){const nav=h("nav","mkt-list-pagination");nav.append(button("前へ",()=>{page--;draw();},page===1),h("span","",page+" / "+pages+"ページ"),button("次へ",()=>{page++;draw();},page===pages));root.append(nav);}
-  root.append(h("p","mk-note",model.fileFirst?"本人の最新40件。未配信は配信日を記録するまで表示を変えません。":"社内PRは本人の取得範囲（最新40件）。サイト掲載日とPR TIMES配信日は別です。Wordは保存本文から生成します。"));
+  root.append(h("p","mk-note",model.fileFirst?(model.teamScope==="owner"?"社内PR（本人の最新40件・他の作成者の最新200件）。他の作成者の原稿は一覧のみ閲覧できます。":"本人の最新40件。未配信は配信日を記録するまで表示を変えません。"):"社内PRは本人の取得範囲（最新40件）。サイト掲載日とPR TIMES配信日は別です。Wordは保存本文から生成します。"));
   if(focused)search.focus();
  }
  return {render};

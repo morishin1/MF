@@ -19,7 +19,7 @@ const mem=createMemDb({schema:{gw_marketing_pr_drafts:{
 const sb=mem.admin();
 mock.module(at("lib/auth.js"),{namedExports:{requireUser:async(req)=>req.headers?.deny?null:{id:who.id}}});
 mock.module(at("lib/gw.js"),{namedExports:{
-  gwContext:async()=>({tenantId:who.tenant,roles:[],employee:{id:"a",status:"active"}}),
+  gwContext:async()=>({tenantId:who.tenant,roles:who.roles||[],employee:{id:"a",status:"active"}}),
   accessOf:()=>({marketing:who.marketing})
 }});
 mock.module(at("lib/supabase.js"),{namedExports:{admin:()=>sb}});
@@ -162,3 +162,22 @@ process.env.VERCEL_ENV="preview";
 assert.equal((await invoke("GET")).body.canSave,false);
 assert.equal((await invoke("POST",{action:"save",payload:sample})).statusCode,403);
 delete process.env.VERCEL_ENV;
+
+await check("owner receives only same-tenant other-author dashboard metadata, not original or attachments",async()=>{
+ const prior=who;
+ try{
+  who={id:U2,tenant:T1,marketing:true};
+  const r=await invoke("POST",{action:"save",payload:{...sample,draft:{...sample.draft,title:"他の担当者のPR",summary:"SECRET_TEAM_BODY"},body_override:"SECRET_BODY"}});
+  assert.equal(r.statusCode,200);const otherId=r.body.item.id;
+  who={id:U2,tenant:T2,marketing:true};const foreign=await invoke("POST",{action:"save",payload:{...sample,draft:{...sample.draft,title:"FOREIGN_TENANT"}}});assert.equal(foreign.statusCode,200);
+  who={id:U1,tenant:T1,marketing:true,roles:["owner"]};
+  const list=await invoke("GET");assert.equal(list.statusCode,200);assert.equal(list.body.teamScope,"owner");
+  const row=list.body.teamItems.find(x=>x.id===otherId);assert.equal(row.title,"他の担当者のPR");
+  assert.equal(row.status,"draft");assert.equal(row.archived,false);
+  assert.ok(!JSON.stringify(list.body.teamItems).includes("SECRET")&&!JSON.stringify(list.body.teamItems).includes("FOREIGN_TENANT"));
+  assert.equal(row.payload,undefined);assert.equal(row.created_by,undefined);
+  assert.equal((await invoke("GET",null,"/api/marketing/pr-drafts?id="+otherId)).statusCode,404);
+  assert.equal((await invoke("POST",{action:"list_metadata",id:otherId,version:1,archived:true})).statusCode,409);
+  who.roles=[];const member=await invoke("GET");assert.equal(member.body.teamItems,undefined);
+ }finally{who=prior;}
+});
