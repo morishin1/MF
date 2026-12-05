@@ -89,4 +89,13 @@ globalThis.fetch=async()=>new Response("fixture outage",{status:503});assert.equ
 globalThis.fetch=async()=>new Response(null,{status:404,headers:{"x-gw-lp-site":"corp"}});assert.equal(await act("verify"),200);assert.equal(row.state,"stopped");
 assert.equal((await pv()).statusCode,409);
 assert.equal(await act("archive"),200);assert.equal(row.state,"archived");assert.equal(await act("save",{draft}),409);
+// A locally uploaded HTML draft cannot be served or published by the legacy adapter.
+const uploadedId="00000000-0000-4000-8000-000000000010";
+db.rows.gw_marketing_lps.push({id:uploadedId,pr_id:prId,tenant_id:tenant,created_by:owner,site_id:"corp",slug:"upload-example",state:"draft",version:1,draft_version:1,published_at:null,draft:{title:"HTML upload",upload:{id:uploadedId,name:"demo.html",size:40,sha256:"a".repeat(64),warnings:[]}}});
+const htmlGet=await invoke(handler,"/api/marketing/lps?"+new URLSearchParams({pr:prId,id:uploadedId}));
+assert.equal(htmlGet.statusCode,200);const htmlState=JSON.parse(htmlGet.text);
+assert.equal(htmlState.item.uploaded,true);assert.equal(htmlState.canPublish,false);
+assert.equal((await invoke(handler,"/api/marketing/lps",{action:"publish",pr:prId,id:uploadedId,version:1,site:"corp",slug:"upload-example",confirmed:true})).statusCode,403);
+assert.equal((await invoke(pub,"/api/marketing/lp-public?site=corp&slug=upload-example")).statusCode,404);
+assert.equal((await invoke(handler,"/api/marketing/lps",{action:"save",pr:prId,id:uploadedId,version:1,site:"corp",slug:"upload-example",draft})).statusCode,409);
 console.log("LP API: author/tenant checks, approval, preview isolation, verified URL, failed verification, version conflict, republish and stop passed");

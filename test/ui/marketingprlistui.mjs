@@ -25,6 +25,8 @@ try{
   await title.fill('保存しない入力途中のPR');
   await page.getByRole('tab',{name:'2. 発表内容'}).click();
   await page.locator('#mkt-tab-list').click();
+  check(!(await page.locator('#pr-original-details').evaluate(e=>e.open)),'legacy details collapsed by default '+width);
+  await page.locator('#pr-original-details > summary').click();
   check(await page.locator('#prodList .mk-item').count()===20,'page bounded to20 '+width);
   check(await page.locator('#pr-site-all').getAttribute('aria-selected')==='true','dashboard business does not leak into list '+width);
   check(!(await page.locator('#marketing-handoff-pr-composer').isVisible()),'composer not in list '+width);
@@ -60,7 +62,7 @@ try{
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document horizontal overflow '+width);
   await page.locator('#mkt-tab-list').click();await page.locator('#pr-site-all').click();
   await page.locator('#content-type-column').click();
-  check(await page.locator('#prodList .mk-item').count()===20&&!(await page.locator('#savedPrList').isVisible()),'column list separated '+width);
+  check(await page.locator('#prodList .mk-item').count()===20&&await page.locator('#savedPrList').isVisible(),'legacy column list does not hide file dashboard '+width);
   await page.locator('#content-type-pr').click();
   check(await page.locator('#prodList .mk-item').count()===0&&await page.locator('#savedPrList').isVisible(),'PR list separated '+width);
   await page.goBack();check(await page.locator('#content-type-column').getAttribute('aria-selected')==='true','Back restores category '+width);

@@ -7,6 +7,7 @@ import {fetchLpPageviews} from "../../lib/ga4.js";
 import {UUID,LP_TABLE,sanitizeLP,publishable,publicConfig} from "../../lib/marketing-lp.js";
 import {sites,validSlug,plannedUrl} from "../../js/marketing-lp-sites.js";
 
+
 const META="id,pr_id,site_id,slug,is_default,version,draft_version,state,published_at,published_version,verified_at,updated_at";
 const FIELDS=META+",draft";
 const conflict={error:"conflict",hint:"保存内容またはURLが競合しています。再読込して別のページ名を選んでください。"};
@@ -14,7 +15,7 @@ function shape(row,tenant){
  if(!row)return null;
  const config=publicConfig(row.site_id);
  return {id:row.id,pr:row.pr_id,site:row.site_id,slug:row.slug,title:row.title||row.draft?.title,version:row.version,
-  state:row.state,draft:row.draft,updatedAt:row.updated_at,publishedAt:row.published_at,publishedVersion:row.published_version,
+  state:row.state,draft:row.draft,uploaded:!!(row.upload||row.draft?.upload),upload:row.upload||row.draft?.upload||null,updatedAt:row.updated_at,publishedAt:row.published_at,publishedVersion:row.published_version,
   hasChanges:!!row.published_at&&row.published_version!==row.draft_version,
   url:row.state==="live"&&row.verified_at&&config?.tenant===tenant?plannedUrl(row.site_id,row.slug):null};
 }
@@ -24,6 +25,7 @@ export async function verifyRoute(row,read=fetch){
  try{
   const response=await read(url,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6500)});
   if(response.headers.get("x-gw-lp-site")!==row.site_id)return false;
+
   if(stopping)return [404,410].includes(response.status);
   if(response.status!==200||!response.headers.get("content-type")?.includes("text/html"))return false;
   const text=await response.text();
@@ -52,7 +54,7 @@ export default async function handler(req,res){
  if(get&&q.has("prIds")){
  const ids=[...new Set(q.get("prIds").split(","))];
  if(!ids.length||ids.length>40||ids.some(id=>!UUID.test(id)))return json(res,400,{error:"invalid_reference"});
- const {data,error}=await owned(sb.from(LP_TABLE).select(META+",title:draft->>title")).in("pr_id",ids).neq("state","archived").order("updated_at",{ascending:false}).limit(501);
+ const {data,error}=await owned(sb.from(LP_TABLE).select(META+",title:draft->>title,upload:draft->upload")).in("pr_id",ids).neq("state","archived").order("updated_at",{ascending:false}).limit(501);
  if(error)return fail(error);
  if(data.length>500)return json(res,409,{error:"list_limit",hint:"関連LPが多いためLP管理で確認してください。"});
  return json(res,200,{items:data.map(row=>shape(row,ctx.tenantId)),scope:"own"});
@@ -60,7 +62,7 @@ export default async function handler(req,res){
  if(get&&q.get("list")==="1"){
   const page=Number(q.get("page")||0);
   if(!Number.isSafeInteger(page)||page<0||page>10000)return json(res,400,{error:"invalid_page"});
-  let query=owned(sb.from(LP_TABLE).select(META+",title:draft->>title")).neq("state","archived");
+  let query=owned(sb.from(LP_TABLE).select(META+",title:draft->>title,upload:draft->upload")).neq("state","archived");
   const site=q.get("site"),state=q.get("state"),search=q.get("search")?.trim();
   if(site&&Object.hasOwn(sites,site))query=query.eq("site_id",site);
   if(state){
@@ -92,8 +94,10 @@ export default async function handler(req,res){
  const site=old?.site_id||requestedSite,config=publicConfig(site);
  const role=ctx.isAdmin||(ctx.roles||[]).includes("owner");
  const connected=config?.tenant===ctx.tenantId;
+ const uploaded=Boolean(old?.draft?.upload);
  const sourceApproved=pr.status==="registered"||pr.production?.outputs==="lp";
- const canPublish=Boolean(production&&role&&connected&&sourceApproved);
+ // Uploaded HTML remains internal until the public adapter is implemented and tested.
+ const canPublish=Boolean(production&&role&&connected&&sourceApproved&&!uploaded);
  if(get&&q.get("metric")==="pageviews"){
   if(!role)return json(res,403,{error:"forbidden"});
   if(!lpId||!old||!connected||old.state!=="live"||!old.verified_at)return json(res,409,{error:"no_verified_url"});
@@ -104,7 +108,7 @@ export default async function handler(req,res){
   return json(res,200,await fetchLpPageviews(project.data?.ga4_property_id,url));
  }
  const reply=row=>json(res,200,{ready:true,canSave:production,canPublish,canUnpublish:production&&role,item:shape(row,ctx.tenantId),
-  reason:!production?"確認環境は読み取り専用です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":null});
+  reason:!production?"確認環境は読み取り専用です。":uploaded?"HTMLの保存・社内プレビューが利用できます。一般公開の経路は準備中です。":!connected?"公開先は準備中です。下書き保存できます。":!role?"一般公開は原稿本人の管理者・ownerが行えます。":!sourceApproved?"公開前に共通PR原稿を社内本登録してください。":null});
  if(get)return reply(old);
  if(old&&body.action==="save"&&requestId===old.id&&body.version===null&&old.version===1&&old.slug===body.slug&&isDeepStrictEqual(old.draft,sanitizeLP(body.draft,true)))return reply(old);
  if((old&&body.version!==old.version)||(!old&&body.version!==null))return json(res,409,conflict);
@@ -114,6 +118,7 @@ export default async function handler(req,res){
  }
  if(old?.state==="archived")return json(res,409,{error:"archived"});
  if(body.action==="save"){
+  if(old?.draft?.upload)return json(res,409,{error:"uploaded_lp",hint:"HTMLの差し替えはファイル管理から行ってください。"});
   const draft=sanitizeLP(body.draft,true),slug=body.slug;
   if(!draft||!validSlug(slug))return json(res,422,{error:"invalid_payload",hint:"ページ名・文章の長さ・画像・URLを確認してください。"});
   if(old){

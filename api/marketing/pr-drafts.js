@@ -161,7 +161,7 @@ export default async function handler(req,res){
   if(!old.data)return json(res,409,{error:"conflict"});
   const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
-  if(old.data.payload.production?.outputs==="lp"||(old.data.payload.press_record&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null))
+  if((old.data.payload.production?.outputs==="lp"||old.data.payload.press_record)&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null)
      return json(res,400,{error:"invalid_list_metadata"});
   const changed=await owned(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:next},version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
   if(changed.error)return errorOut(changed.error);
@@ -200,6 +200,12 @@ export default async function handler(req,res){
   }
   if(!UUID.test(body.id)||!Number.isSafeInteger(body.version)||body.version<1)
    return json(res,400,{error:"invalid_reference"});
+  // Keep server-owned uploaded assets and manually recorded PR dates during normal draft editing.
+  const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
+  if(prior.error)return errorOut(prior.error);
+  if(!prior.data)return json(res,409,{error:"conflict"});
+  for(const key of ["file_assets","press_record"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
+  if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const {data,error}=await sb.from(TABLE)
    .update({payload,updated_by:user.id,version:body.version+1,updated_at:new Date().toISOString()})
    .eq("tenant_id",ctx.tenantId).eq("created_by",user.id)

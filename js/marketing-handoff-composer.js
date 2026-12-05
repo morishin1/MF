@@ -570,9 +570,15 @@ async function changeListMetadata(items,patch){
 function renderSavedList(){
  if(!savedRoot)return;
  if(window.MarketingSimplePRList){
+  const manager=window.MarketingFileManager;
+  const canUpload=state.apiChecked&&state.ready&&!state.readOnly&&!state.busy&&!state.dirty;
+  const openUpload=(item=null,links=[])=>{if(canUpload)manager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});};
+  for(const id of ["marketing-upload-top","marketing-upload-lp"]){const b=document.getElementById(id);if(b){b.disabled=!canUpload||!manager;b.onclick=()=>openUpload();}}
   simpleList ||= window.MarketingSimplePRList.mount(savedRoot,{
    open:item=>{if(state.busy||state.dirty)return;openSaved(item);onSavedOpen?.();},
    reload:()=>load(),change:changeListMetadata,
+   upload:(item,links)=>{if(state.ready&&!state.readOnly&&!state.busy&&!state.dirty)window.MarketingFileManager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});},
+   word:item=>window.MarketingFileManager?.downloadWord(item),
    format:item=>{
     const d=item.payload.draft;
     const text=item.payload.body_override||(d.story?.word&&Story?Story.wordText(d):"")||R.buildDraft({...d,images:(d.images||[]).map(i=>({path:i.name,caption:i.caption}))});
@@ -580,7 +586,7 @@ function renderSavedList(){
     return [text,...extras].filter(Boolean).join("\n\n");
    }
   });
-  simpleList.render({items:state.items,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite});
+  simpleList.render({items:state.items,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite,fileFirst:!!manager});
   return;
  }
  savedRoot.replaceChildren();
