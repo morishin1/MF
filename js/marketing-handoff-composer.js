@@ -21,7 +21,7 @@ const init=()=>({
  contact_email:"",contact_hours:"",images:[],sections:[]
 });
 const state={tab:0,stage:"edit",draft:init(),bodyOverride:"",id:null,version:null,ready:false,
- readOnly:false,apiChecked:false,items:[],busy:false,savedSignature:null,dirty:false,error:"",notice:"",
+ readOnly:false,apiChecked:false,items:[],teamItems:[],teamScope:"",teamMore:false,busy:false,savedSignature:null,dirty:false,error:"",notice:"",
  editingBody:false,registeredAt:null};
 const defaults=()=>({outputs:"both",site_id:"corp",template:"event",slug:"",cta:""});
 let production=null,requestId=null;
@@ -285,10 +285,10 @@ async function load(){
  let issue=null;
  try{
   const data=await API.api("/api/marketing/pr-drafts");
-  state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=data.items||[];
+  state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=data.items||[];state.teamItems=Array.isArray(data?.teamItems)?data.teamItems:[];state.teamScope=data?.teamScope||"";state.teamMore=data?.teamMore===true;
    refreshLinkedLPs();
  }catch(err){
-  issue=err;state.ready=false;
+  issue=err;state.ready=false;state.teamItems=[];state.teamScope="";state.teamMore=false;
   state.notice=err?.body?.error==="not_ready"?"PR原稿の保存先が未準備です。管理者に確認してください。":"保存先の接続・権限を確認してください。";
  }finally{
   state.apiChecked=true;
@@ -586,7 +586,7 @@ function renderSavedList(){
     return [text,...extras].filter(Boolean).join("\n\n");
    }
   });
-  simpleList.render({items:state.items,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite,fileFirst:!!manager});
+  simpleList.render({items:state.items,teamItems:state.teamItems,teamScope:state.teamScope,teamMore:state.teamMore,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite,fileFirst:!!manager});
   return;
  }
  savedRoot.replaceChildren();

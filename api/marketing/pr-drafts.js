@@ -139,7 +139,23 @@ export default async function handler(req,res){
   }
   const {data,error}=await query.order("updated_at",{ascending:false}).limit(40);
   if(error)return errorOut(error);
-  return json(res,200,{ready:true,canSave,items:(data||[]).map(toPublic)});
+  const items=(data||[]).map(toPublic);
+  // Only the company owner can see other authors' PR list metadata.
+  // Keep original text, file references, editing, and individual reads owner-of-record only.
+  if(!(ctx.roles||[]).includes("owner"))return json(res,200,{ready:true,canSave,items});
+  const team=await sb.from(TABLE).select("id,status,payload,updated_at")
+    .eq("tenant_id",ctx.tenantId).neq("created_by",user.id)
+    .order("updated_at",{ascending:false}).order("id",{ascending:false}).limit(201);
+  if(team.error)return json(res,200,{ready:true,canSave,items,teamScope:"failed",teamItems:[]});
+  const teamItems=(team.data||[]).slice(0,200).map(row=>{
+   const p=row.payload||{},title=p.draft?.title;
+   return {id:row.id,title:typeof title==="string"?title.slice(0,120):"無題",status:row.status,
+    date:validDate(p.press_record?.date)?p.press_record.date:null,
+    planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
+    archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
+    updatedAt:row.updated_at};
+  });
+  return json(res,200,{ready:true,canSave,items,teamScope:"owner",teamItems,teamMore:(team.data||[]).length>200});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
