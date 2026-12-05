@@ -178,6 +178,23 @@ await check("owner receives only same-tenant other-author dashboard metadata, no
   assert.equal(row.payload,undefined);assert.equal(row.created_by,undefined);
   assert.equal((await invoke("GET",null,"/api/marketing/pr-drafts?id="+otherId)).statusCode,404);
   assert.equal((await invoke("POST",{action:"list_metadata",id:otherId,version:1,archived:true})).statusCode,409);
+  const rejected=await invoke("POST",{action:"archive_team",id:otherId,version:1,archived:true,planned_on:"2026-12-09"});assert.equal(rejected.statusCode,400);
+  assert.equal((await invoke("POST",{action:"archive_team",id:foreign.body.item.id,version:1,archived:true})).statusCode,409);
+  const hidden=await invoke("POST",{action:"archive_team",id:otherId,version:row.version,archived:true});
+  assert.equal(hidden.statusCode,200);assert.equal(hidden.body.teamItem.archived,true);assert.equal(hidden.body.item,undefined);assert.ok(!JSON.stringify(hidden.body).includes("SECRET"));
+  assert.equal((await invoke("POST",{action:"archive_team",id:otherId,version:row.version,archived:false})).statusCode,409);
+  const restored=await invoke("POST",{action:"archive_team",id:otherId,version:hidden.body.teamItem.version,archived:false});assert.equal(restored.statusCode,200);assert.equal(restored.body.teamItem.archived,false);
+  assert.equal(mem.rows.gw_marketing_pr_drafts.find(x=>x.id===otherId).payload.body_override,"SECRET_BODY");
   who.roles=[];const member=await invoke("GET");assert.equal(member.body.teamItems,undefined);
+  assert.equal((await invoke("POST",{action:"archive_team",id:otherId,version:restored.body.teamItem.version,archived:true})).statusCode,403);
  }finally{who=prior;}
+});
+
+await check("server-owned Drive reference survives draft save without accepting client replacement",async()=>{
+ const r=await invoke("POST",{action:"save",payload:sample});assert.equal(r.statusCode,200);
+ const source={id:"fixture-file-1234",mime:"application/vnd.google-apps.document",url:"https://docs.google.com/document/d/fixture-file-1234/edit"};
+ const row=mem.rows.gw_marketing_pr_drafts.find(x=>x.id===r.body.item.id);row.payload.drive_source=source;
+ const saved=await invoke("POST",{action:"save",id:row.id,version:r.body.item.version,payload:{...sample,drive_source:{id:"bad"}}});
+ assert.equal(saved.statusCode,200);assert.deepEqual(saved.body.item.payload.drive_source,source);
+ const hidden=await invoke("POST",{action:"list_metadata",id:row.id,version:saved.body.item.version,archived:true});assert.equal(hidden.statusCode,200);assert.deepEqual(hidden.body.item.payload.drive_source,source);
 });

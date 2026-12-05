@@ -557,6 +557,12 @@ async function changeListMetadata(items,patch){
  try{
   for(const item of items){
    try{
+    if(item.team){
+     if(state.teamScope!=="owner"||typeof patch.archived!=="boolean"||Object.hasOwn(patch,"planned_on"))throw Error("操作権限なし");
+     const result=await API.api("/api/marketing/pr-drafts",{method:"POST",body:{action:"archive_team",id:item.id,version:item.version,archived:patch.archived}});
+     if(!result?.teamItem)throw Error("保存結果なし");
+     state.teamItems=state.teamItems.map(x=>x.id===item.id?result.teamItem:x);ok++;continue;
+    }
     const result=await API.api("/api/marketing/pr-drafts",{method:"POST",body:{action:"list_metadata",id:item.id,version:item.version,...patch}});
     if(!result?.item)throw Error("保存結果なし");
     rememberSaved(result.item);
