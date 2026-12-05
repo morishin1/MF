@@ -31,10 +31,9 @@ import {
   lastWorkdayOfWeek, weeklyFilled,
   normalizeMorning, hasMorning, evaluateDaily, CRITERIA, isDone, isSubmittedNippo,
 } from "../../lib/nippo.js";
-import { isConfigured as aiConfigured } from "../../lib/nippo-eval.js";
 import { closeItems, shapeItem } from "../../lib/actions.js";
 import { focusState, progressOf, nippoGate, nextFocusDate } from "../../lib/focus.js";
-import { shape as shapeEval } from "./evaluate.js";
+import { buildShare, shape as shapeEval } from "./evaluate.js";
 
 export default async function handler(req, res) {
   const user = await requireUser(req, res);
@@ -173,7 +172,7 @@ async function read(req, res, user, ctx) {
     recent: rows,
     replies,
     evals,
-    aiConfigured: aiConfigured(),
+    aiConfigured: false,
     thanks: thanks.data || [],
     // 週の振り返り。closingOn がその週の最終勤務日で、
     // その日は振り返りを書かないと日報を出せない
@@ -434,21 +433,12 @@ async function submit(req, res, user, ctx, body) {
   // 「明日やること」は、もう gw_action_items へ写さない。
   // 重要タスクは gw_focus_days/gw_tasks で管理する。
 
-  // AI評価は「待ち」の行を作るだけにして、ここでは走らせない。
-  // 提出のたびに10〜20秒待たせると、日報を出すのが億劫になる。
-  // 画面が提出直後に /api/nippo/evaluate を1回叩いて、結果を受け取る。
-  let aiPending = false;
-  if (aiConfigured()) {
-    const { error } = await sb.from("gw_nippo_ai_evals").insert({
-      nippo_id: nippoId, user_id: user.id, work_date: date, status: "pending",
-    });
-    // 評価の行が作れなくても日報の提出は成功。画面から回し直せる
-    aiPending = !error;
-  }
+  const shared = await buildShare(sb, ctx, { ...row, id: nippoId });
 
   return json(res, 200, {
     ok: true, id: nippoId, dailyFlags: row.daily_flags,
-    ai: { configured: aiConfigured(), pending: aiPending },
+    ai: { configured: false, pending: false },
+    shared,
     actions: { closed },
     tomorrowSeeded,
   });
