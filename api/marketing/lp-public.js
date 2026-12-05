@@ -2,7 +2,6 @@
 import {admin} from "../../lib/supabase.js";
 import {LP_TABLE,routeConfig,publicConfig,publicDocument,publicUrl} from "../../lib/marketing-lp.js";
 import {validSlug} from "../../js/marketing-lp-sites.js";
-import {BUCKET,assetPath,validateAsset,uploadedDocument,uploadedCSP} from "../../lib/marketing-file-assets.js";
 export default async function handler(req,res){
  res.setHeader("Cache-Control","private, no-store, max-age=0");
  res.setHeader("X-Content-Type-Options","nosniff");
@@ -17,20 +16,8 @@ export default async function handler(req,res){
  const config=publicConfig(site);
  if(!config)return reply(404,"ページが見つかりません");
  try{
-  const {data,error}=await admin().from(LP_TABLE).select("published,published_version,tenant_id,created_by,pr_id").eq("tenant_id",config.tenant).eq("site_id",site).eq("slug",slug).not("published_at","is",null).maybeSingle();
+  const {data,error}=await admin().from(LP_TABLE).select("published,published_version").eq("tenant_id",config.tenant).eq("site_id",site).eq("slug",slug).not("published_at","is",null).maybeSingle();
   if(error)return reply(503,"現在ページを表示できません");
-  const upload=validateAsset(data?.published?.upload,"html");
-  if(upload){
-   if(site!=="corp"||upload.warnings.length||q.has("asset"))return reply(404,"ページが見つかりません");
-   const path=assetPath(data.tenant_id,data.created_by,data.pr_id,"html",upload.id);
-   const signed=await admin().storage.from(BUCKET).createSignedUrl(path,180);
-   if(signed.error||!signed.data?.signedUrl)return reply(503,"現在ページを表示できません");
-   const origin=new URL(signed.data.signedUrl).origin;
-   if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(origin))return reply(503,"現在ページを表示できません");
-   res.setHeader("X-GW-LP-Mode","upload");res.setHeader("X-GW-LP-Storage-Origin",origin);
-   res.setHeader("Content-Security-Policy",uploadedCSP(origin));
-   return reply(200,uploadedDocument(data.published.title,upload,signed.data.signedUrl,publicUrl(config,slug),data.published_version),"text/html; charset=utf-8");
-  }
   const imageUrl="https://gw.8grp.co.jp/api/marketing/lp-public?"+new URLSearchParams({site,slug,asset:"image"});
   if(q.get("asset")==="image"){
    const photo=data?.published?.photo;

@@ -24,7 +24,7 @@ try{
  const writes=await page.evaluate(()=>window.__uploads.filter(x=>x[1]));
  assert.equal(writes.map(x=>x[1].action).join(","),"save,prepare,attach");
  assert.equal(writes.at(-1)[1].title,"無限道場テスト");
- assert.ok((await dialog.getByRole("link",{name:"LPの公開設定・確認"}).getAttribute("href")).includes(lpId));
+ assert.ok((await dialog.getByRole("link",{name:"LPを確認"}).getAttribute("href")).includes(lpId));
  await dialog.getByRole("button",{name:"閉じる ×"}).click();
  await ctx.close();
 }finally{await browser.close();}
