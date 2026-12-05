@@ -114,6 +114,15 @@ const toPublic=row=>({
  updatedAt:row.updated_at,registeredAt:row.registered_at,
  payload:row.payload
 });
+// A team list entry contains metadata only, never the draft body or file URLs.
+function teamSummary(row){
+ const p=row.payload||{},title=p.draft?.title;
+ return {id:row.id,version:row.version,title:typeof title==="string"?title.slice(0,120):"無題",status:row.status,
+  date:validDate(p.press_record?.date)?p.press_record.date:null,
+  planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
+  archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
+  driveReference:!!p.drive_source,updatedAt:row.updated_at};
+}
 export default async function handler(req,res){
  const user=await requireUser(req,res);if(!user)return;
  const ctx=await gwContext(user.id);
@@ -143,18 +152,11 @@ export default async function handler(req,res){
   // Only the company owner can see other authors' PR list metadata.
   // Keep original text, file references, editing, and individual reads owner-of-record only.
   if(!(ctx.roles||[]).includes("owner"))return json(res,200,{ready:true,canSave,items});
-  const team=await sb.from(TABLE).select("id,status,payload,updated_at")
+  const team=await sb.from(TABLE).select("id,version,status,payload,updated_at")
     .eq("tenant_id",ctx.tenantId).neq("created_by",user.id)
     .order("updated_at",{ascending:false}).order("id",{ascending:false}).limit(201);
   if(team.error)return json(res,200,{ready:true,canSave,items,teamScope:"failed",teamItems:[]});
-  const teamItems=(team.data||[]).slice(0,200).map(row=>{
-   const p=row.payload||{},title=p.draft?.title;
-   return {id:row.id,title:typeof title==="string"?title.slice(0,120):"無題",status:row.status,
-    date:validDate(p.press_record?.date)?p.press_record.date:null,
-    planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
-    archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
-    updatedAt:row.updated_at};
-  });
+  const teamItems=(team.data||[]).slice(0,200).map(teamSummary);
   return json(res,200,{ready:true,canSave,items,teamScope:"owner",teamItems,teamMore:(team.data||[]).length>200});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
@@ -163,6 +165,22 @@ export default async function handler(req,res){
  if(body?.action==="story_generate"||body?.action==="story_extract"){
   const result=await (await import("../../lib/marketing-story-ai.js")).storyAI(body);
   return json(res,result.status,result.body);
+ }
+ // Owner may hide/restore another author's list entry, but cannot read its contents,
+ // edit its fields, alter permissions, delete files, or change publication status.
+ if(body?.action==="archive_team"){
+  if(!(ctx.roles||[]).includes("owner"))return json(res,403,{error:"forbidden"});
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||typeof body.archived!=="boolean"||
+     Object.keys(body).some(k=>!["action","id","version","archived"].includes(k)))
+    return json(res,400,{error:"invalid_list_metadata"});
+  const scoped=q=>q.eq("tenant_id",ctx.tenantId).neq("created_by",user.id).eq("id",body.id).eq("version",body.version);
+  const old=await scoped(sb.from(TABLE).select("payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  const meta=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
+  const changed=await scoped(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:{...meta,archived:body.archived}},version:body.version+1,updated_by:user.id,updated_at:new Date().toISOString()})).select("id,version,status,payload,updated_at").maybeSingle();
+  if(changed.error)return errorOut(changed.error);
+  return changed.data?json(res,200,{ready:true,teamItem:teamSummary(changed.data)}):json(res,409,{error:"conflict"});
  }
  // List metadata never publishes or deletes a PR/LP.
  if(body?.action==="list_metadata"){
@@ -220,7 +238,7 @@ export default async function handler(req,res){
   const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
   if(prior.error)return errorOut(prior.error);
   if(!prior.data)return json(res,409,{error:"conflict"});
-  for(const key of ["file_assets","press_record"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
+  for(const key of ["file_assets","press_record","drive_source"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
   if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const {data,error}=await sb.from(TABLE)
    .update({payload,updated_by:user.id,version:body.version+1,updated_at:new Date().toISOString()})

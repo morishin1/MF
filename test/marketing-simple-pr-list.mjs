@@ -25,3 +25,10 @@ const team=m.rows(owner,false,"別担当");assert.equal(team.length,1);assert.eq
 assert.ok(m.rows(owner,true,"別担当").some(r=>r.key==="u"));
 assert.equal(m.rows({...owner,teamScope:""},false,"別担当").length,0);
 assert.equal(m.rows({...owner,ready:false},false,"別担当").length,0);
+
+const ref={id:"fixture-doc-12345",mime:"application/vnd.google-apps.document",url:"https://docs.google.com/document/d/fixture-doc-12345/edit"};
+const dr=item("drive-row","原本",{drive_source:ref});
+assert.equal(m.driveSource(dr).type,"docs");
+assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].status,"Drive原稿");
+assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].date,null);
+for(const url of ["https://example.org/document/d/fixture-doc-12345/edit","https://docs.google.com/document/d/other/edit","javascript:alert(1)"])assert.equal(m.driveSource(item("x","bad",{drive_source:{...ref,url}})),null);
