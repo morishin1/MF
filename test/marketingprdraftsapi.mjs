@@ -213,3 +213,25 @@ await check("dashboard edits only metadata, owner tenant boundary, date without 
   who={id:U2,tenant:T1,marketing:true};const own=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);assert.equal(own.body.item.payload.press_record.url,"");
  }finally{who=prior;}
 });
+
+await check("analysis handoff requires actual date and both public URLs; reversible and tenant scoped",async()=>{
+ const prior=who;
+ try{
+  who={id:U2,tenant:T1,marketing:true};const saved=await invoke("POST",{action:"save",payload:sample});assert.equal(saved.statusCode,200);const id=saved.body.item.id;
+  const base={action:"dashboard_metadata",id,version:1,confirmed:true};
+  assert.equal((await invoke("POST",{...base,patch:{analysis:true}})).statusCode,400);
+  const patch={analysis:true,press_date:"2026-11-01",press_url:"https://prtimes.jp/main/html/rd/p/000000001.000000123.html?utm_source=test",lp_url:"https://example.com/lp/ai"};
+  for(const lp_url of ["javascript:alert(1)","https://user:pass@example.com","http://example.com"])assert.equal((await invoke("POST",{...base,patch:{...patch,lp_url}})).statusCode,400);
+  who={id:U1,tenant:T1,marketing:true};assert.equal((await invoke("POST",{...base,patch})).statusCode,409);
+  who.roles=["owner"];who.tenant=T2;assert.equal((await invoke("POST",{...base,patch})).statusCode,409);who.tenant=T1;
+  const moved=await invoke("POST",{...base,patch});assert.equal(moved.statusCode,200);assert.equal(moved.body.teamItem.analysis,true);assert.equal(moved.body.teamItem.lpUrl,patch.lp_url);assert.equal(moved.body.teamItem.payload,undefined);
+  assert.equal(moved.body.teamItem.pressUrl,"https://prtimes.jp/main/html/rd/p/000000001.000000123.html");
+  assert.equal((await invoke("POST",{...base,patch})).statusCode,409);
+  who={id:U2,tenant:T1,marketing:true};
+  const own=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);assert.equal(own.body.item.payload.list_meta.analysis,true);
+  const edited=await invoke("POST",{action:"save",id,version:2,payload:sample});assert.equal(edited.statusCode,200);assert.equal(edited.body.item.payload.list_meta.analysis,true);
+  const returned=await invoke("POST",{...base,version:3,patch:{analysis:false}});assert.equal(returned.statusCode,200);assert.equal(returned.body.item.payload.list_meta.analysis,undefined);assert.equal(returned.body.item.payload.list_meta.lp_url,patch.lp_url);
+  const again=await invoke("POST",{...base,version:4,patch:{analysis:true}});assert.equal(again.statusCode,200);
+  const cleared=await invoke("POST",{...base,version:5,patch:{press_date:null}});assert.equal(cleared.statusCode,200);assert.equal(cleared.body.item.payload.list_meta.analysis,undefined);assert.equal(cleared.body.item.payload.press_record,undefined);
+ }finally{who=prior;}
+});

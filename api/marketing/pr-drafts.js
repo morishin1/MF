@@ -23,12 +23,26 @@ const FIELDS={
 const featureFields=["title","body"];
 const asText=(x,n)=>typeof x==="string"&&x.length<=n?x:null;
 const validDate=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+function publicHttps(value){
+ if(typeof value!=="string"||!value.trim()||value.length>1900||/\s/.test(value))return null;
+ try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&u.hostname?u.href:null;}catch{return null;}
+}
+function pressUrl(value){
+ const href=publicHttps(value);if(!href)return null;
+ const u=new URL(href);return u.origin==="https://prtimes.jp"&&/^\/main\/html\/rd\/p\/[^/?#\s]+$/.test(u.pathname)?u.origin+u.pathname:null;
+}
+function analysisReady(p){
+ const date=p.press_record?.date,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ return validDate(date)&&date<=today&&!!pressUrl(p.press_record?.url)&&!!publicHttps(p.list_meta?.lp_url);
+}
 function listMeta(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  if(raw.planned_on!==undefined&&raw.planned_on!==null&&!validDate(raw.planned_on))return null;
  if(raw.archived!==undefined&&typeof raw.archived!=="boolean")return null;
  if(raw.display_title!==undefined&&(typeof raw.display_title!=="string"||!raw.display_title.trim()||raw.display_title.length>120))return null;
- return {planned_on:raw.planned_on??null,archived:raw.archived===true,...(raw.display_title?{display_title:raw.display_title.trim()}:{})};
+ if(raw.analysis!==undefined&&typeof raw.analysis!=="boolean")return null;
+ if(raw.lp_url!==undefined&&(typeof raw.lp_url!=="string"||raw.lp_url&&!publicHttps(raw.lp_url)))return null;
+ return {planned_on:raw.planned_on??null,archived:raw.archived===true,...(raw.display_title?{display_title:raw.display_title.trim()}:{}),...(raw.analysis===true?{analysis:true}:{}),...(raw.lp_url?{lp_url:publicHttps(raw.lp_url)}:{})};
 }
 function sanitize(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
@@ -78,7 +92,7 @@ function sanitize(raw){
   bodies[name]=value;
  }
  const clean={draft:d,body_override:override,media:bodies};
- if(raw.list_meta!==undefined){clean.list_meta=listMeta(raw.list_meta);if(!clean.list_meta)return null;}
+ if(raw.list_meta!==undefined){clean.list_meta=listMeta(raw.list_meta);if(!clean.list_meta)return null;delete clean.list_meta.analysis;delete clean.list_meta.lp_url;}
  if(raw.production!==undefined){
   clean.production=productionSettings(raw.production);
   if(!clean.production)return null;
@@ -123,7 +137,7 @@ function teamSummary(row){
   date:validDate(p.press_record?.date)?p.press_record.date:null,
   planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
   archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
-  driveReference:!!p.drive_source,updatedAt:row.updated_at};
+  driveReference:!!p.drive_source,analysis:p.list_meta?.analysis===true&&analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
 }
 export default async function handler(req,res){
  const user=await requireUser(req,res);if(!user)return;
@@ -189,14 +203,16 @@ export default async function handler(req,res){
  // Dashboard edits touch only display metadata, never original text, attachments or publication.
  if(body?.action==="dashboard_metadata"){
   const patch=body.patch,keys=patch&&typeof patch==="object"&&!Array.isArray(patch)?Object.keys(patch):[];
-  const allowed=["display_title","planned_on","press_date","press_url"];
+  const allowed=["display_title","planned_on","press_date","press_url","lp_url","analysis"];
   const owner=(ctx.roles||[]).includes("owner");
   const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||!keys.length||keys.some(k=>!allowed.includes(k))||
    Object.hasOwn(patch,"display_title")&&(typeof patch.display_title!=="string"||!patch.display_title.trim()||patch.display_title.length>120)||
    Object.hasOwn(patch,"planned_on")&&patch.planned_on!==null&&!validDate(patch.planned_on)||
    Object.hasOwn(patch,"press_date")&&patch.press_date!==null&&(!validDate(patch.press_date)||patch.press_date>today)||
-   Object.hasOwn(patch,"press_url")&&(typeof patch.press_url!=="string"||patch.press_url.length>1900||patch.press_url&&!/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#\s]+$/.test(patch.press_url))||
+   Object.hasOwn(patch,"press_url")&&(typeof patch.press_url!=="string"||patch.press_url&&!pressUrl(patch.press_url))||
+   Object.hasOwn(patch,"lp_url")&&(typeof patch.lp_url!=="string"||patch.lp_url&&!publicHttps(patch.lp_url))||
+   Object.hasOwn(patch,"analysis")&&(typeof patch.analysis!=="boolean"||body.confirmed!==true)||
    Object.hasOwn(patch,"press_date")&&body.confirmed!==true)
     return json(res,400,{error:"invalid_dashboard_metadata",hint:"タイトル・日付・PR TIMES URLを確認してください。"});
   const scoped=q=>{q=q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);return owner?q:q.eq("created_by",user.id);};
@@ -208,12 +224,19 @@ export default async function handler(req,res){
   if(Object.hasOwn(patch,"planned_on"))meta.planned_on=patch.planned_on;
   if(Object.hasOwn(patch,"press_date")||Object.hasOwn(patch,"press_url")){
    const date=Object.hasOwn(patch,"press_date")?patch.press_date:payload.press_record?.date||null;
-   const url=Object.hasOwn(patch,"press_url")?patch.press_url:payload.press_record?.url||"";
+   const url=Object.hasOwn(patch,"press_url")?(pressUrl(patch.press_url)||""):payload.press_record?.url||"";
    if(!date&&Object.hasOwn(patch,"press_url")&&url)return json(res,400,{error:"invalid_dashboard_metadata",hint:"実際の配信日も入力してください。"});
    if(date)payload.press_record={date,url};
    else delete payload.press_record;
   }
+  if(Object.hasOwn(patch,"lp_url")){if(patch.lp_url)meta.lp_url=publicHttps(patch.lp_url);else delete meta.lp_url;}
+  if(Object.hasOwn(patch,"analysis")){if(patch.analysis)meta.analysis=true;else delete meta.analysis;}
   payload.list_meta=meta;
+  if(meta.analysis&&!analysisReady(payload)){
+   if(patch.analysis===true)return json(res,400,{error:"analysis_incomplete",hint:"実際の配信日・PR TIMES掲載URL・公開LP URLを登録してください。"});
+   delete meta.analysis;
+  }
+  if(meta.analysis&&meta.archived&&patch.analysis===true)return json(res,400,{error:"analysis_archived",hint:"非表示のPRを復元してから効果分析へ移動してください。"});
   if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const changed=await scoped(sb.from(TABLE).update({payload,version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at,created_by").maybeSingle();
   if(changed.error)return errorOut(changed.error);

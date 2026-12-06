@@ -74,3 +74,14 @@ body.marketing-app .spr-selection-count{white-space:nowrap}
 .spr-preview-content iframe{width:100%;height:420px;background:white;border:1px solid #dce0e5;border-radius:6px}
 .spr-preview-text{margin:0;background:white;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;font:inherit;max-height:50vh;overflow:auto}
 @media(max-width:620px){body.marketing-app .spr-selection-bar{gap:5px;padding:8px;bottom:8px}body.marketing-app .spr-selection-bar .of-btn{padding:7px 9px;font-size:12px}body.marketing-app .spr-has-selection{padding-bottom:140px}.spr-detail-body{padding:12px}.spr-detail-fields{grid-template-columns:1fr}.spr-preview-content iframe{height:320px}}
+
+#marketing-pr-analysis{margin:12px 0 22px;padding:16px;background:#fff;border:1px solid #dfe3e9;border-radius:12px}
+.spr-analysis-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spr-analysis-head h3{margin:0;font-size:16px;color:#1d2542}
+.spr-analysis-action{display:block;border:0;background:none;padding:2px 0;color:#24579b;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.spr-analysis-action:hover{text-decoration:underline}
+body.marketing-app .spr-analysis-table th:first-child{width:auto}
+body.marketing-app .spr-analysis-table th:nth-child(n+2){width:112px;text-align:left}
+body.marketing-app .spr-analysis-table td:nth-child(n+2){white-space:nowrap}
+body.marketing-app .spr-analysis-table td a{display:inline-block;white-space:nowrap;padding:5px 9px;font-size:12px}
+.spr-detail-fields label:nth-child(n+4){grid-column:1/-1}

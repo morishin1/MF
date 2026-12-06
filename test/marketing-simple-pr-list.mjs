@@ -32,3 +32,11 @@ assert.equal(m.driveSource(dr).type,"docs");
 assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].status,"Drive原稿");
 assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].date,null);
 for(const url of ["https://example.org/document/d/fixture-doc-12345/edit","https://docs.google.com/document/d/other/edit","javascript:alert(1)"])assert.equal(m.driveSource(item("x","bad",{drive_source:{...ref,url}})),null);
+
+const published=item("pub","配信済み分析対象",{press_record:{date:"2026-11-01",url:"https://prtimes.jp/main/html/rd/p/test.html"},list_meta:{analysis:true,lp_url:"https://example.com/lp"}});
+const incomplete=item("partial","配信URL未設定",{press_record:{date:"2026-11-01"},list_meta:{analysis:true}});
+const hidden=item("hidden","非表示",{...published.payload,list_meta:{...published.payload.list_meta,archived:true}});
+const am={...owner,items:[published,incomplete,hidden],teamItems:[]};
+assert.deepEqual(Array.from(m.rows(am,false,"","analysis"),r=>r.key),["pub"]);
+assert.deepEqual(Array.from(m.rows(am,false,"","dashboard"),r=>r.key),["partial"]);
+assert.deepEqual(Array.from(m.rows(am,true,"","dashboard"),r=>r.key),["hidden"]);
