@@ -27,8 +27,23 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
  const status=h("p","","mk-note");status.setAttribute("role","status");
  const controls=h("div",undefined,"spr-detail-actions");
  const driveLinks=h("div",undefined,"spr-detail-actions");
- const saved=(kind,asset)=>{const id=asset?.drive_backup?.id;if(typeof id==="string"&&/^[A-Za-z0-9_-]{10,200}$/.test(id))driveLinks.append(link(kind+"のDrive原本","https://drive.google.com/file/d/"+id+"/view"));};
- saved("Word",p.file_assets?.word);saved("PDF",p.file_assets?.pdf);for(const lp of links)saved("LP",lp.upload||lp.draft?.upload);
+ const pending=[];
+ const saved=(label,kind,asset,lp)=>{
+  const id=asset?.drive_backup?.id;if(typeof id==="string"&&/^[A-Za-z0-9_-]{10,200}$/.test(id))driveLinks.append(link(label+"のDrive原本","https://drive.google.com/file/d/"+id+"/view"));
+  if(asset?.drive_pending===true)pending.push({label,kind,assetId:asset.id,...(lp?{lp}:{})});
+ };
+ saved("Word","word",p.file_assets?.word);saved("PDF","pdf",p.file_assets?.pdf);for(const lp of links)saved("LP","html",lp.upload||lp.draft?.upload,lp.id);
+ if(pending.length){
+  driveLinks.append(h("span","Drive未保存（GW登録済み）","spr-drive-pending"));
+  if(canEdit)driveLinks.append(button("Driveへ再保存",async()=>{
+   s.setBusy(true);let completed=0;
+   try{
+    for(const {label,...asset} of pending){await API.api("/api/marketing/files",{method:"POST",body:{action:"sync_drive",pr:row.item.id,...asset}});completed++;}
+    d.close();onSaved?.();actions.reload();window.MarketingFileManager?.showRegistrationNotice(false);
+   }catch(e){status.textContent=(e?.body?.hint||e?.message||"Driveに保存できませんでした。")+(completed?"　一部保存済み。詳細を開き直してください。":"");if(completed){actions.reload();}}
+   finally{s.setBusy(false);}
+  }));
+ }else if(row.team&&row.drivePending)driveLinks.append(h("span","Drive未保存（作成者が再保存できます）","spr-drive-pending"));
  if(row.drive)driveLinks.append(link("Drive原本を開く",row.drive.url));
  if(driveLinks.children.length)body.append(driveLinks);
  const submit=async(mode)=>{

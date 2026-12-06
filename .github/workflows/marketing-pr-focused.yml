@@ -40,6 +40,8 @@ on:
       - "js/marketing-uploaded-lp.js"
       - "marketing/uploaded-lp.html"
       - "test/marketing-file-assets.mjs"
+      - "test/marketing-file-upload-api.mjs"
+      - "test/ui/marketing-upload-close-ui.mjs"
       - "test/ui/marketing-file-upload-ui.mjs"
       - "js/marketing-word-import.js"
       - "js/marketing-word-import-ui.js"
@@ -78,6 +80,7 @@ jobs:
       - run: node test/marketingprlist.mjs
       - run: node test/marketing-simple-pr-list.mjs
       - run: node test/marketing-file-assets.mjs
+      - run: node --experimental-test-module-mocks test/marketing-file-upload-api.mjs
       - run: node test/marketing-drive-archive.mjs
       - run: node test/marketing-story.mjs
       - run: node test/marketing-pr-md.mjs
@@ -111,5 +114,6 @@ jobs:
       - run: node --experimental-test-module-mocks test/ui/marketingmdlpui.mjs
       - run: node test/ui/marketingprlistui.mjs
       - run: node test/ui/marketing-file-upload-ui.mjs
+      - run: node test/ui/marketing-upload-close-ui.mjs
       - run: node test/ui/marketing-pr-md-ui.mjs
       - run: node test/ui/marketing-pr-analysis-ui.mjs

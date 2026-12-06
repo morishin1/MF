@@ -137,7 +137,7 @@ function teamSummary(row){
   date:validDate(p.press_record?.date)?p.press_record.date:null,
   planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
   archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
-  driveReference:!!p.drive_source,analysis:p.list_meta?.analysis===true&&analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
+  driveReference:!!p.drive_source,drivePending:Object.values(p.file_assets||{}).some(x=>x?.drive_pending===true),analysis:p.list_meta?.analysis===true&&analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
 }
 export default async function handler(req,res){
  const user=await requireUser(req,res);if(!user)return;

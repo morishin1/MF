@@ -35,10 +35,11 @@ function rows(model,archived,search,mode="all"){
  });
  const ready=new Set((model.production?.sources||[]).filter(x=>x.state==="ok").map(x=>x.key));
  const source=archived||model.fileFirst?[]:(model.production?.items||[]).filter(x=>ready.has(x.origin)&&x.sourceKind==="プレスリリース"&&(!model.site||model.site===x.biz)).map(x=>({key:x.key,title:x.title||"無題",date:null,planned:null,status:x.state?.key==="published"?"サイト公開済":x.state?.label||"未確認",source:x,updated:x.updatedAt||""}));
- const team=model.ready&&model.fileFirst&&model.teamScope==="owner"?(model.teamItems||[]).filter(i=>!!i.id&&i.archived===archived).map(i=>({key:i.id,team:true,version:i.version,...analysisFields(i.date,i.pressUrl,i.lpUrl,i.analysis),driveReference:i.driveReference===true,title:i.title||"無題",date:dateOk(i.date)?i.date:null,planned:dateOk(i.planned)?i.planned:null,status:dateOk(i.date)?"配信済":dateOk(i.planned)?"配信予定":i.driveReference?"Drive資料":"下書き",registered:i.status==="registered",updated:i.updatedAt||""})):[];
+ const team=model.ready&&model.fileFirst&&model.teamScope==="owner"?(model.teamItems||[]).filter(i=>!!i.id&&i.archived===archived).map(i=>({key:i.id,team:true,version:i.version,drivePending:i.drivePending===true,...analysisFields(i.date,i.pressUrl,i.lpUrl,i.analysis),driveReference:i.driveReference===true,title:i.title||"無題",date:dateOk(i.date)?i.date:null,planned:dateOk(i.planned)?i.planned:null,status:dateOk(i.date)?"配信済":dateOk(i.planned)?"配信予定":i.driveReference?"Drive資料":"下書き",registered:i.status==="registered",updated:i.updatedAt||""})):[];
  const term=String(search||"").normalize("NFKC").toLowerCase().trim();
  return [...own,...team,...source].filter(r=>archived||mode==="all"||(mode==="analysis"?r.analysis===true:r.analysis!==true)).filter(r=>r.title.normalize("NFKC").toLowerCase().includes(term)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.planned||"").localeCompare(String(a.planned||""))||String(b.updated).localeCompare(String(a.updated))||a.title.localeCompare(b.title,"ja"));
 }
+function drivePending(r,model){return r.drivePending===true||Object.values(r.item?.payload?.file_assets||{}).some(x=>x?.drive_pending===true)||!!r.item&&lpFor(r.item,model.lpItems||[]).some(x=>(x.upload||x.draft?.upload)?.drive_pending===true);}
 function lpFor(item,items){
  return items.filter(lp=>lp.pr===item.id).sort((a,b)=>Number(Boolean(b.url))-Number(Boolean(a.url))||String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
 }
@@ -150,7 +151,8 @@ function mount(root,actions){
      t.append(h("small","spr-muted","サイト原本"+(src.publishedOn&&src.state?.key==="published"?"／サイト掲載 "+String(src.publishedOn).slice(0,10):"")));
      d.textContent="配信日未確認";l.append(icon("関連LP未確認","language",null,null,true));w.append(icon("Word原稿未確認","W",null,null,true,true));
     }
-    st.append(h("span","spr-state"+(r.status==="配信済"?" is-live":""),r.status));if(!archived&&r.date&&!r.analysis&&(r.item||r.team)){const go=button("効果分析へ",()=>details(r,"distribution"),disabled,"spr-analysis-action");st.append(go);}row.append(c,t,d,l,w,st);tbody.append(row);
+    st.append(h("span","spr-state"+(r.status==="配信済"?" is-live":""),r.status));
+    if(drivePending(r,model))st.append(button("Drive未保存",()=>details(r,"distribution"),false,"spr-drive-pending"));if(!archived&&r.date&&!r.analysis&&(r.item||r.team)){const go=button("効果分析へ",()=>details(r,"distribution"),disabled,"spr-analysis-action");st.append(go);}row.append(c,t,d,l,w,st);tbody.append(row);
    }
    table.append(tbody);wrap.append(table);root.append(wrap);
   }
@@ -175,7 +177,7 @@ function renderAnalysis(root,model,actions){
  const a=(txt,url)=>{const link=h("a","of-btn sec",txt);link.href=url;link.target="_blank";link.rel="noopener noreferrer";return link;};
  for(const r of rr){
   const tr=h("tr"),t=h("td"),btn=h("button","spr-title-button",r.title);btn.type="button";btn.title=r.title;btn.onclick=()=>open(r);t.append(btn);
-  const d=h("td","",r.date.replaceAll("-","/")),p=h("td"),l=h("td"),m=h("td","","未計測");p.append(a("PRを見る",r.pressUrl));l.append(a("LPを見る",r.lpUrl));
+  const d=h("td","",r.date.replaceAll("-","/")),p=h("td"),l=h("td"),m=h("td","","未計測");if(drivePending(r,model))m.append(h("small","spr-drive-pending","Drive未保存"));p.append(a("PRを見る",r.pressUrl));l.append(a("LPを見る",r.lpUrl));
   tr.append(t,d,p,l,m);body.append(tr);
  }
  table.append(head,body);wrap.append(table);root.append(wrap);
