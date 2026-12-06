@@ -28,6 +28,12 @@ export default async function handler(req,res){
   const row=pr.data,kind=b.kind;
   const backup=asset=>archiveAsset(sb,{tenant:ctx.tenantId,author:user.id,pr:row.id,kind,asset});
   const backupError=()=>json(res,503,{error:"drive_backup_failed",hint:"Google Driveへの原本保存を確認できません。権限・接続を確認して再試行してください。GWのファイルは消していません。"});
+  // Registration of a new verified original must not depend on a remote backup.
+  // Retain a durable pending flag on the actual attached asset, not just the browser.
+  const tryBackup=async meta=>{
+   try{const drive=await backup(meta);if(drive)meta.drive_backup=drive;}
+   catch{meta.drive_pending=true;}
+  };
   const path=id=>assetPath(ctx.tenantId,user.id,b.pr,kind,id);
   if(read){
    if(!["html","word","pdf"].includes(kind))return json(res,400,{error:"invalid_kind"});
@@ -43,6 +49,27 @@ export default async function handler(req,res){
    const signed=await sb.storage.from(BUCKET).createSignedUrl(path(meta.id),180,{download:true});
    if(signed.error||!signed.data?.signedUrl)return fail();
    return json(res,200,{url:signed.data.signedUrl,file:meta});
+  }
+  if(b.action==="sync_drive"){
+   if(!["html","word","pdf"].includes(kind)||!UUID.test(b.assetId||""))return json(res,400,{error:"invalid_reference"});
+   let current,lp;
+   if(kind==="html"){
+    if(!UUID.test(b.lp||""))return json(res,400,{error:"invalid_reference"});
+    const r=await own(sb.from(LP).select("id,version,draft,state")).eq("pr_id",row.id).eq("id",b.lp).maybeSingle();
+    if(r.error)return fail();if(!r.data||r.data.state==="archived")return json(res,404,{error:"not_found"});
+    lp=r.data;current=lp.draft?.upload;
+   }else current=row.payload?.file_assets?.[kind];
+   const meta=validateAsset(current,kind);
+   if(!meta||meta.id!==b.assetId)return json(res,409,{error:"conflict"});
+   let drive;try{drive=await backup(meta);}catch{return backupError();}
+   if(!drive)return json(res,409,{error:"drive_not_configured",hint:"Google Driveの保存先が未設定です。"});
+   const next={...meta,drive_backup:drive};
+   if(lp){
+    const r=await own(sb.from(LP).update({draft:{...lp.draft,upload:next},version:lp.version+1,updated_at:new Date().toISOString()})).eq("id",lp.id).eq("pr_id",row.id).eq("version",lp.version).select("id,version,state").maybeSingle();
+    if(r.error)return fail();return r.data?json(res,200,{lp:r.data,file:next}):json(res,409,{error:"conflict"});
+   }
+   const r=await own(sb.from(PR).update({payload:{...row.payload,file_assets:{...row.payload.file_assets,[kind]:next}},version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
+   if(r.error)return fail();return r.data?json(res,200,{item:shape(r.data),file:next}):json(res,409,{error:"conflict"});
   }
   if(b.action==="record_press"){
    if(!Number.isSafeInteger(b.version)||b.version!==row.version||!actualDate(b.date)||typeof b.url!=="string"||b.url.length>1900||!/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#\s]+$/.test(b.url)||b.confirmed!==true)return json(res,400,{error:"invalid_press_record",hint:"実際の配信日とPR TIMESの公開URLを確認してください。"});
@@ -63,8 +90,8 @@ export default async function handler(req,res){
    if(b.version!==row.version)return json(res,409,{error:"conflict"});
    try{
     if(row.payload?.file_assets?.[kind])await backup(row.payload.file_assets[kind]);
-    const drive=await backup(meta);if(drive)meta.drive_backup=drive;
    }catch{return backupError();}
+   await tryBackup(meta);
    const payload={...row.payload,file_assets:{...row.payload.file_assets,[kind]:meta}};
    const changed=await own(sb.from(PR).update({payload,version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{item:shape(changed.data)}):json(res,409,{error:"conflict"});
@@ -76,18 +103,19 @@ export default async function handler(req,res){
    if(!UUID.test(b.lp)||!Number.isSafeInteger(b.lpVersion))return json(res,400,{error:"invalid_reference"});
    const old=await own(sb.from(LP).select("id,version,draft,state,slug,site_id")).eq("id",b.lp).eq("pr_id",row.id).maybeSingle();
    if(old.error)return fail();
-   if(old.data?.draft?.upload?.id===meta.id&&old.data.draft.upload.sha256===meta.sha256&&old.data.slug===b.slug&&old.data.site_id==="corp"&&old.data.state!=="archived")return json(res,200,{lp:{id:old.data.id,version:old.data.version,state:old.data.state},file:meta});
+   if(old.data?.draft?.upload?.id===meta.id&&old.data.draft.upload.sha256===meta.sha256&&old.data.slug===b.slug&&old.data.site_id==="corp"&&old.data.state!=="archived")return json(res,200,{lp:{id:old.data.id,version:old.data.version,state:old.data.state},file:old.data.draft.upload});
    if(!old.data||!old.data.draft?.upload||old.data.state==="archived"||old.data.version!==b.lpVersion||old.data.slug!==b.slug||old.data.site_id!=="corp")return json(res,409,{error:"conflict",hint:"差し替え対象・URL・更新状態を確認してください。"});
-   try{await backup(old.data.draft.upload);const drive=await backup(meta);if(drive)meta.drive_backup=drive;}catch{return backupError();}
+   try{await backup(old.data.draft.upload);}catch{return backupError();}
+   await tryBackup(meta);
    const changed=await own(sb.from(LP).update({draft,version:b.lpVersion+1,draft_version:b.lpVersion+1,updated_at:new Date().toISOString(),...(old.data.state==="review"?{state:"draft"}:{})})).eq("id",b.lp).eq("pr_id",row.id).eq("version",b.lpVersion).select("id,version,state").maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{lp:changed.data,file:meta}):json(res,409,{error:"conflict"});
   }
-  try{const drive=await backup(meta);if(drive)meta.drive_backup=drive;}catch{return backupError();}
+  await tryBackup(meta);
   const created=await sb.from(LP).insert({id:meta.id,tenant_id:ctx.tenantId,created_by:user.id,pr_id:row.id,site_id:"corp",slug:b.slug,is_default:false,draft}).select("id,version,state").single();
   if(created.error){
    if(created.error.code!=="23505")return fail();
    const prior=await own(sb.from(LP).select("id,version,state,draft")).eq("id",meta.id).eq("pr_id",row.id).eq("site_id","corp").eq("slug",b.slug).maybeSingle();
-   if(prior.data?.draft?.upload?.sha256===meta.sha256&&prior.data.state!=="archived")return json(res,200,{lp:{id:prior.data.id,version:prior.data.version,state:prior.data.state},file:meta});
+   if(prior.data?.draft?.upload?.sha256===meta.sha256&&prior.data.state!=="archived")return json(res,200,{lp:{id:prior.data.id,version:prior.data.version,state:prior.data.state},file:prior.data.draft.upload});
    return json(res,409,{error:"route_conflict",hint:"URLが使用済みです。別のページ名を入力してください。"});
   }
   return json(res,200,{lp:created.data,file:meta});

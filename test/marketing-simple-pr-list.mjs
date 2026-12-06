@@ -36,7 +36,9 @@ for(const url of ["https://example.org/document/d/fixture-doc-12345/edit","https
 const published=item("pub","配信済み分析対象",{press_record:{date:"2026-11-01",url:"https://prtimes.jp/main/html/rd/p/test.html"},list_meta:{analysis:true,lp_url:"https://example.com/lp"}});
 const incomplete=item("partial","配信URL未設定",{press_record:{date:"2026-11-01"},list_meta:{analysis:true}});
 const hidden=item("hidden","非表示",{...published.payload,list_meta:{...published.payload.list_meta,archived:true}});
-const am={...owner,items:[published,incomplete,hidden],teamItems:[]};
-assert.deepEqual(Array.from(m.rows(am,false,"","analysis"),r=>r.key),["pub"]);
-assert.deepEqual(Array.from(m.rows(am,false,"","dashboard"),r=>r.key),["partial"]);
+const legacy=item("legacy","従来の配信済み",{press_record:{date:"2026-10-01"}});
+const future=item("future","未来日",{press_record:{date:"9999-01-01"}});
+const am={...owner,items:[published,incomplete,hidden,legacy,future],teamItems:[{id:"team-pub",title:"他の担当者の配信済み",date:"2026-09-01",archived:false,version:1}]};
+assert.deepEqual(Array.from(m.rows(am,false,"","analysis"),r=>r.key).sort(),["legacy","partial","pub","team-pub"]);
+assert.deepEqual(Array.from(m.rows(am,false,"","dashboard"),r=>r.key),["future"]);
 assert.deepEqual(Array.from(m.rows(am,true,"","dashboard"),r=>r.key),["hidden"]);

@@ -25,7 +25,7 @@ function open({item=null,links=[],prefillTitle="",onSaved=()=>{}}={}){
  if(document.querySelector(".mf-file-dialog"))return;
  const dialog=el("dialog",undefined,"mf-file-dialog"),box=el("div",undefined,"mf-file-body");
  const head=el("div",undefined,"mf-file-head"),h=el("h2",item?"ファイル追加・差し替え":"ファイルをアップロード");
- let busy=false,record=item,requestId=crypto.randomUUID(),changed=false,completed=new Set(),pending={},selected={},sequence=0;
+ let busy=false,record=item,requestId=crypto.randomUUID(),changed=false,completed=new Set(),pending={},selected={},sequence=0,drivePending=false;
  const close=()=>{if(!busy)dialog.close();};head.append(h,button("閉じる ×",close));
  const title=el("input");title.maxLength=120;title.value=item?.payload?.list_meta?.display_title||item?.payload?.draft?.title||String(prefillTitle||"").slice(0,120);title.placeholder="ファイル名から自動入力";title.readOnly=!!item;
  const picker=el("input");picker.type="file";picker.multiple=true;picker.accept=".docx,.pdf,.html,.htm,application/pdf,text/html";picker.setAttribute("aria-label","Word・PDF・HTMLファイル");
@@ -63,18 +63,25 @@ function open({item=null,links=[],prefillTitle="",onSaved=()=>{}}={}){
    for(const [kind,file] of Object.entries(selected)){
     if(completed.has(kind))continue;
     const prepared=pending[kind]||(pending[kind]=await signedUpload(record.id,kind,file));
-    if(kind==="html"){const lp=selectedLP();const r=await files({...prepared,title:title.value.trim(),slug:slug.value,...(lp?{lp:lp.id,lpVersion:lp.version}:{})});if(!r.lp)throw Error("LP登録結果を確認できません。");}
-    else{const r=await files({...prepared,version:record.version});if(!r.item)throw Error("原稿登録結果を確認できません。");record=r.item;}
+    if(kind==="html"){const lp=selectedLP();const r=await files({...prepared,title:title.value.trim(),slug:slug.value,...(lp?{lp:lp.id,lpVersion:lp.version}:{})});if(!r.lp)throw Error("LP登録結果を確認できません。");if(r.file?.drive_pending)drivePending=true;}
+    else{const r=await files({...prepared,version:record.version});if(!r.item)throw Error("原稿登録結果を確認できません。");record=r.item;if(record.payload?.file_assets?.[kind]?.drive_pending)drivePending=true;}
     completed.add(kind);changed=true;
    }
    success=true;
   }catch(e){status.textContent=error(e)+"　登録できたファイルは保持しました。再試行できます。";}
   finally{busy=false;save.disabled=false;for(const e of [picker,title,slug,replace])e.disabled=false;drawFiles();}
-  if(success)dialog.close();
+  if(success){dialog.close();showRegistrationNotice(drivePending); }
  },true);
  box.append(head,label("企画タイトル",title),drop,driveStatus,advanced,frame,status,save);dialog.append(box);document.body.append(dialog);
  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});dialog.addEventListener("close",()=>{dialog.remove();if(changed)onSaved();},{once:true});dialog.showModal();
- API.api("/api/marketing/files?driveStatus=1").then(r=>{driveStatus.textContent=r?.configured?(r.ready?"Google Drive連携済み：アップロード時に原本も保存します。":"Google Driveに接続できません。登録時に再確認します。"):"Google Drive未接続：現在はGW内のみ保存します。";}).catch(()=>{driveStatus.textContent="Google Driveの接続状態を確認できません。";});
+ API.api("/api/marketing/files?driveStatus=1").then(r=>{driveStatus.textContent=r?.configured?(r.ready?"Google Drive連携済み：アップロード時に原本も保存します。":"Google Driveに接続できません。GWに登録し、Drive未保存として表示します。"):"Google Drive未接続：現在はGW内のみ保存します。";}).catch(()=>{driveStatus.textContent="Google Driveの接続状態を確認できません。";});
 }
-window.MarketingFileManager={open,downloadWord,getAsset,kindOf};
+function showRegistrationNotice(pending){
+ document.getElementById("marketing-upload-notice")?.remove();
+ const n=el("div",pending?"GWに登録しました。Drive未保存の原稿は詳細から再連携できます。":"ファイルを登録しました。","mf-registration-notice");
+ n.id="marketing-upload-notice";n.setAttribute("role","status");
+ n.append(button("×",()=>n.remove()));document.body.append(n);
+ setTimeout(()=>n.remove(),12000);
+}
+window.MarketingFileManager={open,downloadWord,getAsset,kindOf,showRegistrationNotice};
 })();

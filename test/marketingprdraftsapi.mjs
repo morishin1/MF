@@ -205,7 +205,7 @@ await check("dashboard edits only metadata, owner tenant boundary, date without 
   const p={action:"dashboard_metadata",id,version:1,patch:{display_title:"一覧の名称",planned_on:"2026-12-20",press_date:"2026-11-01"},confirmed:true};
   who={id:U1,tenant:T1,marketing:true};assert.equal((await invoke("POST",p)).statusCode,409);
   who.roles=["owner"];who.tenant=T2;assert.equal((await invoke("POST",p)).statusCode,409);who.tenant=T1;
-  const r=await invoke("POST",p);assert.equal(r.statusCode,200);assert.equal(r.body.teamItem.title,"一覧の名称");assert.equal(r.body.teamItem.date,"2026-11-01");assert.equal(r.body.teamItem.payload,undefined);
+  const r=await invoke("POST",p);assert.equal(r.statusCode,200);assert.equal(r.body.teamItem.title,"一覧の名称");assert.equal(r.body.teamItem.date,"2026-11-01");assert.equal(r.body.teamItem.analysis,true);assert.equal(r.body.teamItem.payload,undefined);
   assert.equal(mem.rows.gw_marketing_pr_drafts.find(x=>x.id===id).payload.draft.title,sample.draft.title);
   assert.equal((await invoke("POST",p)).statusCode,409);
   assert.equal((await invoke("POST",{...p,version:2,patch:{press_date:"9999-12-31"}})).statusCode,400);
@@ -214,7 +214,7 @@ await check("dashboard edits only metadata, owner tenant boundary, date without 
  }finally{who=prior;}
 });
 
-await check("analysis handoff requires actual date and both public URLs; reversible and tenant scoped",async()=>{
+await check("analysis placement follows actual date independently of URLs; tenant scoped",async()=>{
  const prior=who;
  try{
   who={id:U2,tenant:T1,marketing:true};const saved=await invoke("POST",{action:"save",payload:sample});assert.equal(saved.statusCode,200);const id=saved.body.item.id;
@@ -230,7 +230,7 @@ await check("analysis handoff requires actual date and both public URLs; reversi
   who={id:U2,tenant:T1,marketing:true};
   const own=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);assert.equal(own.body.item.payload.list_meta.analysis,true);
   const edited=await invoke("POST",{action:"save",id,version:2,payload:sample});assert.equal(edited.statusCode,200);assert.equal(edited.body.item.payload.list_meta.analysis,true);
-  const returned=await invoke("POST",{...base,version:3,patch:{analysis:false}});assert.equal(returned.statusCode,200);assert.equal(returned.body.item.payload.list_meta.analysis,undefined);assert.equal(returned.body.item.payload.list_meta.lp_url,patch.lp_url);
+  const returned=await invoke("POST",{...base,version:3,patch:{analysis:false}});assert.equal(returned.statusCode,200);assert.equal(returned.body.item.payload.list_meta.analysis,true);assert.equal(returned.body.item.payload.list_meta.lp_url,patch.lp_url);
   const again=await invoke("POST",{...base,version:4,patch:{analysis:true}});assert.equal(again.statusCode,200);
   const cleared=await invoke("POST",{...base,version:5,patch:{press_date:null}});assert.equal(cleared.statusCode,200);assert.equal(cleared.body.item.payload.list_meta.analysis,undefined);assert.equal(cleared.body.item.payload.press_record,undefined);
  }finally{who=prior;}

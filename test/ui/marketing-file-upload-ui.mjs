@@ -16,7 +16,7 @@ try{
  assert.equal(await teamRow.locator("input[type=checkbox]").count(),1);
  assert.ok((await teamRow.innerText()).includes("一覧管理のみ"));
  await teamRow.locator("input[type=checkbox]").check();
- assert.equal(await page.getByRole("button",{name:"選択した項目を削除"}).count(),1);
+ assert.equal(await page.getByRole("button",{name:"非表示へ移動"}).count(),1);
  assert.equal(await page.locator(".spr-selection-bar").isVisible(),true);
  assert.equal(await page.getByRole("button",{name:"一括更新",exact:true}).count(),1);
  await page.getByRole("button",{name:"一括更新",exact:true}).click();

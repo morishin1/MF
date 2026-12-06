@@ -601,6 +601,7 @@ function renderSavedList(){
   for(const id of ["marketing-upload-top","marketing-upload-lp"]){const b=document.getElementById(id);if(b){b.disabled=!canUpload||!manager;b.onclick=()=>openUpload();}}
   const listActions={
    navigate:step=>onAnalysisNavigate?.(step),
+   showHidden:()=>{onAnalysisNavigate?.("list");simpleList?.showHidden?.();},
    open:item=>{if(state.busy||state.dirty)return;openSaved(item);onSavedOpen?.();},
    reload:()=>load(),change:changeListMetadata,update:updateDashboard,
    upload:(item,links)=>{if(state.ready&&!state.readOnly&&!state.busy&&!state.dirty)window.MarketingFileManager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});},
