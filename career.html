@@ -79,6 +79,7 @@
   <p class="kp-greet-sub">なりたい姿を描き、今日からの行動につなげましょう。</p>
   <div id="preview-note"></div>
   <div id="self-career"></div>
+  <div id="employee-development"></div>
   <details class="cs-company" id="company-career"><summary>会社の評価・キャリア基準を確認する</summary>
   <div id="journey-box"></div>
   <div id="body"><div class="empty">読み込み中…</div></div>
@@ -140,6 +141,7 @@
             { viewer: "member", here: "career.html" })}</div>` : "";
     if (PREVIEW) el("journey-box").querySelectorAll("#jb-cta").forEach((a) => { a.setAttribute("aria-disabled", "true"); a.onclick = () => false; });
     render();
+    el("employee-development").innerHTML = developmentPanel(d);
     if (PREVIEW || data.confirm?.pending || data.contractSign?.pending?.length || location.hash === "#confirm") {
       el("company-career").open = true;
       el("self-career").before(el("company-career"));
@@ -230,6 +232,12 @@
       ${h.length ? `<ul class="cv-dekiru">${h.map((x) => `<li><time>${esc(ym(x.on))}</time><span>${esc(x.title)}</span></li>`).join("")}</ul>`
         : `<div class="empty">まだありません。月の振り返りや上長の記録から、ここに積み上がっていきます。</div>`}
     </div>`;
+  }
+
+  function developmentPanel(d) {
+    if(!d.development)return "";
+    const status={preparing:"準備中",unassigned:"未割当",enrolled:"受講中",not_linked:"ID未連携",not_eligible:"対象外",unavailable:"取得できません"};
+    return '<section class="card"><h2><span class="material-symbols-outlined">school</span>無限道場｜社員・リーダー育成</h2><p class="cv-note">役割・経験・目標に応じて、上長と受講コースを決めます。既存のキャリアLevelや評価・給与は変わりません。</p><ul class="cv-todo">'+(d.development.courses||[]).map(c=>'<li><span class="t"><b>'+esc(c.title)+'</b><small>'+esc(c.audience)+'｜'+esc(c.status==="enrolled"?c.completedLessons+" / "+c.totalLessons+" 講義完了":status[c.status]||"未確認")+'</small><small>実践：'+esc(c.practice)+'</small></span>'+(c.status==="enrolled"&&typeof c.href==="string"&&c.href.startsWith("https://mugendojo.jp/student/courses/")?'<a class="btn btn-secondary btn-sm" href="'+esc(c.href)+'" target="_blank" rel="noopener noreferrer">受講する</a>':'')+'</li>').join('')+'</ul><p class="cv-note">受講修了や実務の成果は別途確認します。</p></section>';
   }
 
   function render() {
