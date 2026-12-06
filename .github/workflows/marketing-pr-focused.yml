@@ -21,12 +21,19 @@ on:
       - "js/marketing-handoff-composer.js"
       - "js/marketing-simple-pr-list.js"
       - "js/marketing-story.js"
+      - "js/marketing-pr-md.js"
+      - "css/marketing-pr-md.css"
+      - "test/marketing-pr-md.mjs"
+      - "test/ui/marketing-pr-md-ui.mjs"
       - "lib/marketing-story-ai.js"
       - "test/marketing-story.mjs"
       - "css/marketing-simple-pr-list.css"
       - "test/marketing-simple-pr-list.mjs"
       - "api/marketing/files.js"
       - "lib/marketing-file-assets.js"
+      - "lib/marketing-drive-archive.js"
+      - "js/marketing-pr-details.js"
+      - "test/marketing-drive-archive.mjs"
       - "js/marketing-html-upload.js"
       - "js/marketing-file-manager.js"
       - "js/marketing-uploaded-lp.js"
@@ -70,7 +77,9 @@ jobs:
       - run: node test/marketingprlist.mjs
       - run: node test/marketing-simple-pr-list.mjs
       - run: node test/marketing-file-assets.mjs
+      - run: node test/marketing-drive-archive.mjs
       - run: node test/marketing-story.mjs
+      - run: node test/marketing-pr-md.mjs
       - run: node test/marketing-lp-db.mjs
       - run: node --experimental-test-module-mocks test/marketing-lp-api.mjs
       - run: node --experimental-test-module-mocks test/marketingprtimes.mjs
@@ -101,3 +110,4 @@ jobs:
       - run: node --experimental-test-module-mocks test/ui/marketingmdlpui.mjs
       - run: node test/ui/marketingprlistui.mjs
       - run: node test/ui/marketing-file-upload-ui.mjs
+      - run: node test/ui/marketing-pr-md-ui.mjs

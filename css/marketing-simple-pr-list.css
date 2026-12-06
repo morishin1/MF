@@ -39,3 +39,38 @@ body.marketing-app .spr-story-field textarea,body.marketing-app .spr-story-title
 body.marketing-app .spr-story-group input[type=file]{max-width:100%;margin:8px 0}
 body.marketing-app .mpr-story-card .mpr-actions{justify-content:flex-start}
 body.marketing-app .mpr-story-card .mpr-actions button{white-space:normal}
+
+/* One-line file-first dashboard and selected-row action bar. */
+body.marketing-app .spr-table{min-width:650px;table-layout:fixed}
+body.marketing-app .spr-table th,body.marketing-app .spr-table td{padding:7px 8px}
+body.marketing-app .spr-table th:first-child{width:36px}
+body.marketing-app .spr-table th:nth-child(3){width:128px}
+body.marketing-app .spr-table th:nth-child(4){width:54px}
+body.marketing-app .spr-table th:nth-child(5){width:94px}
+body.marketing-app .spr-table th:nth-child(6){width:90px}
+body.marketing-app .spr-title-button{max-width:100%;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.marketing-app .spr-date-button{border:0;background:none;cursor:pointer;font:inherit;color:#24579b;padding:4px 0;white-space:nowrap}
+body.marketing-app .spr-icon{width:30px!important;min-width:30px;max-width:30px;height:30px!important;flex:none;padding:0;font-size:19px;line-height:1;overflow:hidden;margin:0 2px}
+body.marketing-app .spr-icon.spr-pdf{background:#a63a32;border-color:#a63a32;font-size:10px}
+body.marketing-app .spr-table tr.spr-selected{background:#edf4ff}
+body.marketing-app .spr-has-selection{padding-bottom:100px}
+body.marketing-app .spr-selection-bar{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:12px 16px;background:#1d2542;color:white;border:1px solid #303a55;border-radius:12px;box-shadow:0 8px 28px #15213a35}
+body.marketing-app .spr-selection-bar .of-btn{background:white;color:#1d2542;border:1px solid #dce0e5;white-space:nowrap}
+body.marketing-app .spr-selection-bar .spr-delete{background:#b23c35;color:white;border-color:#b23c35}
+body.marketing-app .spr-selection-bar button:disabled{opacity:.45;cursor:not-allowed}
+body.marketing-app .spr-selection-count{white-space:nowrap}
+.spr-detail-dialog{width:min(900px,calc(100% - 24px));max-height:90dvh;padding:0;border:1px solid #e0e3e8;border-radius:14px;color:#1d2542;background:white;overflow:auto;font:14px/1.6 system-ui,sans-serif}
+.spr-detail-dialog::backdrop{background:#12182866}
+.spr-detail-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;gap:12px;background:white;border-bottom:1px solid #e5e7eb;padding:12px 20px;align-items:center}
+.spr-detail-head h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+.spr-detail-body{display:grid;gap:12px;padding:20px}
+.spr-detail-body label{display:grid;gap:4px;font-weight:600;min-width:0}
+.spr-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.spr-detail-fields label:first-child{grid-column:1/-1}
+.spr-detail-body input:not([type=checkbox]),.spr-detail-body select{width:100%;min-width:0;box-sizing:border-box;padding:9px;border:1px solid #dce0e5;border-radius:7px;font:inherit}
+.spr-detail-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spr-detail-preview{border-top:1px solid #e5e7eb;padding-top:12px}
+.spr-preview-content{margin-top:10px;background:#f5f6f8;border-radius:8px;padding:10px;display:grid;gap:8px;min-width:0}
+.spr-preview-content iframe{width:100%;height:420px;background:white;border:1px solid #dce0e5;border-radius:6px}
+.spr-preview-text{margin:0;background:white;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;font:inherit;max-height:50vh;overflow:auto}
+@media(max-width:620px){body.marketing-app .spr-selection-bar{gap:5px;padding:8px;bottom:8px}body.marketing-app .spr-selection-bar .of-btn{padding:7px 9px;font-size:12px}body.marketing-app .spr-has-selection{padding-bottom:140px}.spr-detail-body{padding:12px}.spr-detail-fields{grid-template-columns:1fr}.spr-preview-content iframe{height:320px}}

@@ -19,8 +19,9 @@
   <link rel="stylesheet" href="../css/marketing-pr-handoff.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-pr-compact.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-word-import.css?v=20261114portal2">
-  <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261204story1">
-<link rel="stylesheet" href="../css/marketing-file-manager.css?v=20261204files1">
+  <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261207drive2">
+<link rel="stylesheet" href="../css/marketing-file-manager.css?v=20261207drive2">
+<link rel="stylesheet" href="../css/marketing-pr-md.css?v=20261207modal1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -156,13 +157,13 @@
       <h1 class="of-title">マーケティング</h1>
       
     </div>
-    <div class="mkt-step-links"><button type="button" class="of-btn sec" data-marketing-step="pr" data-new-original="true">企画を作る</button><button type="button" class="of-btn" id="marketing-upload-top" disabled>＋ ファイルをアップロード</button></div>
+    <div class="mkt-step-links"><button type="button" class="of-btn sec" id="marketing-pr-md-open" aria-haspopup="dialog" aria-controls="marketing-pr-md-dialog" disabled>＋ 新規企画</button><button type="button" class="of-btn" id="marketing-upload-top" aria-haspopup="dialog" disabled>＋ アップロード</button></div>
   </div>
 
   <details class="mkcs-usage"><summary>連携状況・運用上の注意</summary><div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div><p>下書き保存・社内本登録は実データに保存されます。社内本登録はPR TIMESやSNSへの公開ではありません。効果計測は別途接続が必要です。</p></details>
   <nav id="marketing-primary-tabs" class="mkt-primary-tabs" aria-label="マーケティングの操作" role="tablist">
     <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="true" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
-    <button type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP一覧</button>
+    <button hidden type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP一覧</button>
     <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果分析</button>
     <button hidden type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="false" data-marketing-step="dashboard">制作・公開の集計</button>
     <button hidden type="button" role="tab" id="mkt-tab-pr" aria-controls="mkt-panel-pr" aria-selected="false" data-marketing-step="pr">企画作成</button>
@@ -202,7 +203,7 @@
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-list" role="tabpanel" aria-labelledby="mkt-tab-list" hidden>
-    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR一覧</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-resume-pr" data-marketing-step="pr">企画編集</button></div></div>
+    <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR一覧</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-resume-pr" data-marketing-step="pr" data-legacy-editor="true">既存原稿を編集</button></div></div>
     <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
   <details id="pr-original-details"><summary>過去の制作記録（参照）</summary>
     <div id="prodCategoryTabs" class="mkt-site-tabs" role="tablist" aria-label="コンテンツの種類"></div>
@@ -255,11 +256,14 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-pr" role="tabpanel" aria-labelledby="mkt-tab-pr" hidden>
     <div class="mkt-step-head">
-      <div><h2>企画作成・編集</h2><p>一つの企画からWord原稿とLPを作成します。</p></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-share-pr" data-marketing-step="distribution">拡散・共有</button><button type="button" class="of-btn sec" data-marketing-step="list">一覧へ戻る</button></div>
+      <div><h2>既存原稿を編集</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-share-pr" data-marketing-step="distribution">拡散・共有</button><button type="button" class="of-btn sec" data-marketing-step="list">一覧へ戻る</button></div>
       
     </div>
-    <div id="marketing-handoff-pr-composer"></div>
-    <details class="mkt-info-card"><summary>社内本登録と外部公開の違い</summary><p>『本登録』は社内のPR原稿として確定する処理で、PR TIMES入稿・Webサイトへの公開ではありません。保存は専用SQLの適用後に利用できます。画像ファイルのアップロードは別途対応が必要です。</p></details>
+    <details id="marketing-legacy-editor" class="mkt-info-card"><summary>従来の原稿編集・ストーリー企画（必要な場合）</summary>
+      <button type="button" class="of-btn sec" id="marketing-legacy-new" data-marketing-step="pr" data-new-original="true" data-legacy-editor="true">従来の方法で新規原稿を作成</button>
+      <div id="marketing-handoff-pr-composer"></div>
+      <p class="mk-note">社内本登録はPR TIMESへの配信やLPの一般公開ではありません。</p>
+    </details>
   <details id="mk-worklist" class="mk-fold-list">
     <summary>問い合わせ・予約対応を開く（管理・絞り込み）<span id="workN"></span></summary>
   <div class="mk-biz" id="bizChips" role="group" aria-label="事業で絞り込む"></div>
@@ -281,6 +285,10 @@
   </details>
   </section>
 </div>
+<dialog id="marketing-pr-md-dialog" aria-labelledby="marketing-pr-md-title">
+  <div class="prmd-dialog-head"><h2 id="marketing-pr-md-title">新規企画</h2><button type="button" id="marketing-pr-md-close" aria-label="新規企画を閉じる">×</button></div>
+  <section id="marketing-pr-md" aria-label="PR TIMES形式の企画入力"></section>
+</dialog>
 <div id="mk-modal-root"></div>
 
 <script src="../js/api-client.js?v=20261114portal2"></script>
@@ -301,10 +309,12 @@
 <script src="../js/marketing-word-import-ui.js?v=20261203md1"></script>
 <script src="../js/marketing-image-preview.js?v=20261114portal2"></script>
 <script src="../js/marketing-html-upload.js?v=20261204files1"></script>
-<script src="../js/marketing-file-manager.js?v=20261204files1"></script>
-<script src="../js/marketing-simple-pr-list.js?v=20261205drive1"></script>
+<script src="../js/marketing-file-manager.js?v=20261207drive2"></script>
+<script src="../js/marketing-pr-md.js?v=20261207modal1"></script>
+<script src="../js/marketing-pr-details.js?v=20261207drive2"></script>
+<script src="../js/marketing-simple-pr-list.js?v=20261207drive2"></script>
 <script src="../js/marketing-story.js?v=20261204story1"></script>
-<script src="../js/marketing-handoff-composer.js?v=20261205drive1"></script>
+<script src="../js/marketing-handoff-composer.js?v=20261207drive2"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
 <script src="../js/marketing-pr-list.js?v=20261204story1"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
@@ -327,9 +337,12 @@
   S.tab = initial.tab; S.biz = initial.biz;
   S.listCategory = initial.category; S.listSite = initial.site; S.listPage = initial.page;
   if (q0.get("tab") === "work") el("mk-worklist").open = true;
+  el("marketing-legacy-editor").open=q0.get("editor")==="legacy";
   el("pr-original-details").open=q0.get("legacy")==="1"||(q0.get("tab")==="production"&&!q0.has("step"));
   const STEPS = PRList.steps;
-  let primaryStep = initial.step;
+  // Old direct links show the list behind the new project dialog.
+  const initialMD=initial.step==="pr"&&q0.get("editor")!=="legacy"&&q0.get("tab")!=="work";
+  let primaryStep = initialMD?"list":initial.step;
   let dashboardPeriod = ["7","30","90"].includes(q0.get("period")) ? q0.get("period") : "30";
   el("mkh-p0-period").value=dashboardPeriod;
   el("mkh-p0-biz").value=S.biz==="ec"?"":S.biz;
@@ -348,6 +361,7 @@
     if (S.biz) q.set("biz", S.biz);
     q.set("prSite", S.listSite);
     q.set("contentType", S.listCategory);
+    if(primaryStep==="pr"&&el("marketing-legacy-editor").open)q.set("editor","legacy");
     if(el("pr-original-details").open)q.set("legacy","1");
     if (S.listPage > 1) q.set("prPage", String(S.listPage));
     const url = `${location.pathname}?${q}`;
@@ -363,24 +377,36 @@
     S.biz=e.target.value;
     setUrl(true);renderBiz();renderAll();
   });
+  function openMD(){
+    if(primaryStep!=="list")selectPrimaryStep("list");
+    const dialog=el("marketing-pr-md-dialog");
+    if(!dialog.open)dialog.showModal();
+    el("pr-md-title")?.focus({preventScroll:true});
+  }
+  el("marketing-pr-md-open").addEventListener("click",openMD);
+  el("marketing-pr-md-close").addEventListener("click",()=>el("marketing-pr-md-dialog").close());
   window.addEventListener("popstate",()=>{
     const q=new URLSearchParams(location.search);
     dashboardPeriod=["7","30","90"].includes(q.get("period"))?q.get("period"):"30";
     const restored = PRList.fromUrl(q);
     S.biz=restored.biz; S.tab=restored.tab;
     S.listCategory=restored.category; S.listSite=restored.site; S.listPage=restored.page;
-    primaryStep=restored.step;
+    const md=restored.step==="pr"&&q.get("editor")!=="legacy"&&q.get("tab")!=="work";
+    const dialog=el("marketing-pr-md-dialog");if(dialog.open)dialog.close();
+    primaryStep=md?"list":restored.step;
     if(q.get("tab")==="work") el("mk-worklist").open=true;
     el("pr-original-details").open=q.get("legacy")==="1"||(q.get("tab")==="production"&&!q.has("step"));
     el("mkh-p0-period").value=dashboardPeriod;
     el("mkh-p0-biz").value=S.biz==="ec"?"":S.biz;
     selectPrimaryStep(primaryStep,{updateUrl:false});
     renderBiz();renderAll();
+    if(md&&window.MarketingPRMD){setUrl(false);openMD();}
   });
 
   function selectPrimaryStep(step, {updateUrl=true} = {}) {
     if (!STEPS.includes(step)) return;
     primaryStep = step;
+    if(step==="pr")el("marketing-legacy-editor").open=true;
     for (const button of document.querySelectorAll('#marketing-primary-tabs [role="tab"]')) {
       const active=!button.hidden && button.dataset.marketingStep===(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step);
       button.setAttribute("aria-selected", String(active));
@@ -401,6 +427,7 @@
     if(!t || !t.closest("#wrap"))return;
     if(t.tagName==="BUTTON"){
       if(t.dataset.newOriginal&&!window.MarketingHandoffComposer.startNew())return;
+      if(t.dataset.legacyEditor)el("marketing-legacy-editor").open=true;
       selectPrimaryStep(t.dataset.marketingStep);
     }
   });
@@ -1341,8 +1368,14 @@
   O.init({ active: "marketing", access: "marketing" }).then((ctx) => {
     if (!ctx) return;
     API.api("/api/marketing/lps?metric=live").then(result=>{el("lp-live-metric").textContent="自分の公開確認済みLP："+(Number.isInteger(result.live)?result.live+"件":"未取得");}).catch(()=>{el("lp-live-metric").textContent="自分の公開確認済みLP：未取得";});
+    window.MarketingPRMD?.mount(el("marketing-pr-md"),{upload:title=>{
+      const dialog=el("marketing-pr-md-dialog");dialog.close();
+      if(!window.MarketingHandoffComposer.openFileUpload?.(title)){openMD();return false;}
+      return true;
+    }});
+    el("marketing-pr-md-open").disabled=!window.MarketingPRMD;
     window.MarketingHandoffComposer.mount(el("marketing-handoff-pr-composer"));
-    window.MarketingHandoffComposer.mountSavedList?.(el("savedPrList"),()=>selectPrimaryStep("pr"));
+    window.MarketingHandoffComposer.mountSavedList?.(el("savedPrList"),()=>{el("marketing-legacy-editor").open=true;selectPrimaryStep("pr");});
     window.MarketingManualShare.render(el("marketing-manual-share"));
     // A published LP can hand off its URL to the existing manual sharing form.
     const source=q0.get("lpId"),pr=q0.get("pr");
@@ -1355,6 +1388,7 @@
     window.MarketingStatusUI.render();
     window.MarketingStatusUI.checkIntake();
     selectPrimaryStep(primaryStep, {updateUrl:false});
+    if(initialMD&&window.MarketingPRMD){setUrl(false);openMD();}
      renderBiz();
     loadWork();
     loadProd();

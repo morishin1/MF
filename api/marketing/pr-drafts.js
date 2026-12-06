@@ -5,6 +5,7 @@ import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
+import {archivePrFiles} from "../../lib/marketing-drive-archive.js";
 import {productionSettings} from "../../js/marketing-lp-sites.js";
 import "../../js/marketing-story.js";
 const Story=globalThis.MarketingStory;
@@ -26,7 +27,8 @@ function listMeta(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  if(raw.planned_on!==undefined&&raw.planned_on!==null&&!validDate(raw.planned_on))return null;
  if(raw.archived!==undefined&&typeof raw.archived!=="boolean")return null;
- return {planned_on:raw.planned_on??null,archived:raw.archived===true};
+ if(raw.display_title!==undefined&&(typeof raw.display_title!=="string"||!raw.display_title.trim()||raw.display_title.length>120))return null;
+ return {planned_on:raw.planned_on??null,archived:raw.archived===true,...(raw.display_title?{display_title:raw.display_title.trim()}:{})};
 }
 function sanitize(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
@@ -116,7 +118,7 @@ const toPublic=row=>({
 });
 // A team list entry contains metadata only, never the draft body or file URLs.
 function teamSummary(row){
- const p=row.payload||{},title=p.draft?.title;
+ const p=row.payload||{},title=p.list_meta?.display_title||p.draft?.title;
  return {id:row.id,version:row.version,title:typeof title==="string"?title.slice(0,120):"無題",status:row.status,
   date:validDate(p.press_record?.date)?p.press_record.date:null,
   planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
@@ -174,13 +176,49 @@ export default async function handler(req,res){
      Object.keys(body).some(k=>!["action","id","version","archived"].includes(k)))
     return json(res,400,{error:"invalid_list_metadata"});
   const scoped=q=>q.eq("tenant_id",ctx.tenantId).neq("created_by",user.id).eq("id",body.id).eq("version",body.version);
-  const old=await scoped(sb.from(TABLE).select("payload")).maybeSingle();
+  const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
+  if(body.archived)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:old.data.created_by,pr:body.id,payload:old.data.payload});}
+  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
   const meta=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const changed=await scoped(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:{...meta,archived:body.archived}},version:body.version+1,updated_by:user.id,updated_at:new Date().toISOString()})).select("id,version,status,payload,updated_at").maybeSingle();
   if(changed.error)return errorOut(changed.error);
   return changed.data?json(res,200,{ready:true,teamItem:teamSummary(changed.data)}):json(res,409,{error:"conflict"});
+ }
+ // Dashboard edits touch only display metadata, never original text, attachments or publication.
+ if(body?.action==="dashboard_metadata"){
+  const patch=body.patch,keys=patch&&typeof patch==="object"&&!Array.isArray(patch)?Object.keys(patch):[];
+  const allowed=["display_title","planned_on","press_date","press_url"];
+  const owner=(ctx.roles||[]).includes("owner");
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||!keys.length||keys.some(k=>!allowed.includes(k))||
+   Object.hasOwn(patch,"display_title")&&(typeof patch.display_title!=="string"||!patch.display_title.trim()||patch.display_title.length>120)||
+   Object.hasOwn(patch,"planned_on")&&patch.planned_on!==null&&!validDate(patch.planned_on)||
+   Object.hasOwn(patch,"press_date")&&patch.press_date!==null&&(!validDate(patch.press_date)||patch.press_date>today)||
+   Object.hasOwn(patch,"press_url")&&(typeof patch.press_url!=="string"||patch.press_url.length>1900||patch.press_url&&!/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#\s]+$/.test(patch.press_url))||
+   Object.hasOwn(patch,"press_date")&&body.confirmed!==true)
+    return json(res,400,{error:"invalid_dashboard_metadata",hint:"タイトル・日付・PR TIMES URLを確認してください。"});
+  const scoped=q=>{q=q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);return owner?q:q.eq("created_by",user.id);};
+  const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  const payload={...old.data.payload},meta=listMeta(payload.list_meta)||{planned_on:null,archived:false};
+  if(Object.hasOwn(patch,"display_title"))meta.display_title=patch.display_title.trim();
+  if(Object.hasOwn(patch,"planned_on"))meta.planned_on=patch.planned_on;
+  if(Object.hasOwn(patch,"press_date")||Object.hasOwn(patch,"press_url")){
+   const date=Object.hasOwn(patch,"press_date")?patch.press_date:payload.press_record?.date||null;
+   const url=Object.hasOwn(patch,"press_url")?patch.press_url:payload.press_record?.url||"";
+   if(!date&&Object.hasOwn(patch,"press_url")&&url)return json(res,400,{error:"invalid_dashboard_metadata",hint:"実際の配信日も入力してください。"});
+   if(date)payload.press_record={date,url};
+   else delete payload.press_record;
+  }
+  payload.list_meta=meta;
+  if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
+  const changed=await scoped(sb.from(TABLE).update({payload,version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at,created_by").maybeSingle();
+  if(changed.error)return errorOut(changed.error);
+  if(!changed.data)return json(res,409,{error:"conflict"});
+  return json(res,200,changed.data.created_by===user.id?{ready:true,item:toPublic(changed.data)}:{ready:true,teamItem:teamSummary(changed.data)});
  }
  // List metadata never publishes or deletes a PR/LP.
  if(body?.action==="list_metadata"){
@@ -193,6 +231,8 @@ export default async function handler(req,res){
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
+  if(body.archived===true)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:user.id,pr:body.id,payload:old.data.payload});}
+  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
   const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
   if((old.data.payload.production?.outputs==="lp"||old.data.payload.press_record)&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null)
@@ -238,7 +278,7 @@ export default async function handler(req,res){
   const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
   if(prior.error)return errorOut(prior.error);
   if(!prior.data)return json(res,409,{error:"conflict"});
-  for(const key of ["file_assets","press_record","drive_source"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
+  for(const key of ["file_assets","press_record","drive_source","list_meta"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
   if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const {data,error}=await sb.from(TABLE)
    .update({payload,updated_by:user.id,version:body.version+1,updated_at:new Date().toISOString()})

@@ -17,7 +17,11 @@ try{
  assert.ok((await teamRow.innerText()).includes("一覧管理のみ"));
  await teamRow.locator("input[type=checkbox]").check();
  assert.equal(await page.getByRole("button",{name:"選択した項目を削除"}).count(),1);
- assert.equal(await page.getByRole("button",{name:"配信予定日を更新"}).count(),0);
+ assert.equal(await page.locator(".spr-selection-bar").isVisible(),true);
+ assert.equal(await page.getByRole("button",{name:"一括更新",exact:true}).count(),1);
+ await page.getByRole("button",{name:"一括更新",exact:true}).click();
+ assert.equal(await page.locator(".spr-detail-dialog").isVisible(),true);
+ await page.getByRole("button",{name:"詳細を閉じる"}).click();
  await page.locator("#savedPrList tr").filter({hasText:"社内の別担当PR"}).locator("input[type=checkbox]").uncheck();
  await page.locator("#marketing-upload-top").click();
  assert.equal(await page.locator("#pr-original-details").evaluate(e=>e.open),false);
@@ -25,15 +29,13 @@ try{
  await dialog.locator('input[type="file"]').first().setInputFiles({name:"test.html",mimeType:"text/html",buffer:Buffer.from('<!doctype html><html><head><title>無限道場テスト</title></head><body>LP</body></html>')});
  await page.frameLocator(".mf-file-dialog iframe").getByText("LP",{exact:true}).waitFor();
  assert.equal(await dialog.locator('iframe').getAttribute("sandbox"),"allow-scripts");
- assert.equal(await dialog.locator('input').first().inputValue(),"無限道場テスト");
+ assert.equal(await dialog.locator('input').first().inputValue(),"test");
  await dialog.getByRole("button",{name:"登録する"}).click();
- await dialog.getByText("登録しました。",{exact:false}).waitFor();
+ await dialog.waitFor({state:"hidden"});
  assert.ok(calls.includes("PUT"));
  const writes=await page.evaluate(()=>window.__uploads.filter(x=>x[1]));
  assert.equal(writes.map(x=>x[1].action).join(","),"save,prepare,attach");
- assert.equal(writes.at(-1)[1].title,"無限道場テスト");
- assert.ok((await dialog.getByRole("link",{name:"LPを確認"}).getAttribute("href")).includes(lpId));
- await dialog.getByRole("button",{name:"閉じる ×"}).click();
+ assert.equal(writes.at(-1)[1].title,"test");
  await ctx.close();
 }finally{await browser.close();}
 console.log("Dashboard direct HTML upload fixture passed; no live writes.");

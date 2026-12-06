@@ -553,7 +553,7 @@ async function refreshLinkedLPs(){
 async function changeListMetadata(items,patch){
  if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};
  state.busy=true;renderSavedList();
- let ok=0,failed=0;
+ let ok=0,failed=0,reason="";
  try{
   for(const item of items){
    try{
@@ -567,6 +567,25 @@ async function changeListMetadata(items,patch){
     if(!result?.item)throw Error("保存結果なし");
     rememberSaved(result.item);
     if(state.id===item.id){state.version=result.item.version;listMeta=result.item.payload.list_meta||null;}
+    ok++;
+   }catch(e){failed++;if(e?.body?.hint)reason=e.body.hint;}
+  }
+ }finally{state.busy=false;render();}
+ return {ok,failed,reason};
+}
+async function updateDashboard(items,patch){
+ if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};
+ state.busy=true;renderSavedList();
+ let ok=0,failed=0;
+ try{
+  for(const item of items){
+   try{
+    const r=await API.api("/api/marketing/pr-drafts",{method:"POST",body:{action:"dashboard_metadata",id:item.id,version:item.version,patch,confirmed:true}});
+    if(r.item){
+     rememberSaved(r.item);
+     if(state.id===item.id){state.version=r.item.version;listMeta=r.item.payload.list_meta||null;}
+    }else if(r.teamItem)state.teamItems=state.teamItems.map(x=>x.id===item.id?r.teamItem:x);
+    else throw Error("保存結果なし");
     ok++;
    }catch{failed++;}
   }
@@ -582,7 +601,7 @@ function renderSavedList(){
   for(const id of ["marketing-upload-top","marketing-upload-lp"]){const b=document.getElementById(id);if(b){b.disabled=!canUpload||!manager;b.onclick=()=>openUpload();}}
   simpleList ||= window.MarketingSimplePRList.mount(savedRoot,{
    open:item=>{if(state.busy||state.dirty)return;openSaved(item);onSavedOpen?.();},
-   reload:()=>load(),change:changeListMetadata,
+   reload:()=>load(),change:changeListMetadata,update:updateDashboard,
    upload:(item,links)=>{if(state.ready&&!state.readOnly&&!state.busy&&!state.dirty)window.MarketingFileManager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});},
    word:item=>window.MarketingFileManager?.downloadWord(item),
    format:item=>{
@@ -650,6 +669,10 @@ function render(){
 }
 window.MarketingHandoffComposer={
  startNew,
+ openFileUpload(title=""){
+  if(!state.apiChecked||!state.ready||state.readOnly||state.busy||state.dirty||!window.MarketingFileManager)return false;
+  window.MarketingFileManager.open({prefillTitle:title,onSaved:()=>load()});return true;
+ },
  mount(el){root=el;render();load();},
  mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;simpleList=null;renderSavedList();},
   setProduction(value,error,site){listProduction=value;listProductionError=error;listSite=site||"";renderSavedList();},

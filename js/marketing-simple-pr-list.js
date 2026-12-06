@@ -5,7 +5,7 @@ const h=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=c
 const dateOk=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const safeUrl=x=>{try{const u=new URL(x);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 const prDate=item=>dateOk(item.payload?.press_record?.date)?item.payload.press_record.date:null;
-const titleOf=item=>item.payload?.draft?.title||"無題";
+const titleOf=item=>item.payload?.list_meta?.display_title||item.payload?.draft?.title||"無題";
 // Drive entries are references, not imported text or proof of PR distribution.
 function driveSource(item){
  const d=item?.payload?.drive_source;
@@ -59,7 +59,7 @@ function download(item,format){
  const url=URL.createObjectURL(docx(titleOf(item),format(item))),a=h("a");a.href=url;a.download=titleOf(item).replace(/[\\/:*?"<>|]/g,"_").slice(0,100)+".docx";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function mount(root,actions){
- let model={},query="",archived=false,page=1,selected=new Set(),message="",pending=false,planDate="";
+ let model={},query="",archived=false,page=1,selected=new Set(),message="",pending=false;
  const render=m=>{model=m;draw();};
  const button=(label,fn,disabled=false,cls="of-btn sec")=>{const b=h("button",cls,label);b.type="button";b.disabled=disabled;b.onclick=fn;return b;};
  const icon=(label,text,href,click,disabled=false,word=false)=>{
@@ -68,6 +68,8 @@ function mount(root,actions){
   else if(click){e.type="button";e.onclick=click;e.disabled=disabled;}
   if(!word)e.classList.add("material-symbols-outlined");return e;
  };
+ const target=r=>r.item||{team:true,id:r.key,version:r.version};
+ const details=(r,view)=>window.MarketingPRDetails?.open({row:r,view,links:r.item?lpFor(r.item,model.lpItems||[]):[],actions,canEdit:!model.readOnly&&!model.busy&&!model.dirty&&!pending&&!archived,onSaved:()=>{selected.clear();draw();}});
  function draw(){
   const focused=document.activeElement?.id==="simple-pr-search";
   root.replaceChildren();
@@ -84,21 +86,21 @@ function mount(root,actions){
   if(!model.fileFirst&&!archived&&(model.productionError||!model.production||!(model.production.sources||[]).some(x=>x.key==="site_news"&&x.state==="ok")))root.append(h("p","mk-note","サイト原本は未取得または閲覧権限外です。"));
   if(model.dirty)root.append(h("p","mk-note","編集中の原稿を保存すると別のPRを開いたり一括変更できます。"));
   if(model.readOnly)root.append(h("p","mk-note","プレビューは読み取り専用です。"));
+  root.classList.toggle("spr-has-selection",selected.size>0);
   if(selected.size){
-   const tools=h("div","spr-toolbar"),date=h("input");date.type="date";date.value=planDate;date.onchange=()=>planDate=date.value;date.setAttribute("aria-label","配信予定日");
-   const change=async patch=>{
-    const targets=available.filter(r=>selected.has(r.key)).map(r=>r.item||{team:true,id:r.key,version:r.version});
-    if(!targets.length||disabled)return;
-    if(Object.hasOwn(patch,"archived")&&!window.confirm(patch.archived?"選択した項目を一覧から削除（非表示）します。Drive原本・Word・LP・配信履歴は残り、非表示のPRから復元できます。よろしいですか？":"選択したPRを一覧に戻しますか？"))return;
+   const tools=h("div","spr-selection-bar");tools.setAttribute("role","region");tools.setAttribute("aria-label","選択項目の一括操作");
+   const chosen=available.filter(r=>selected.has(r.key));
+   const change=async()=>{
+    if(!chosen.length||disabled)return;
+    if(!window.confirm(archived?"選択した項目を一覧に戻しますか？":"選択した項目を一覧から削除します。元ファイルは残り、復元できます。"))return;
     pending=true;draw();
-    try{const result=await actions.change(targets,patch);message="更新 "+result.ok+"件"+(result.failed?"／失敗 "+result.failed+"件（再読込して確認）":"");selected.clear();}
+    try{const result=await actions.change(chosen.map(target),{archived:!archived});message="更新 "+result.ok+"件"+(result.failed?"／失敗 "+result.failed+"件（"+(result.reason||"再読込して確認")+"）":"");selected.clear();}
     catch{message="更新できませんでした。再読込してください。";}
     finally{pending=false;draw();}
    };
-   tools.append(h("strong","",selected.size+"件選択"));
-   const hasTeam=available.some(r=>r.team&&selected.has(r.key));
-   if(!archived&&!hasTeam)tools.append(date,button("配信予定日を更新",()=>{if(dateOk(date.value))change({planned_on:date.value});else{message="配信予定日を入力してください。";draw();}},disabled),button("予定日を解除",()=>change({planned_on:null}),disabled));
-   tools.append(button(archived?"一覧に戻す":"選択した項目を削除",()=>change({archived:!archived}),disabled));root.append(tools);
+   tools.append(h("strong","spr-selection-count",selected.size+"件選択"));
+   if(!archived)tools.append(button("編集",()=>details(chosen[0]),disabled||chosen.length!==1,"of-btn sec"),button("一括更新",()=>window.MarketingPRDetails?.bulk({rows:chosen,actions,onSaved:()=>{selected.clear();draw();}}),disabled,"of-btn sec"));
+   tools.append(button(archived?"一覧に戻す":"選択した項目を削除",change,disabled,"of-btn spr-delete"),button("選択解除",()=>{selected.clear();draw();},pending||model.busy,"of-btn sec"));root.append(tools);
   }
   if(message){const m=h("p","mk-note",message);m.setAttribute("role","status");root.append(m);}
   if(!visible.length)root.append(h("p","mk-state",model.checked&&model.ready?"条件に一致する取得済みPRはありません。":"PRの取得状態を確認してください。"));
@@ -107,42 +109,32 @@ function mount(root,actions){
    const pageOwn=visible.filter(selectable);selectAll.disabled=!pageOwn.length||disabled;selectAll.checked=pageOwn.length>0&&pageOwn.every(r=>selected.has(r.key));selectAll.indeterminate=pageOwn.some(r=>selected.has(r.key))&&!selectAll.checked;
    selectAll.onchange=()=>{for(const r of pageOwn)selectAll.checked?selected.add(r.key):selected.delete(r.key);draw();};
    const first=h("th","spr-check");first.scope="col";first.append(selectAll);tr.append(first);
-   for(const label of ["PRタイトル","PR配信日","LP","Word","状態"]){const th=h("th","",label);th.scope="col";tr.append(th);}
+   for(const label of ["PRタイトル","PR配信日","LP","原稿","状態"]){const th=h("th","",label);th.scope="col";tr.append(th);}
    thead.append(tr);table.append(thead);const tbody=h("tbody");
    for(const r of visible){
     const row=h("tr"),c=h("td","spr-check"),t=h("td","spr-title"),d=h("td","spr-date"),l=h("td","spr-center"),w=h("td","spr-center"),st=h("td","spr-status");
+    if(selected.has(r.key))row.classList.add("spr-selected");
     if(selectable(r)){
      const cb=h("input");cb.type="checkbox";cb.checked=selected.has(r.key);cb.disabled=disabled;cb.setAttribute("aria-label",r.title+"を選択");cb.onchange=()=>{cb.checked?selected.add(r.key):selected.delete(r.key);draw();};c.append(cb);
     }
-    if(r.item){
-     if(r.drive){const a=h("a","spr-title-button",r.title);a.href=r.drive.url;a.target="_blank";a.rel="noopener noreferrer";t.append(a,h("small","spr-muted",r.drive.label+"・Drive原本"));}
-     else t.append(button(r.title,()=>actions.open(r.item),model.dirty||model.busy||pending,"spr-title-button"));
-     if(r.registered&&!r.date&&!r.planned)t.append(h("small","spr-muted","社内本登録済"));
-     const press=safeUrl(r.item.payload.press_record?.url);
-     if(r.date&&press){const a=h("a","",r.date.replaceAll("-","/"));a.href=press;a.target="_blank";a.rel="noopener noreferrer";a.title="PR TIMESの配信ページを開く";d.append(a);}
-     else d.textContent=r.date?r.date.replaceAll("-","/"):r.planned?r.planned.replaceAll("-","/")+"（予定）":r.drive?(r.drive.type==="slides"?"—":"未確認"):"未配信";
-     const links=lpFor(r.item,model.lpItems||[]);
-     if(links.length){
-      const first=links[0],href=(first.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:r.item.id,id:first.id});
-      l.append(icon(first.url?"公開LPの管理・確認":"LP下書きを開く","language",href,null));
-      if(links.length>1){const more=h("details","spr-lp-more");more.append(h("summary","",links.length+"件"));for(const lp of links){const a=h("a","",lp.title||lp.slug||"LP");a.href=safeUrl(lp.url)||(lp.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:r.item.id,id:lp.id});a.target="_blank";a.rel="noopener noreferrer";more.append(a);}l.append(more);}
-     }else if(model.fileFirst&&!disabled)l.append(icon("HTMLをアップロード","upload_file",null,()=>actions.upload(r.item,links)));
-     else l.append(icon(model.lpStatus==="ok"?"LP未登録":"LP確認中・取得不可","language",null,null,true));
-     const original=r.item.payload.file_assets?.word, draft=r.item.payload.draft;
-     const hasWord=!!(draft.story?.word||r.item.payload.body_override||draft.summary||draft.features?.some(f=>f.title||f.body));
-     if(original)w.append(icon("元Wordをダウンロード","W",null,async()=>{try{await actions.word(r.item);}catch{message="Word取得に失敗しました。";draw();}},false,true));
-     else if(r.drive)w.append(icon(r.drive.label+"を開く",r.drive.type==="slides"?"slideshow":"W",r.drive.url,null,false,r.drive.type!=="slides"));
-     else if(!model.fileFirst||hasWord)w.append(icon("保存原稿をWord（.docx）で出力","W",null,()=>{try{download(r.item,actions.format);}catch{message="Word出力に失敗しました。";draw();}},false,true));
-     else if(!disabled)w.append(icon("Wordをアップロード","W",null,()=>actions.upload(r.item,links),false,true));
-     else w.append(icon("Word未登録","W",null,null,true,true));
-     if(model.fileFirst&&!archived&&!disabled)t.append(button("ファイル管理",()=>actions.upload(r.item,links),false,"spr-file-action"));
-    }else if(r.team){
-     t.append(h("span","spr-title-button",r.title));
-     t.append(h("small","spr-muted","他の作成者・一覧管理のみ"));
-     if(r.registered&&!r.date&&!r.planned)t.append(h("small","spr-muted","社内本登録済"));
-     d.textContent=r.date?r.date.replaceAll("-","/"):r.planned?r.planned.replaceAll("-","/")+"（予定）":r.driveReference?"未確認":"未配信";
-     l.append(icon("関連LPは作成者が確認できます","language",null,null,true));
-     w.append(icon("原稿・Wordは作成者が確認できます","W",null,null,true,true));
+    if(r.item||r.team){
+     const title=button(r.title,()=>details(r),false,"spr-title-button");title.title=r.title;t.append(title);
+     if(r.team)t.append(h("small","spr-muted","他の作成者・一覧管理のみ"));
+     const dateText=r.date?r.date.replaceAll("-","/"):r.planned?r.planned.replaceAll("-","/")+"（予定）":r.drive||r.driveReference?"未確認":"未設定";
+     const dateButton=button(dateText+" ▾",()=>details(r),false,"spr-date-button");dateButton.title="配信日を確認・編集";d.append(dateButton);
+     if(r.item){
+      const links=lpFor(r.item,model.lpItems||[]);
+      l.append(icon(links.length?"LPプレビュー":"LPを追加",links.length?"language":"add",null,()=>links.length?details(r,"lp"):actions.upload(r.item,links),!links.length&&disabled));
+      const p=r.item.payload,draft=p.draft,hasWord=!!(p.file_assets?.word||r.drive&&r.drive.type!=="slides"||draft.story?.word||p.body_override||draft.summary||draft.features?.some(f=>f.title||f.body));
+      const hasPDF=!!p.file_assets?.pdf;
+      if(hasWord)w.append(icon("Word・原稿プレビュー","W",null,()=>details(r,"word"),false,true));
+      if(hasPDF){const pdf=icon("PDFプレビュー","PDF",null,()=>details(r,"pdf"),false,true);pdf.classList.add("spr-pdf");w.append(pdf);}
+      if(r.drive?.type==="slides"&&!hasWord&&!hasPDF)w.append(icon("参考資料を開く","slideshow",null,()=>details(r,"word")));
+      if(!hasWord&&!hasPDF&&r.drive?.type!=="slides")w.append(icon("原稿を追加","add",null,()=>actions.upload(r.item,links),disabled));
+      if(!archived)row.onclick=e=>{if(!e.target.closest("button,a,input,select,textarea,summary,label"))details(r);};
+     }else{
+      l.append(icon("関連LPは作成者が確認できます","language",null,null,true));w.append(icon("原稿は作成者が確認できます","W",null,null,true,true));
+     }
     }else{
      const src=r.source;const href=typeof src.originalUrl==="string"&&src.originalUrl.startsWith("/admin-site-news.html")?src.originalUrl:safeUrl(src.publicUrl);
      if(href){const a=h("a","spr-title-button",r.title);a.href=href;a.target="_blank";a.rel="noopener noreferrer";t.append(a);}else t.append(h("span","",r.title));
