@@ -45,7 +45,7 @@ try{
   `}));
   const page=await context.newPage();
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
-  await page.goto(BASE+"/marketing/?step=pr");
+  await page.goto(BASE+"/marketing/?step=pr&editor=legacy");
   await page.locator("#marketing-handoff-pr-composer .mpr-tabs").waitFor();
   check(await page.locator("#marketing-handoff-pr-composer [role=tab]").count()===5,"five PR subtabs "+width);
   check(await page.locator("#mkt-panel-pr").isVisible(),"PR primary tab visible "+width);
@@ -75,7 +75,9 @@ try{
   await page.locator("#mkt-share-pr").click();
   check(await page.getByRole("button",{name:"Xでシェア"}).isVisible(),"manual X share available "+width);
   check(await page.getByRole("button",{name:"Instagram用リンクをコピー"}).isVisible(),"manual Instagram link available "+width);
-  await page.locator('[data-new-original="true"]').first().click();
+  await page.locator("#mkt-tab-list").click();
+  await page.locator("#mkt-resume-pr").click();
+  await page.locator("#marketing-legacy-new").click();
   await page.getByLabel("企画タイトル",{exact:true}).fill("ストーリー研修の発表");
   check(await page.locator(".spr-story-field textarea").count()===13,"13 story inputs "+width);
   await page.locator(".spr-story-group summary").nth(0).click();

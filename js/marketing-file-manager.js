@@ -23,14 +23,14 @@ async function downloadWord(item){
  if(!response.ok)throw Error("Wordを取得できません。");
  const url=URL.createObjectURL(await response.blob());a.href=url;a.download=r.file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-function open({item=null,links=[],onSaved=()=>{}}={}){
+function open({item=null,links=[],prefillTitle="",onSaved=()=>{}}={}){
  if(document.querySelector(".mf-file-dialog"))return;
  const dialog=el("dialog",undefined,"mf-file-dialog"),box=el("div",undefined,"mf-file-body");
  const head=el("div",undefined,"mf-file-head"),h=el("h2",item?"ファイル管理":"ファイルをアップロード");
  let busy=false,record=item,requestId=crypto.randomUUID(),uploadedLP=null,htmlDone=false,wordDone=false,changed=false,pendingHtml=null,pendingWord=null;
  const close=()=>{if(busy)return;dialog.close();};
  head.append(h,button("閉じる ×",close));
- const title=el("input");title.maxLength=120;title.value=item?.payload?.draft?.title||"";title.placeholder="企画・PRタイトル";title.readOnly=!!item;
+ const title=el("input");title.maxLength=120;title.value=item?.payload?.draft?.title||String(prefillTitle||"").slice(0,120);title.placeholder="企画・PRタイトル";title.readOnly=!!item;
  const html=el("input");html.type="file";html.accept=".html,.htm,text/html";
  const word=el("input");word.type="file";word.accept=".docx";
  const slug=el("input");slug.maxLength=80;slug.placeholder="lp-...（英小文字・数字・ハイフン）";

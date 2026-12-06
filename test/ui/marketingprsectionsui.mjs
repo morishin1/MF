@@ -41,7 +41,7 @@ try {
     const page = await context.newPage();
     const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
     let alerted = false; page.on("dialog", (d) => { alerted = true; d.dismiss(); });
-    await page.goto(BASE + "/marketing/?step=pr");
+    await page.goto(BASE + "/marketing/?step=pr&editor=legacy");
     const C = page.locator("#marketing-handoff-pr-composer");
     await C.locator(".mpr-tabs").waitFor();
     await C.locator(".mpr-field").filter({ hasText: "タイトル" }).locator("input").first().fill("架空：地域向けAI研修の開始");

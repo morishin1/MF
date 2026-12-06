@@ -1,0 +1,27 @@
+
+#marketing-pr-md{margin:12px 0 18px;min-width:0}
+#marketing-legacy-editor{margin:14px 0}
+#marketing-legacy-editor>summary{cursor:pointer;font-size:13px;color:var(--of-mute,#667085)}
+#marketing-legacy-editor[open]>summary{margin-bottom:10px}
+#mkt-panel-pr:has(#marketing-legacy-editor[open]) #marketing-pr-md{display:none}
+#mkt-panel-pr:not(:has(#marketing-legacy-editor[open])) #mkt-share-pr{display:none}
+.prmd-form{background:#fff;border:1px solid #dedfe4;border-radius:12px;padding:20px;display:grid;gap:12px;min-width:0}
+.prmd-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.prmd-header h3{margin:0;color:#1d2542;font-size:18px}
+.prmd-count{font-size:12px;color:#687181;font-variant-numeric:tabular-nums}
+.prmd-note,.prmd-hint{font-size:12px;color:#687181;line-height:1.6;margin:0}
+.prmd-fields{display:grid;gap:7px;min-width:0}
+.prmd-field{min-width:0;border:1px solid #e0e3e8;border-radius:7px;padding:9px 12px;background:white}
+.prmd-field:first-child,.prmd-field:nth-child(2){border:0;padding:4px 0}
+.prmd-label{font-size:14px;font-weight:700;color:#1d2542}
+.prmd-label span:first-child{margin-right:10px}
+details.prmd-field>summary{cursor:pointer}
+.prmd-marker{color:#687181;font-size:11px;font-weight:400}
+.prmd-hint{margin:6px 0 3px}
+.prmd-input{box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:1px solid #dce0e5;border-radius:6px;padding:9px 10px;background:white;font:inherit;color:#1d2542}
+textarea.prmd-input{resize:vertical;display:block}
+.prmd-input:focus{outline:2px solid #386db5;outline-offset:1px}
+.prmd-field.prmd-visual{background:#f8fafc}
+.prmd-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.prmd-reset{background:none;border:0;color:#667085;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
+@media(max-width:620px){.prmd-form{padding:12px}.prmd-actions .of-btn{white-space:normal}.prmd-header h3{font-size:16px}}

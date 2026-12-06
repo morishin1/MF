@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+const ctx={window:{}};vm.runInNewContext(readFileSync(new URL("../js/marketing-pr-md.js",import.meta.url),"utf8"),ctx);
+const m=ctx.window.MarketingPRMD;
+assert.equal(m.fields.length,10);
+assert.deepEqual(Array.from(m.fields, x=>x[1]),["タイトル","サブタイトル","メインビジュアル","リード文","背景・社会課題","サービス・取り組みの概要","特徴・強み","実績・具体的な事例","今後の展望","会社概要・問い合わせ先"]);
+assert.equal(m.markdown({title:"  "}),null);
+const md=m.markdown({...m.empty(),title:"地域AI研修",lead:"提供を開始します。\n# 入力内の見出し",visual:"写真.jpg",results:"参加10人"});
+assert.match(md,/### 1\. タイトル\n\n> 地域AI研修/);
+assert.match(md,/### 3\. メインビジュアル\n\n> 写真\.jpg/);
+assert.match(md,/> # 入力内の見出し/);
+assert.match(md,/### 8\. 実績・具体的な事例\n\n> 参加10人/);
+assert.match(md,/### 10\. 会社概要・問い合わせ先\n\n> （未入力・要確認）/);
+assert.match(md,/Word \.docx/);assert.match(md,/HTML \.html/);assert.match(md,/創作しない/);
+assert.ok(m.filename("AI/PR:*").endsWith(".md")&&!/[/:*]/.test(m.filename("AI/PR:*")));
+assert.doesNotMatch(readFileSync(new URL("../js/marketing-pr-md.js",import.meta.url),"utf8"),/\bfetch\(|API\.api|localStorage|sessionStorage/);
+console.log("PR TIMES ten-field Markdown and no-network tests passed");

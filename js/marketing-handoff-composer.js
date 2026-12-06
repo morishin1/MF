@@ -650,6 +650,10 @@ function render(){
 }
 window.MarketingHandoffComposer={
  startNew,
+ openFileUpload(title=""){
+  if(!state.apiChecked||!state.ready||state.readOnly||state.busy||state.dirty||!window.MarketingFileManager)return false;
+  window.MarketingFileManager.open({prefillTitle:title,onSaved:()=>load()});return true;
+ },
  mount(el){root=el;render();load();},
  mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;simpleList=null;renderSavedList();},
   setProduction(value,error,site){listProduction=value;listProductionError=error;listSite=site||"";renderSavedList();},
