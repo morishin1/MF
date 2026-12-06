@@ -25,6 +25,11 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
  body.append(h("p",row.status+(row.team?" ／ 他の担当者の一覧情報のみ":""),"mk-note"),fields);
  const status=h("p","","mk-note");status.setAttribute("role","status");
  const controls=h("div",undefined,"spr-detail-actions");
+ const driveLinks=h("div",undefined,"spr-detail-actions");
+ const saved=(kind,asset)=>{const id=asset?.drive_backup?.id;if(typeof id==="string"&&/^[A-Za-z0-9_-]{10,200}$/.test(id))driveLinks.append(link(kind+"のDrive原本","https://drive.google.com/file/d/"+id+"/view"));};
+ saved("Word",p.file_assets?.word);saved("PDF",p.file_assets?.pdf);for(const lp of links)saved("LP",lp.upload||lp.draft?.upload);
+ if(row.drive)driveLinks.append(link("Drive原本を開く",row.drive.url));
+ if(driveLinks.children.length)body.append(driveLinks);
  const save=button("保存する",async()=>{
   if(!title.value.trim()){status.textContent="タイトルを入力してください。";return;}
   const patch={display_title:title.value.trim(),planned_on:planned.value||null};

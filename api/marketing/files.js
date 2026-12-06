@@ -5,6 +5,7 @@ import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {BUCKET,MAX_BYTES,UUID,validName,assetPath,validateAsset,checkStored} from "../../lib/marketing-file-assets.js";
 import {validSlug} from "../../js/marketing-lp-sites.js";
+import {archiveAsset,archiveStatus} from "../../lib/marketing-drive-archive.js";
 const PR="gw_marketing_pr_drafts",LP="gw_marketing_lps";
 const PR_FIELDS="id,version,status,payload,created_at,updated_at,registered_at";
 const shape=p=>({id:p.id,version:p.version,status:p.status,payload:p.payload,createdAt:p.created_at,updatedAt:p.updated_at,registeredAt:p.registered_at});
@@ -17,6 +18,7 @@ export default async function handler(req,res){
  const ctx=await gwContext(user.id);if(!ctx.tenantId||!accessOf(ctx).marketing)return json(res,403,{error:"forbidden"});
  const read=req.method==="GET",q=new URL(req.url||"/","https://localhost").searchParams,b=read?Object.fromEntries(q):await readJson(req);
  if(!read&&process.env.VERCEL_ENV!=="production")return json(res,403,{error:"preview_read_only"});
+ if(read&&q.get("driveStatus")==="1")return json(res,200,await archiveStatus(ctx.tenantId));
  if(!b||typeof b!=="object"||!UUID.test(b.pr||""))return json(res,400,{error:"invalid_reference"});
  const sb=admin(),own=x=>x.eq("tenant_id",ctx.tenantId).eq("created_by",user.id);
  const fail=()=>json(res,503,{error:"file_store_unavailable",hint:"ファイル保存先・接続を確認してください。"});
@@ -24,6 +26,8 @@ export default async function handler(req,res){
   const pr=await own(sb.from(PR).select(PR_FIELDS)).eq("id",b.pr).maybeSingle();
   if(pr.error)return fail();if(!pr.data)return json(res,404,{error:"not_found"});
   const row=pr.data,kind=b.kind;
+  const backup=asset=>archiveAsset(sb,{tenant:ctx.tenantId,author:user.id,pr:row.id,kind,asset});
+  const backupError=()=>json(res,503,{error:"drive_backup_failed",hint:"Google Driveへの原本保存を確認できません。権限・接続を確認して再試行してください。GWのファイルは消していません。"});
   const path=id=>assetPath(ctx.tenantId,user.id,b.pr,kind,id);
   if(read){
    if(!["html","word","pdf"].includes(kind))return json(res,400,{error:"invalid_kind"});
@@ -57,6 +61,10 @@ export default async function handler(req,res){
   if(kind==="word"||kind==="pdf"){
    if(row.payload?.file_assets?.[kind]?.id===meta.id&&row.payload.file_assets[kind].sha256===meta.sha256)return json(res,200,{item:shape(row)});
    if(b.version!==row.version)return json(res,409,{error:"conflict"});
+   try{
+    if(row.payload?.file_assets?.[kind])await backup(row.payload.file_assets[kind]);
+    const drive=await backup(meta);if(drive)meta.drive_backup=drive;
+   }catch{return backupError();}
    const payload={...row.payload,file_assets:{...row.payload.file_assets,[kind]:meta}};
    const changed=await own(sb.from(PR).update({payload,version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{item:shape(changed.data)}):json(res,409,{error:"conflict"});
@@ -70,9 +78,11 @@ export default async function handler(req,res){
    if(old.error)return fail();
    if(old.data?.draft?.upload?.id===meta.id&&old.data.draft.upload.sha256===meta.sha256&&old.data.slug===b.slug&&old.data.site_id==="corp"&&old.data.state!=="archived")return json(res,200,{lp:{id:old.data.id,version:old.data.version,state:old.data.state},file:meta});
    if(!old.data||!old.data.draft?.upload||old.data.state==="archived"||old.data.version!==b.lpVersion||old.data.slug!==b.slug||old.data.site_id!=="corp")return json(res,409,{error:"conflict",hint:"差し替え対象・URL・更新状態を確認してください。"});
+   try{await backup(old.data.draft.upload);const drive=await backup(meta);if(drive)meta.drive_backup=drive;}catch{return backupError();}
    const changed=await own(sb.from(LP).update({draft,version:b.lpVersion+1,draft_version:b.lpVersion+1,updated_at:new Date().toISOString(),...(old.data.state==="review"?{state:"draft"}:{})})).eq("id",b.lp).eq("pr_id",row.id).eq("version",b.lpVersion).select("id,version,state").maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{lp:changed.data,file:meta}):json(res,409,{error:"conflict"});
   }
+  try{const drive=await backup(meta);if(drive)meta.drive_backup=drive;}catch{return backupError();}
   const created=await sb.from(LP).insert({id:meta.id,tenant_id:ctx.tenantId,created_by:user.id,pr_id:row.id,site_id:"corp",slug:b.slug,is_default:false,draft}).select("id,version,state").single();
   if(created.error){
    if(created.error.code!=="23505")return fail();

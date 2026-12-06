@@ -553,7 +553,7 @@ async function refreshLinkedLPs(){
 async function changeListMetadata(items,patch){
  if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};
  state.busy=true;renderSavedList();
- let ok=0,failed=0;
+ let ok=0,failed=0,reason="";
  try{
   for(const item of items){
    try{
@@ -568,10 +568,10 @@ async function changeListMetadata(items,patch){
     rememberSaved(result.item);
     if(state.id===item.id){state.version=result.item.version;listMeta=result.item.payload.list_meta||null;}
     ok++;
-   }catch{failed++;}
+   }catch(e){failed++;if(e?.body?.hint)reason=e.body.hint;}
   }
  }finally{state.busy=false;render();}
- return {ok,failed};
+ return {ok,failed,reason};
 }
 async function updateDashboard(items,patch){
  if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};

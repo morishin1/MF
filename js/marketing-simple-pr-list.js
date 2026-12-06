@@ -94,7 +94,7 @@ function mount(root,actions){
     if(!chosen.length||disabled)return;
     if(!window.confirm(archived?"選択した項目を一覧に戻しますか？":"選択した項目を一覧から削除します。元ファイルは残り、復元できます。"))return;
     pending=true;draw();
-    try{const result=await actions.change(chosen.map(target),{archived:!archived});message="更新 "+result.ok+"件"+(result.failed?"／失敗 "+result.failed+"件（再読込して確認）":"");selected.clear();}
+    try{const result=await actions.change(chosen.map(target),{archived:!archived});message="更新 "+result.ok+"件"+(result.failed?"／失敗 "+result.failed+"件（"+(result.reason||"再読込して確認")+"）":"");selected.clear();}
     catch{message="更新できませんでした。再読込してください。";}
     finally{pending=false;draw();}
    };

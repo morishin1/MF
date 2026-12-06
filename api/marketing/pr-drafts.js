@@ -5,6 +5,7 @@ import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
+import {archivePrFiles} from "../../lib/marketing-drive-archive.js";
 import {productionSettings} from "../../js/marketing-lp-sites.js";
 import "../../js/marketing-story.js";
 const Story=globalThis.MarketingStory;
@@ -175,9 +176,11 @@ export default async function handler(req,res){
      Object.keys(body).some(k=>!["action","id","version","archived"].includes(k)))
     return json(res,400,{error:"invalid_list_metadata"});
   const scoped=q=>q.eq("tenant_id",ctx.tenantId).neq("created_by",user.id).eq("id",body.id).eq("version",body.version);
-  const old=await scoped(sb.from(TABLE).select("payload")).maybeSingle();
+  const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
+  if(body.archived)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:old.data.created_by,pr:body.id,payload:old.data.payload});}
+  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
   const meta=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const changed=await scoped(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:{...meta,archived:body.archived}},version:body.version+1,updated_by:user.id,updated_at:new Date().toISOString()})).select("id,version,status,payload,updated_at").maybeSingle();
   if(changed.error)return errorOut(changed.error);
@@ -228,6 +231,8 @@ export default async function handler(req,res){
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
+  if(body.archived===true)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:user.id,pr:body.id,payload:old.data.payload});}
+  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
   const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
   if((old.data.payload.production?.outputs==="lp"||old.data.payload.press_record)&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null)

@@ -36,6 +36,7 @@ function open({item=null,links=[],prefillTitle="",onSaved=()=>{}}={}){
  const selectedLP=()=>links.find(x=>x.id===replace.value);
  replace.onchange=()=>{const lp=selectedLP();slug.value=lp?.slug||"lp-"+requestId;slug.readOnly=!!lp;};
  const advanced=el("details");advanced.hidden=true;advanced.append(el("summary","LPの設定（任意）"),label("LP登録先",replace),label("URL用ページ名",slug));
+ const driveStatus=el("p","Google Driveの保存先を確認中…","mf-file-note");
  const status=el("p","","mf-file-note");status.setAttribute("role","status");
  const frame=el("iframe");frame.hidden=true;frame.title="アップロードHTMLの安全なプレビュー";
  function drawFiles(){picked.replaceChildren();for(const [kind,file] of Object.entries(selected)){const row=el("div",undefined,"mf-picked-row");row.append(el("span",file.name),button(completed.has(kind)?"登録済み":"外す",()=>{if(busy||completed.has(kind))return;delete selected[kind];delete pending[kind];drawFiles();}));row.lastChild.disabled=busy||completed.has(kind);picked.append(row);}advanced.hidden=!selected.html;if(!selected.html)frame.hidden=true;}
@@ -71,8 +72,9 @@ function open({item=null,links=[],prefillTitle="",onSaved=()=>{}}={}){
   finally{busy=false;save.disabled=false;for(const e of [picker,title,slug,replace])e.disabled=false;drawFiles();}
   if(success)dialog.close();
  },true);
- box.append(head,label("企画タイトル",title),drop,advanced,frame,status,save);dialog.append(box);document.body.append(dialog);
+ box.append(head,label("企画タイトル",title),drop,driveStatus,advanced,frame,status,save);dialog.append(box);document.body.append(dialog);
  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});dialog.addEventListener("close",()=>{dialog.remove();if(changed)onSaved();},{once:true});dialog.showModal();
+ API.api("/api/marketing/files?driveStatus=1").then(r=>{driveStatus.textContent=r?.configured?(r.ready?"Google Drive連携済み：アップロード時に原本も保存します。":"Google Driveに接続できません。登録時に再確認します。"):"Google Drive未接続：現在はGW内のみ保存します。";}).catch(()=>{driveStatus.textContent="Google Driveの接続状態を確認できません。";});
 }
 window.MarketingFileManager={open,downloadWord,getAsset,kindOf};
 })();
