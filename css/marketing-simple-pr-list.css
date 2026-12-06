@@ -90,3 +90,5 @@ body.marketing-app .spr-analysis-table td a{display:inline-block;white-space:now
 button.spr-drive-pending{cursor:pointer;text-decoration:underline}
 .mf-registration-notice{position:fixed;right:20px;bottom:20px;z-index:1000;max-width:calc(100vw - 40px);box-sizing:border-box;display:flex;align-items:center;gap:12px;border-radius:10px;padding:12px 16px;background:#1d2542;color:#fff;box-shadow:0 5px 20px #15213a35;font-size:13px}
 .mf-registration-notice button{background:#fff;color:#1d2542;padding:5px 10px}
+
+body.marketing-app .spr-analysis-table th:first-child{width:36px;text-align:center}body.marketing-app .spr-analysis-table th:nth-child(2){width:auto}body.marketing-app .spr-analysis-table th:nth-child(n+3){width:106px;text-align:left}.spr-analysis-head{flex-wrap:wrap}.spr-analysis-head h3{flex:1}

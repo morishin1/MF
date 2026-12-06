@@ -5,7 +5,7 @@ import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
-import {archivePrFiles} from "../../lib/marketing-drive-archive.js";
+
 import {productionSettings} from "../../js/marketing-lp-sites.js";
 import "../../js/marketing-story.js";
 const Story=globalThis.MarketingStory;
@@ -33,7 +33,7 @@ function pressUrl(value){
 }
 function analysisReady(p){
  const date=p.press_record?.date,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
- return validDate(date)&&date<=today&&!!pressUrl(p.press_record?.url)&&!!publicHttps(p.list_meta?.lp_url);
+ return validDate(date)&&date<=today;
 }
 function listMeta(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
@@ -137,7 +137,7 @@ function teamSummary(row){
   date:validDate(p.press_record?.date)?p.press_record.date:null,
   planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
   archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
-  driveReference:!!p.drive_source,drivePending:Object.values(p.file_assets||{}).some(x=>x?.drive_pending===true),analysis:p.list_meta?.analysis===true&&analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
+  driveReference:!!p.drive_source,drivePending:Object.values(p.file_assets||{}).some(x=>x?.drive_pending===true),analysis:analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
 }
 export default async function handler(req,res){
  const user=await requireUser(req,res);if(!user)return;
@@ -193,8 +193,7 @@ export default async function handler(req,res){
   const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
-  if(body.archived)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:old.data.created_by,pr:body.id,payload:old.data.payload});}
-  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
+  // Hiding is reversible; no original or backup is removed, even while Drive is unavailable.
   const meta=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const changed=await scoped(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:{...meta,archived:body.archived}},version:body.version+1,updated_by:user.id,updated_at:new Date().toISOString()})).select("id,version,status,payload,updated_at").maybeSingle();
   if(changed.error)return errorOut(changed.error);
@@ -230,13 +229,11 @@ export default async function handler(req,res){
    else delete payload.press_record;
   }
   if(Object.hasOwn(patch,"lp_url")){if(patch.lp_url)meta.lp_url=publicHttps(patch.lp_url);else delete meta.lp_url;}
-  if(Object.hasOwn(patch,"analysis")){if(patch.analysis)meta.analysis=true;else delete meta.analysis;}
+  // The actual distribution date is the source of truth. URL completeness is independent.
+  if(patch.analysis===true&&!analysisReady(payload))return json(res,400,{error:"analysis_incomplete",hint:"実際の配信日を登録してください。"});
+  if(meta.archived&&patch.analysis===true)return json(res,400,{error:"analysis_archived",hint:"非表示のPRを復元してください。"});
+  if(analysisReady(payload))meta.analysis=true;else delete meta.analysis;
   payload.list_meta=meta;
-  if(meta.analysis&&!analysisReady(payload)){
-   if(patch.analysis===true)return json(res,400,{error:"analysis_incomplete",hint:"実際の配信日・PR TIMES掲載URL・公開LP URLを登録してください。"});
-   delete meta.analysis;
-  }
-  if(meta.analysis&&meta.archived&&patch.analysis===true)return json(res,400,{error:"analysis_archived",hint:"非表示のPRを復元してから効果分析へ移動してください。"});
   if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const changed=await scoped(sb.from(TABLE).update({payload,version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at,created_by").maybeSingle();
   if(changed.error)return errorOut(changed.error);
@@ -254,8 +251,7 @@ export default async function handler(req,res){
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
-  if(body.archived===true)try{await archivePrFiles(sb,{tenant:ctx.tenantId,author:user.id,pr:body.id,payload:old.data.payload});}
-  catch{return json(res,503,{error:"drive_backup_failed",hint:"Driveの原本保存を確認できないため、一覧から削除していません。"});}
+  // Visibility-only changes preserve original files and any pending Drive backup.
   const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
   if((old.data.payload.production?.outputs==="lp"||old.data.payload.press_record)&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null)

@@ -15,7 +15,7 @@ function shell(title){
  d.addEventListener("cancel",e=>{if(busy)e.preventDefault();});d.addEventListener("close",()=>{for(const u of urls)URL.revokeObjectURL(u);d.remove();},{once:true});
  return {d,body,urls,setBusy};
 }
-function open({row,view="word",links=[],actions,canEdit,onSaved}){
+function open({row,view="word",links=[],actions,canEdit,canSync=canEdit,onSaved}){
  const s=shell(row.title);if(!s)return;const {d,body}=s,p=row.item?.payload||{},fields=h("div",undefined,"spr-detail-fields");
  const title=h("input");title.value=row.title;title.maxLength=120;title.setAttribute("aria-label","PRタイトル");
  const planned=h("input");planned.type="date";planned.value=row.planned||"";planned.setAttribute("aria-label","配信予定日");
@@ -35,7 +35,7 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
  saved("Word","word",p.file_assets?.word);saved("PDF","pdf",p.file_assets?.pdf);for(const lp of links)saved("LP","html",lp.upload||lp.draft?.upload,lp.id);
  if(pending.length){
   driveLinks.append(h("span","Drive未保存（GW登録済み）","spr-drive-pending"));
-  if(canEdit)driveLinks.append(button("Driveへ再保存",async()=>{
+  if(canSync)driveLinks.append(button("Driveへ再保存",async()=>{
    s.setBusy(true);let completed=0;
    try{
     for(const {label,...asset} of pending){await API.api("/api/marketing/files",{method:"POST",body:{action:"sync_drive",pr:row.item.id,...asset}});completed++;}
@@ -52,17 +52,14 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
   if((actual.value||null)!==(row.date||null)){if(!confirm("実際のPR配信日を変更しますか？（外部配信は行いません）"))return;patch.press_date=actual.value||null;}
   if(url.value.trim()!==(row.pressUrl||p.press_record?.url||""))patch.press_url=url.value.trim();
   if(lp.value.trim()!==(row.lpUrl||p.list_meta?.lp_url||""))patch.lp_url=lp.value.trim();
-  if(mode==="analysis"){
-   if(!actual.value||actual.value>actual.max||!url.value.trim()||!lp.value.trim()){status.textContent="実際の配信日・PR TIMES掲載URL・公開LP URLを入力してください。";return;}
-   if(!confirm("配信済みPRを効果分析へ移動しますか？（外部への配信や公開は行いません）"))return;
-   patch.analysis=true;
-  }else if(mode==="return"){if(!confirm("このPRをダッシュボードに戻しますか？"))return;patch.analysis=false;}
+  if(mode==="analysis"&&(!actual.value||actual.value>actual.max)){status.textContent="実際の配信日を入力してください。";return;}
+  if(mode==="analysis")patch.analysis=true;
   s.setBusy(true);
-  try{const r=await actions.update([target(row)],patch);if(r.ok===1){d.close();onSaved?.();if(mode==="analysis")actions.navigate?.("analytics");else if(mode==="return")actions.navigate?.("list");}else status.textContent=r.reason||"保存できませんでした。再読込して確認してください。";}
+  try{const r=await actions.update([target(row)],patch);if(r.ok===1){d.close();onSaved?.();if(actual.value&&!row.analysis)actions.navigate?.("analytics");else if(!actual.value&&row.analysis)actions.navigate?.("list");}else status.textContent=r.reason||"保存できませんでした。再読込して確認してください。";}
   catch{status.textContent="保存できませんでした。";}
   finally{s.setBusy(false);}
  };
- if(canEdit){controls.append(button("保存する",()=>submit("save")),button(row.analysis?"ダッシュボードに戻す":"配信済みとして効果分析へ",()=>submit(row.analysis?"return":"analysis"),true));if(row.item)controls.append(button("ファイル追加・差し替え",()=>{d.close();actions.upload(row.item,links);}));}
+ if(canEdit){controls.append(button("保存する",()=>submit("save"),true));if(row.item)controls.append(button("ファイル追加・差し替え",()=>{d.close();actions.upload(row.item,links);}));}
  else for(const input of [title,planned,actual,url,lp])input.disabled=true;
  body.append(controls,status);
  if(row.item){
@@ -71,7 +68,7 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
    const seq=++request;content.replaceChildren(h("p","読み込み中…","mk-note"));
    const current=()=>d.open&&seq===request;
    try{
-    if(kind==="distribution"){content.replaceChildren(h("p","配信日と公開URLを登録すると、効果分析タブで管理できます。","mk-note"));if(row.pressUrl)content.append(link("PR TIMESを開く",row.pressUrl));if(row.lpUrl)content.append(link("公開LPを開く",row.lpUrl));return;}
+    if(kind==="distribution"){content.replaceChildren(h("p","実際の配信日を登録すると効果分析へ自動で移動します。URLは後から登録できます。配信日を解除するとダッシュボードへ戻ります。","mk-note"));if(row.pressUrl)content.append(link("PR TIMESを開く",row.pressUrl));if(row.lpUrl)content.append(link("公開LPを開く",row.lpUrl));return;}
     if(kind==="lp"){
      content.replaceChildren();
      if(row.lpUrl)content.append(link("公開LPを開く",row.lpUrl));
