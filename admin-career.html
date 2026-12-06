@@ -1023,6 +1023,47 @@
   }
 
   // ---- 評価（モーダル） ------------------------------------------------------------
+  // v1試行評価：承認前の参考値。既存のLevel評価とは分けて保存する。
+  function developmentTrialHtml(d) {
+    const t=d.developmentTemplate;
+    if(!t)return "";
+    const prev=d.draft?.evidence_summary?.developmentTrial;
+    const role=prev?.role||"";
+    const courses=d.development?.courses||[];
+    const status={preparing:"準備中",unassigned:"未割当",enrolled:"受講中",not_linked:"ID未連携",not_eligible:"対象外",unavailable:"取得できません"};
+    return '<details class="cr-ev" id="rv-development" style="margin:12px 0;" '+(role?'open':'')+'><summary><b>社員・管理職育成評価（試行・100点）</b></summary><p class="cr-note">正式評価・昇給・雇用判断には反映しません。評価期間と目標を合意し、事実と支援の記録で評価します。未確認は0点にしません。</p><label for="dev-role">合意した評価役割</label><select id="dev-role"><option value="">今回は試行評価しない</option>'+t.roles.map(r=>'<option value="'+esc(r.key)+'" '+(r.key===role?'selected':'')+'>'+esc(r.label)+'</option>').join('')+'</select><div id="dev-fields" '+(!role?'hidden':'')+'>'+t.criteria.map(c=>'<div class="cr-crit"><label for="dev-rating-'+esc(c.key)+'"><b>'+esc(c.label)+'</b> <span data-dev-weight="'+esc(c.key)+'"></span></label><p class="cr-note">'+esc(c.evidence)+'</p><select id="dev-rating-'+esc(c.key)+'" data-dev-rating="'+esc(c.key)+'">'+t.scale.map(s=>'<option value="'+(s.value===null?'':s.value)+'" '+((prev?.ratings?.[c.key]?.rating??null)===s.value?'selected':'')+'>'+esc(s.label)+'</option>').join('')+'</select><label for="dev-evidence-'+esc(c.key)+'">評価根拠・支援・改善</label><textarea id="dev-evidence-'+esc(c.key)+'" rows="2" maxlength="1200" placeholder="確認した事実、目標、結果">'+esc(prev?.ratings?.[c.key]?.evidence||'')+'</textarea></div>').join('')+'<div id="dev-manager" '+(role!=="manager"?'hidden':'')+'><h3>部下の育成・権限委譲の記録</h3><p class="cr-note">育成に点を付ける場合は全項目を記録してください。</p>'+t.managerFields.map(([key,label])=>'<label for="dev-m-'+esc(key)+'">'+esc(label)+'</label><textarea rows="2" maxlength="1200" id="dev-m-'+esc(key)+'">'+esc(prev?.managerEvidence?.[key]||'')+'</textarea>').join('')+'</div><p id="dev-score" role="status" aria-live="polite"></p></div><h3>無限道場の学習状況（参考）</h3><p class="cr-note">講義完了は実務成果・コース修了とは別です。点数への自動加算はありません。</p><ul>'+courses.map(c=>'<li>'+esc(c.title)+'：'+esc(c.status==="enrolled"?c.completedLessons+" / "+c.totalLessons+" 講義完了":status[c.status]||"未確認")+'</li>').join('')+'</ul></details>';
+  }
+  function initDevelopmentTrial() {
+    const t=detail.developmentTemplate;
+    const role=el("dev-role");
+    if(!t||!role)return;
+    const refresh=()=>{
+      const r=role.value;
+      el("dev-fields").hidden=!r;
+      el("dev-manager").hidden=r!=="manager";
+      if(!r)return;
+      let units=0, weight=0, missing=0;
+      for(const c of t.criteria){
+        const w=c.weights[r];
+        const val=el("dev-rating-"+c.key).value;
+        document.querySelector('[data-dev-weight="'+c.key+'"]').textContent='（'+w+'点）';
+        if(val===""){missing++;continue;}
+        units+=w*Number(val);weight+=w;
+      }
+      const score=Math.round(units*2.5)/10;
+      el("dev-score").textContent=missing?'未確定：確認済み '+score+' / '+weight+'点（未確認 '+missing+'項目）':'参考評価：'+score+' / 100点';
+    };
+    role.addEventListener("change",refresh);
+    document.querySelectorAll("[data-dev-rating]").forEach(n=>n.addEventListener("change",refresh));
+    refresh();
+  }
+  function developmentTrialPayload(){
+    const t=detail.developmentTemplate, role=el("dev-role");
+    if(!t||!role)return {};
+    if(!role.value)return detail.draft?.evidence_summary?.developmentTrial?{developmentTrial:null}:{};
+    return {developmentTrial:{version:t.version,role:role.value,ratings:Object.fromEntries(t.criteria.map(c=>{const raw=el("dev-rating-"+c.key).value;return [c.key,{rating:raw===""?null:Number(raw),evidence:el("dev-evidence-"+c.key).value}];})),managerEvidence:role.value==="manager"?Object.fromEntries(t.managerFields.map(([k])=>[k,el("dev-m-"+k).value])):{}}};
+  }
+
   async function openReview() {
     const d = detail;
     const draft = d.draft;
@@ -1053,6 +1094,7 @@
         </div>`).join("")
         : `<div class="banner warn"><div>次のLevelの評価基準がありません。キャリアマスタで基準を足してください。</div></div>`}
       <div id="rv-judge" class="cr-judge"></div>
+      ${developmentTrialHtml(d)}
       <div style="margin-bottom:10px;"><label>上長コメント（確定後、本人に表示されます）</label>
         <textarea id="rv-mgr" rows="2">${esc(draft?.manager_comment || "")}</textarea></div>
       <div style="margin-bottom:10px;"><label>本人コメント</label>
@@ -1073,6 +1115,7 @@
       </div>`);
     renderJudge();
     renderSalary();
+    initDevelopmentTrial();
   }
 
   function pickedResults() {
@@ -1159,6 +1202,7 @@
       employeeId: detail.employee.id, id: detail.draft?.id,
       periodFrom: el("rv-from").value || null, periodTo: el("rv-to").value || null,
       criterionResults: pickedResults(),
+      ...developmentTrialPayload(),
       managerComment: el("rv-mgr").value, employeeComment: el("rv-emp").value,
       salaryNote: el("rv-salary-note")?.value,
       evidenceSummary: evidence ? {
