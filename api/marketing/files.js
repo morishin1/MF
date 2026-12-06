@@ -26,9 +26,9 @@ export default async function handler(req,res){
   const row=pr.data,kind=b.kind;
   const path=id=>assetPath(ctx.tenantId,user.id,b.pr,kind,id);
   if(read){
-   if(!["html","word"].includes(kind))return json(res,400,{error:"invalid_kind"});
+   if(!["html","word","pdf"].includes(kind))return json(res,400,{error:"invalid_kind"});
    let meta;
-   if(kind==="word")meta=validateAsset(row.payload?.file_assets?.word,"word");
+   if(kind==="word"||kind==="pdf")meta=validateAsset(row.payload?.file_assets?.[kind],kind);
    else{
     if(!UUID.test(b.lp||""))return json(res,400,{error:"invalid_reference"});
     const lp=await own(sb.from(LP).select("draft,state")).eq("pr_id",b.pr).eq("id",b.lp).maybeSingle();
@@ -45,7 +45,7 @@ export default async function handler(req,res){
    const changed=await own(sb.from(PR).update({payload:{...row.payload,press_record:{date:b.date,url:b.url}},version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{item:shape(changed.data)}):json(res,409,{error:"conflict"});
   }
-  if(!validName(kind,b.name)||!Number.isSafeInteger(b.size)||b.size<1||b.size>MAX_BYTES)return json(res,400,{error:"invalid_file",hint:"HTMLまたはDOCX（10MB以内）を選んでください。"});
+  if(!validName(kind,b.name)||!Number.isSafeInteger(b.size)||b.size<1||b.size>MAX_BYTES)return json(res,400,{error:"invalid_file",hint:"HTML・DOCX・PDF（10MB以内）を選んでください。"});
   if(b.action==="prepare"){
    const id=randomUUID(),signed=await sb.storage.from(BUCKET).createSignedUploadUrl(path(id),{upsert:false});
    if(signed.error||!signed.data?.signedUrl)return fail();
@@ -54,10 +54,10 @@ export default async function handler(req,res){
   if(b.action!=="attach"||!UUID.test(b.uploadId||""))return json(res,400,{error:"invalid_action"});
   let meta;
   try{meta=await checkStored(sb,path(b.uploadId),kind,b.name,b.size);}catch{return json(res,422,{error:"invalid_file",hint:"保存したファイルの形式・容量を確認できません。"});}
-  if(kind==="word"){
-   if(row.payload?.file_assets?.word?.id===meta.id&&row.payload.file_assets.word.sha256===meta.sha256)return json(res,200,{item:shape(row)});
+  if(kind==="word"||kind==="pdf"){
+   if(row.payload?.file_assets?.[kind]?.id===meta.id&&row.payload.file_assets[kind].sha256===meta.sha256)return json(res,200,{item:shape(row)});
    if(b.version!==row.version)return json(res,409,{error:"conflict"});
-   const payload={...row.payload,file_assets:{...row.payload.file_assets,word:meta}};
+   const payload={...row.payload,file_assets:{...row.payload.file_assets,[kind]:meta}};
    const changed=await own(sb.from(PR).update({payload,version:row.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).eq("id",row.id).eq("version",row.version).select(PR_FIELDS).maybeSingle();
    if(changed.error)return fail();return changed.data?json(res,200,{item:shape(changed.data)}):json(res,409,{error:"conflict"});
   }

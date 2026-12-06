@@ -12,3 +12,12 @@
 .spr-file-action:hover{text-decoration:underline}
 #marketing-upload-top{white-space:nowrap}
 @media(max-width:620px){.mf-file-body{padding:12px}}
+
+.mf-dropzone{border:2px dashed #cdd6e2;background:#f8fafc;border-radius:10px;padding:18px;display:grid;gap:9px}
+.mf-dropzone.dragging{border-color:#185abd;background:#edf4ff}
+.mf-picked{display:grid;gap:6px}
+.mf-picked-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #e1e6ec;border-radius:7px;background:#fff}
+.mf-picked-row span{overflow-wrap:anywhere;min-width:0}
+.mf-file-body details>summary{cursor:pointer;font-weight:600}
+.mf-file-body [hidden]{display:none!important}
+.mf-file-body details label{margin-top:8px}

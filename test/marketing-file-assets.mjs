@@ -16,3 +16,9 @@ assert.equal(validName("unknown","foo.html"),false);
 assert.ok(globalThis.MarketingHTMLUpload.warnings("[運営事業者名] self.setState({ errs: {}, sent: true })").length===2);
 assert.ok(globalThis.MarketingHTMLUpload.protectHtml(html).startsWith("<!doctype html><meta http-equiv="));
 console.log("Marketing file storage, checksum, sandbox tests passed.");
+
+const pdf=new Blob(["%PDF-1.4\n%%EOF\n"]),pdfPath=assetPath(ids[0],ids[1],ids[2],"pdf",ids[3]);
+const pdfSb={storage:{from:()=>({download:async()=>({data:pdf})})}};
+const pdfMeta=await checkStored(pdfSb,pdfPath,"pdf","テスト.pdf",pdf.size);
+assert.ok(validateAsset(pdfMeta,"pdf"));assert.equal(validName("pdf","bad.html"),false);
+await assert.rejects(checkStored(sb,pdfPath,"pdf","bad.pdf",blob.size));
