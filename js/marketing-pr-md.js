@@ -92,7 +92,7 @@ function mount(container,{upload}={}){
  };
  next.onclick=()=>{if(!upload?.(inputs.title.value.trim()))status.textContent="アップロードを開けません。ログイン・保存先の接続状態、従来の原稿の未保存入力を確認してください。";};
  reset.onclick=()=>{if(Object.values(values()).some(x=>x.trim())&&!window.confirm("この企画の入力をクリアしますか？"))return;form.reset();update();status.textContent="";};
- actions.append(download,next,reset);form.append(head,info,fieldsBox,actions,status,h("p","prmd-note","入力はこの画面内に保持されます。再読み込み・終了前にMDを保存してください。MD出力だけではPR一覧への登録や配信は行われません。"));
+ actions.append(download,next,reset);form.append(head,info,fieldsBox,actions,status,h("p","prmd-note","×で閉じてもこのタブ内の入力は保持されます。再読み込み・終了前にMDを保存してください。MD出力だけではPR一覧への登録や配信は行われません。"));
  container.replaceChildren(form);update();
 }
 root.MarketingPRMD=Object.freeze({fields,empty,markdown,filename,mount});
