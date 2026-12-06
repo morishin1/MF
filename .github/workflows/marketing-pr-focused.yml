@@ -25,6 +25,7 @@ on:
       - "css/marketing-pr-md.css"
       - "test/marketing-pr-md.mjs"
       - "test/ui/marketing-pr-md-ui.mjs"
+      - "test/ui/marketing-pr-analysis-ui.mjs"
       - "lib/marketing-story-ai.js"
       - "test/marketing-story.mjs"
       - "css/marketing-simple-pr-list.css"
@@ -111,3 +112,4 @@ jobs:
       - run: node test/ui/marketingprlistui.mjs
       - run: node test/ui/marketing-file-upload-ui.mjs
       - run: node test/ui/marketing-pr-md-ui.mjs
+      - run: node test/ui/marketing-pr-analysis-ui.mjs

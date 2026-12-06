@@ -20,8 +20,9 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
  const title=h("input");title.value=row.title;title.maxLength=120;title.setAttribute("aria-label","PRタイトル");
  const planned=h("input");planned.type="date";planned.value=row.planned||"";planned.setAttribute("aria-label","配信予定日");
  const actual=h("input");actual.type="date";actual.value=row.date||"";actual.max=new Date(Date.now()+9*3600000).toISOString().slice(0,10);actual.setAttribute("aria-label","実際の配信日");
- const url=h("input");url.type="url";url.value=p.press_record?.url||"";url.placeholder="https://prtimes.jp/…（任意）";url.setAttribute("aria-label","PR TIMES掲載URL");
- fields.append(label("一覧タイトル",title),label("配信予定日",planned),label("実際の配信日",actual));if(row.item)fields.append(label("PR TIMES掲載URL（任意）",url));
+ const url=h("input");url.type="url";url.value=row.pressUrl||p.press_record?.url||"";url.placeholder="https://prtimes.jp/main/html/rd/p/…";url.setAttribute("aria-label","PR TIMES掲載URL");
+ const lp=h("input");lp.type="url";lp.value=row.lpUrl||p.list_meta?.lp_url||links.find(x=>x.url)?.url||"";lp.placeholder="https://…（公開LP）";lp.setAttribute("aria-label","公開LP URL");
+ fields.append(label("一覧タイトル",title),label("配信予定日",planned),label("実際の配信日",actual),label("PR TIMES掲載URL",url),label("公開LP URL",lp));
  body.append(h("p",row.status+(row.team?" ／ 他の担当者の一覧情報のみ":""),"mk-note"),fields);
  const status=h("p","","mk-note");status.setAttribute("role","status");
  const controls=h("div",undefined,"spr-detail-actions");
@@ -30,18 +31,24 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
  saved("Word",p.file_assets?.word);saved("PDF",p.file_assets?.pdf);for(const lp of links)saved("LP",lp.upload||lp.draft?.upload);
  if(row.drive)driveLinks.append(link("Drive原本を開く",row.drive.url));
  if(driveLinks.children.length)body.append(driveLinks);
- const save=button("保存する",async()=>{
+ const submit=async(mode)=>{
   if(!title.value.trim()){status.textContent="タイトルを入力してください。";return;}
   const patch={display_title:title.value.trim(),planned_on:planned.value||null};
   if((actual.value||null)!==(row.date||null)){if(!confirm("実際のPR配信日を変更しますか？（外部配信は行いません）"))return;patch.press_date=actual.value||null;}
-  if(row.item&&url.value!==(p.press_record?.url||""))patch.press_url=url.value.trim();
+  if(url.value.trim()!==(row.pressUrl||p.press_record?.url||""))patch.press_url=url.value.trim();
+  if(lp.value.trim()!==(row.lpUrl||p.list_meta?.lp_url||""))patch.lp_url=lp.value.trim();
+  if(mode==="analysis"){
+   if(!actual.value||actual.value>actual.max||!url.value.trim()||!lp.value.trim()){status.textContent="実際の配信日・PR TIMES掲載URL・公開LP URLを入力してください。";return;}
+   if(!confirm("配信済みPRを効果分析へ移動しますか？（外部への配信や公開は行いません）"))return;
+   patch.analysis=true;
+  }else if(mode==="return"){if(!confirm("このPRをダッシュボードに戻しますか？"))return;patch.analysis=false;}
   s.setBusy(true);
-  try{const r=await actions.update([target(row)],patch);if(r.ok===1){d.close();onSaved?.();}else status.textContent="保存できませんでした。再読込して確認してください。";}
+  try{const r=await actions.update([target(row)],patch);if(r.ok===1){d.close();onSaved?.();if(mode==="analysis")actions.navigate?.("analytics");else if(mode==="return")actions.navigate?.("list");}else status.textContent=r.reason||"保存できませんでした。再読込して確認してください。";}
   catch{status.textContent="保存できませんでした。";}
   finally{s.setBusy(false);}
- },true);
- if(canEdit){controls.append(save);if(row.item)controls.append(button("ファイル追加・差し替え",()=>{d.close();actions.upload(row.item,links);}));}
- else for(const input of [title,planned,actual,url])input.disabled=true;
+ };
+ if(canEdit){controls.append(button("保存する",()=>submit("save")),button(row.analysis?"ダッシュボードに戻す":"配信済みとして効果分析へ",()=>submit(row.analysis?"return":"analysis"),true));if(row.item)controls.append(button("ファイル追加・差し替え",()=>{d.close();actions.upload(row.item,links);}));}
+ else for(const input of [title,planned,actual,url,lp])input.disabled=true;
  body.append(controls,status);
  if(row.item){
   const previews=h("div",undefined,"spr-detail-preview"),tabs=h("div",undefined,"spr-detail-actions"),content=h("section",undefined,"spr-preview-content");let request=0;
@@ -49,9 +56,11 @@ function open({row,view="word",links=[],actions,canEdit,onSaved}){
    const seq=++request;content.replaceChildren(h("p","読み込み中…","mk-note"));
    const current=()=>d.open&&seq===request;
    try{
+    if(kind==="distribution"){content.replaceChildren(h("p","配信日と公開URLを登録すると、効果分析タブで管理できます。","mk-note"));if(row.pressUrl)content.append(link("PR TIMESを開く",row.pressUrl));if(row.lpUrl)content.append(link("公開LPを開く",row.lpUrl));return;}
     if(kind==="lp"){
      content.replaceChildren();
-     if(!links.length){content.append(h("p","LPはまだ登録されていません。","mk-note"));return;}
+     if(row.lpUrl)content.append(link("公開LPを開く",row.lpUrl));
+     if(!links.length){if(!row.lpUrl)content.append(h("p","LPはまだ登録されていません。","mk-note"));return;}
      for(const lp of links){
       const href=(lp.uploaded?"/marketing/uploaded-lp.html?":"/marketing/lp.html?")+new URLSearchParams({pr:row.item.id,id:lp.id});
       content.append(link((lp.title||lp.slug||"LP")+"を開く",href));

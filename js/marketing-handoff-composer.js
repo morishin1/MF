@@ -27,7 +27,7 @@ const defaults=()=>({outputs:"both",site_id:"corp",template:"event",slug:"",cta:
 let production=null,requestId=null;
 const getProduction=()=>production||defaults();
 let root;
-let savedRoot, onSavedOpen, savedPage=1, simpleList=null, listProduction=null, listProductionError=null, listSite="", lpItems=[], lpStatus="loading", lpRequest=0;
+let savedRoot, analysisRoot, onAnalysisNavigate, onSavedOpen, savedPage=1, simpleList=null, listProduction=null, listProductionError=null, listSite="", lpItems=[], lpStatus="loading", lpRequest=0;
  let listMeta=null;
 let disposePublication=null;
  const Story=window.MarketingStory;
@@ -576,7 +576,7 @@ async function changeListMetadata(items,patch){
 async function updateDashboard(items,patch){
  if(state.busy||state.dirty||state.readOnly||!state.ready)return {ok:0,failed:items.length};
  state.busy=true;renderSavedList();
- let ok=0,failed=0;
+ let ok=0,failed=0,reason="";
  try{
   for(const item of items){
    try{
@@ -587,10 +587,10 @@ async function updateDashboard(items,patch){
     }else if(r.teamItem)state.teamItems=state.teamItems.map(x=>x.id===item.id?r.teamItem:x);
     else throw Error("保存結果なし");
     ok++;
-   }catch{failed++;}
+   }catch(e){failed++;reason=e?.body?.hint||e?.hint||"";}
   }
  }finally{state.busy=false;render();}
- return {ok,failed};
+ return {ok,failed,reason};
 }
 function renderSavedList(){
  if(!savedRoot)return;
@@ -599,7 +599,8 @@ function renderSavedList(){
   const canUpload=state.apiChecked&&state.ready&&!state.readOnly&&!state.busy&&!state.dirty;
   const openUpload=(item=null,links=[])=>{if(canUpload)manager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});};
   for(const id of ["marketing-upload-top","marketing-upload-lp"]){const b=document.getElementById(id);if(b){b.disabled=!canUpload||!manager;b.onclick=()=>openUpload();}}
-  simpleList ||= window.MarketingSimplePRList.mount(savedRoot,{
+  const listActions={
+   navigate:step=>onAnalysisNavigate?.(step),
    open:item=>{if(state.busy||state.dirty)return;openSaved(item);onSavedOpen?.();},
    reload:()=>load(),change:changeListMetadata,update:updateDashboard,
    upload:(item,links)=>{if(state.ready&&!state.readOnly&&!state.busy&&!state.dirty)window.MarketingFileManager?.open({item,links,onSaved:()=>{if(item?.id===state.id){state.id=null;state.version=null;state.savedSignature=null;state.dirty=false;startNew();}load();}});},
@@ -610,8 +611,10 @@ function renderSavedList(){
     const extras=(d.sections||[]).map(v=>[v.title&&"■ "+v.title,v.body,(d.images||[]).find(i=>i.key===v.imageKey)?.caption].filter(Boolean).join("\n")).filter(Boolean);
     return [text,...extras].filter(Boolean).join("\n\n");
    }
-  });
-  simpleList.render({items:state.items,teamItems:state.teamItems,teamScope:state.teamScope,teamMore:state.teamMore,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite,fileFirst:!!manager});
+  };
+  simpleList ||= window.MarketingSimplePRList.mount(savedRoot,listActions);
+  const model={items:state.items,teamItems:state.teamItems,teamScope:state.teamScope,teamMore:state.teamMore,ready:state.ready,checked:state.apiChecked,busy:state.busy,dirty:state.dirty,readOnly:state.readOnly,lpItems,lpStatus,production:listProduction,productionError:listProductionError,site:listSite,fileFirst:!!manager};
+  simpleList.render(model);window.MarketingSimplePRList.renderAnalysis?.(analysisRoot,model,listActions);
   return;
  }
  savedRoot.replaceChildren();
@@ -675,6 +678,7 @@ window.MarketingHandoffComposer={
  },
  mount(el){root=el;render();load();},
  mountSavedList(el,onOpen){savedRoot=el;onSavedOpen=onOpen;simpleList=null;renderSavedList();},
+ mountAnalysis(el,navigate){analysisRoot=el;onAnalysisNavigate=navigate;renderSavedList();},
   setProduction(value,error,site){listProduction=value;listProductionError=error;listSite=site||"";renderSavedList();},
  reload(){if(!state.busy)return load();},
  snapshot(){return {tab:state.tab,stage:state.stage,id:state.id,version:state.version,ready:state.ready};},

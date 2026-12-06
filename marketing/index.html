@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="../css/marketing-pr-handoff.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-pr-compact.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-word-import.css?v=20261114portal2">
-  <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261207drive2">
+  <link rel="stylesheet" href="../css/marketing-simple-pr-list.css?v=20261207analysis1">
 <link rel="stylesheet" href="../css/marketing-file-manager.css?v=20261207drive2">
 <link rel="stylesheet" href="../css/marketing-pr-md.css?v=20261207modal1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
@@ -230,6 +230,7 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-analytics" role="tabpanel" aria-labelledby="mkt-tab-analytics" hidden>
     <div class="mkt-step-head"><div><h2>効果分析</h2><p>Web・SNS・ブラストメールの成果を比較し、改善につなげます。</p></div><button type="button" class="of-btn sec" data-marketing-step="dashboard">制作・公開の集計</button></div>
+    <section id="marketing-pr-analysis" aria-label="配信済みPRの効果分析" aria-live="polite"></section>
     <section id="marketing-omnichannel" aria-label="Web・SNS・ブラストメールの成果ダッシュボード" aria-live="polite"><h2>マーケティングの成果</h2><p>連携状況を確認しています。</p></section>
     <details id="mk-raw-dashboard" class="om-lowpriority">
       <summary>既存データの対応状況・制作進行の詳細を見る</summary>
@@ -311,10 +312,10 @@
 <script src="../js/marketing-html-upload.js?v=20261204files1"></script>
 <script src="../js/marketing-file-manager.js?v=20261207drive2"></script>
 <script src="../js/marketing-pr-md.js?v=20261207modal1"></script>
-<script src="../js/marketing-pr-details.js?v=20261207drive2"></script>
-<script src="../js/marketing-simple-pr-list.js?v=20261207drive2"></script>
+<script src="../js/marketing-pr-details.js?v=20261207analysis1"></script>
+<script src="../js/marketing-simple-pr-list.js?v=20261207analysis1"></script>
 <script src="../js/marketing-story.js?v=20261204story1"></script>
-<script src="../js/marketing-handoff-composer.js?v=20261207drive2"></script>
+<script src="../js/marketing-handoff-composer.js?v=20261207analysis1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
 <script src="../js/marketing-pr-list.js?v=20261204story1"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
@@ -1376,6 +1377,7 @@
     el("marketing-pr-md-open").disabled=!window.MarketingPRMD;
     window.MarketingHandoffComposer.mount(el("marketing-handoff-pr-composer"));
     window.MarketingHandoffComposer.mountSavedList?.(el("savedPrList"),()=>{el("marketing-legacy-editor").open=true;selectPrimaryStep("pr");});
+    window.MarketingHandoffComposer.mountAnalysis?.(el("marketing-pr-analysis"),step=>selectPrimaryStep(step));
     window.MarketingManualShare.render(el("marketing-manual-share"));
     // A published LP can hand off its URL to the existing manual sharing form.
     const source=q0.get("lpId"),pr=q0.get("pr");
