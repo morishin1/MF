@@ -4,7 +4,7 @@ const browser=await launch();
 const calls=[],prId="00000000-0000-4000-8000-000000000001",lpId="00000000-0000-4000-8000-000000000002";
 try{
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
- await ctx.route("**/js/api-client.js*",r=>r.fulfill({contentType:"application/javascript",body:"window.__uploads=[];window.API={isLoggedIn:()=>true,api:async(path,opt={})=>{window.__uploads.push([path,opt.body]);if(path==='/api/marketing/pr-drafts'&&opt.method==='POST')return {item:{id:'"+prId+"',version:1,payload:opt.body.payload}};if(path==='/api/marketing/pr-drafts')return {ready:true,canSave:true,items:[],teamScope:\"owner\",teamItems:[{id:\"team-row\",version:1,title:\"社内の別担当PR\",status:\"draft\",archived:false}]};if(path==='/api/marketing/files'&&opt.body.action==='prepare')return {uploadId:'"+lpId+"',uploadUrl:'https://fixture.supabase.co/storage/test'};if(path==='/api/marketing/files'&&opt.body.action==='attach')return {lp:{id:'"+lpId+"',version:1,state:'draft'}};if(path.includes('view=production'))return {sources:[],items:[],employees:[],videoSites:[]};if(path.includes('view=work'))return {sources:[],items:[],openCount:0};return {};}};"}));
+ await ctx.route("**/js/api-client.js*",r=>r.fulfill({contentType:"application/javascript",body:"window.__uploads=[];window.API={isLoggedIn:()=>true,api:async(path,opt={})=>{window.__uploads.push([path,opt.body]);if(path==='/api/marketing/pr-drafts'&&opt.method==='POST')return {item:{id:'"+prId+"',version:1,payload:opt.body.payload}};if(path==='/api/marketing/pr-drafts')return {ready:true,canSave:true,items:[{id:\"00000000-0000-4000-8000-000000000003\",version:1,status:\"draft\",payload:{draft:{title:\"社内の別担当PR\",summary:\"共有原稿本文\",features:[],images:[]}}}],teamScope:\"shared\"};if(path==='/api/marketing/files'&&opt.body.action==='prepare')return {uploadId:'"+lpId+"',uploadUrl:'https://fixture.supabase.co/storage/test'};if(path==='/api/marketing/files'&&opt.body.action==='attach')return {lp:{id:'"+lpId+"',version:1,state:'draft'}};if(path.includes('view=production'))return {sources:[],items:[],employees:[],videoSites:[]};if(path.includes('view=work'))return {sources:[],items:[],openCount:0};return {};}};"}));
  await ctx.route("**/js/marketing-layout.js*",r=>r.fulfill({contentType:"application/javascript",body:"window.MarketingLayout={init:async()=>{document.body.classList.add('marketing-app','of-app');return {};},esc:s=>String(s??''),fmt:s=>s||'',fmtDay:s=>s||'',pill:s=>'<span>'+s+'</span>'};"}));
  await ctx.route("https://fixture.supabase.co/**",async r=>{calls.push(r.request().method());await r.fulfill({status:200,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"PUT,OPTIONS","access-control-allow-headers":"content-type,x-upsert"},body:""});});
  await ctx.route(/^https:\/\/fonts\./,r=>r.fulfill({contentType:"text/css",body:""}));
@@ -14,7 +14,13 @@ try{
  await page.locator("#savedPrList").getByText("社内の別担当PR",{exact:true}).waitFor();
  const teamRow=page.locator("#savedPrList tr").filter({hasText:"社内の別担当PR"});
  assert.equal(await teamRow.locator("input[type=checkbox]").count(),1);
- assert.ok((await teamRow.innerText()).includes("一覧管理のみ"));
+ assert.ok(!(await teamRow.innerText()).includes("一覧管理のみ"));
+ await teamRow.getByRole("button",{name:"Word・原稿プレビュー"}).click();
+ const sharedDetail=page.locator(".spr-detail-dialog");
+ await sharedDetail.getByText("共有原稿本文",{exact:false}).waitFor();
+ assert.equal(await sharedDetail.getByRole("button",{name:"保存する",exact:true}).count(),1);
+ assert.equal(await sharedDetail.getByRole("button",{name:"ファイル追加・差し替え",exact:true}).count(),1);
+ await sharedDetail.getByRole("button",{name:"詳細を閉じる"}).click();
  await teamRow.locator("input[type=checkbox]").check();
  assert.equal(await page.getByRole("button",{name:"非表示へ移動"}).count(),1);
  assert.equal(await page.locator(".spr-selection-bar").isVisible(),true);
