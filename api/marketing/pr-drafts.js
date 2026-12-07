@@ -154,7 +154,7 @@ export default async function handler(req,res){
   const q=new URL(req.url||"/","https://localhost").searchParams;
   const id=q.get("id");
   let query=sb.from(TABLE).select("id,version,status,payload,created_at,updated_at,registered_at")
-    .eq("tenant_id",ctx.tenantId).eq("created_by",user.id);
+    .eq("tenant_id",ctx.tenantId);
   if(id){
    if(!UUID.test(id))return json(res,400,{error:"invalid_id"});
    const {data,error}=await query.eq("id",id).maybeSingle();
@@ -162,18 +162,14 @@ export default async function handler(req,res){
    if(!data)return json(res,404,{error:"not_found"});
    return json(res,200,{ready:true,canSave,item:toPublic(data)});
   }
-  const {data,error}=await query.order("updated_at",{ascending:false}).limit(40);
+  // Marketing permission is the shared workspace boundary; never cross tenants.
+  // Bound the response size; the dashboard loads the remaining pages.
+  const page=Number(q.get("page")||0),size=25;
+  if(!Number.isSafeInteger(page)||page<0||page>10000)return json(res,400,{error:"invalid_page"});
+  const {data,error}=await query.order("updated_at",{ascending:false}).order("id",{ascending:false}).range(page*size,page*size+size);
   if(error)return errorOut(error);
-  const items=(data||[]).map(toPublic);
-  // Only the company owner can see other authors' PR list metadata.
-  // Keep original text, file references, editing, and individual reads owner-of-record only.
-  if(!(ctx.roles||[]).includes("owner"))return json(res,200,{ready:true,canSave,items});
-  const team=await sb.from(TABLE).select("id,version,status,payload,updated_at")
-    .eq("tenant_id",ctx.tenantId).neq("created_by",user.id)
-    .order("updated_at",{ascending:false}).order("id",{ascending:false}).limit(201);
-  if(team.error)return json(res,200,{ready:true,canSave,items,teamScope:"failed",teamItems:[]});
-  const teamItems=(team.data||[]).slice(0,200).map(teamSummary);
-  return json(res,200,{ready:true,canSave,items,teamScope:"owner",teamItems,teamMore:(team.data||[]).length>200});
+  const all=data||[];
+  return json(res,200,{ready:true,canSave,items:all.slice(0,size).map(toPublic),teamScope:"shared",more:all.length>size,nextPage:all.length>size?page+1:null});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
@@ -182,10 +178,8 @@ export default async function handler(req,res){
   const result=await (await import("../../lib/marketing-story-ai.js")).storyAI(body);
   return json(res,result.status,result.body);
  }
- // Owner may hide/restore another author's list entry, but cannot read its contents,
- // edit its fields, alter permissions, delete files, or change publication status.
+ // Compatibility with older clients. All authorized marketing members may hide/restore tenant PRs.
  if(body?.action==="archive_team"){
-  if(!(ctx.roles||[]).includes("owner"))return json(res,403,{error:"forbidden"});
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||typeof body.archived!=="boolean"||
      Object.keys(body).some(k=>!["action","id","version","archived"].includes(k)))
     return json(res,400,{error:"invalid_list_metadata"});
@@ -203,7 +197,6 @@ export default async function handler(req,res){
  if(body?.action==="dashboard_metadata"){
   const patch=body.patch,keys=patch&&typeof patch==="object"&&!Array.isArray(patch)?Object.keys(patch):[];
   const allowed=["display_title","planned_on","press_date","press_url","lp_url","analysis"];
-  const owner=(ctx.roles||[]).includes("owner");
   const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||!keys.length||keys.some(k=>!allowed.includes(k))||
    Object.hasOwn(patch,"display_title")&&(typeof patch.display_title!=="string"||!patch.display_title.trim()||patch.display_title.length>120)||
@@ -214,7 +207,7 @@ export default async function handler(req,res){
    Object.hasOwn(patch,"analysis")&&(typeof patch.analysis!=="boolean"||body.confirmed!==true)||
    Object.hasOwn(patch,"press_date")&&body.confirmed!==true)
     return json(res,400,{error:"invalid_dashboard_metadata",hint:"タイトル・日付・PR TIMES URLを確認してください。"});
-  const scoped=q=>{q=q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);return owner?q:q.eq("created_by",user.id);};
+  const scoped=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);
   const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
@@ -238,7 +231,7 @@ export default async function handler(req,res){
   const changed=await scoped(sb.from(TABLE).update({payload,version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at,created_by").maybeSingle();
   if(changed.error)return errorOut(changed.error);
   if(!changed.data)return json(res,409,{error:"conflict"});
-  return json(res,200,changed.data.created_by===user.id?{ready:true,item:toPublic(changed.data)}:{ready:true,teamItem:teamSummary(changed.data)});
+  return json(res,200,{ready:true,item:toPublic(changed.data)});
  }
  // List metadata never publishes or deletes a PR/LP.
  if(body?.action==="list_metadata"){
@@ -247,7 +240,7 @@ export default async function handler(req,res){
      (Object.hasOwn(body,"planned_on")&&body.planned_on!==null&&!validDate(body.planned_on))||
      (Object.hasOwn(body,"archived")&&typeof body.archived!=="boolean"))
     return json(res,400,{error:"invalid_list_metadata"});
-  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version);
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
@@ -266,7 +259,7 @@ export default async function handler(req,res){
      !/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#]+$/.test(url)||typeof date!=="string"||
      !/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
    return json(res,400,{error:"invalid_press_record",hint:"PR TIMESの掲載URLと配信日を確認してください。"});
-  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("status","registered").eq("version",body.version);
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("status","registered").eq("version",body.version);
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
@@ -294,14 +287,14 @@ export default async function handler(req,res){
   if(!UUID.test(body.id)||!Number.isSafeInteger(body.version)||body.version<1)
    return json(res,400,{error:"invalid_reference"});
   // Keep server-owned uploaded assets and manually recorded PR dates during normal draft editing.
-  const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
+  const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
   if(prior.error)return errorOut(prior.error);
   if(!prior.data)return json(res,409,{error:"conflict"});
   for(const key of ["file_assets","press_record","drive_source","list_meta"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
   if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const {data,error}=await sb.from(TABLE)
    .update({payload,updated_by:user.id,version:body.version+1,updated_at:new Date().toISOString()})
-   .eq("tenant_id",ctx.tenantId).eq("created_by",user.id)
+   .eq("tenant_id",ctx.tenantId)
    .eq("id",body.id).eq("version",body.version).eq("status","draft")
    .select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
   if(error)return errorOut(error);
@@ -311,7 +304,7 @@ export default async function handler(req,res){
  if(!UUID.test(body.id)||!Number.isSafeInteger(body.version)||body.version<1||body.confirmed!==true)
   return json(res,400,{error:"preview_required",hint:"保存済み草案をプレビュー確認してから登録してください"});
  const {data:before,error:loadError}=await sb.from(TABLE).select("status,payload,version")
-  .eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).maybeSingle();
+  .eq("tenant_id",ctx.tenantId).eq("id",body.id).maybeSingle();
  if(loadError)return errorOut(loadError);
  if(!before)return json(res,404,{error:"not_found"});
  if(before.status!=="draft"||before.version!==body.version)
@@ -324,7 +317,7 @@ export default async function handler(req,res){
  const {data,error}=await sb.from(TABLE)
   .update({status:"registered",registered_at:new Date().toISOString(),registered_by:user.id,updated_by:user.id,
    version:body.version+1,updated_at:new Date().toISOString()})
-  .eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id)
+  .eq("tenant_id",ctx.tenantId).eq("id",body.id)
   .eq("version",body.version).eq("status","draft")
   .select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
  if(error)return errorOut(error);

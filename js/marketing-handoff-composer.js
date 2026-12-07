@@ -285,7 +285,17 @@ async function load(){
  let issue=null;
  try{
   const data=await API.api("/api/marketing/pr-drafts");
-  state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=data.items||[];state.teamItems=Array.isArray(data?.teamItems)?data.teamItems:[];state.teamScope=data?.teamScope||"";state.teamMore=data?.teamMore===true;
+  const items=[...(data.items||[])],seen=new Set(items.map(x=>x.id));
+  let next=data.nextPage,more=data.more===true;
+  // Read bounded API pages; show an explicit warning rather than a false complete count.
+  for(let n=1;data.teamScope==="shared"&&more&&n<20;n++){
+   if(!Number.isSafeInteger(next)||next!==n)throw Error("invalid PR page");
+   const p=await API.api("/api/marketing/pr-drafts?page="+next);
+   if(!p?.ready||p.teamScope!=="shared"||!Array.isArray(p.items))throw Error("PR page unavailable");
+   for(const x of p.items)if(!seen.has(x.id)){seen.add(x.id);items.push(x);}
+   next=p.nextPage;more=p.more===true;
+  }
+  state.ready=!!data?.ready;state.readOnly=data?.canSave===false;state.items=items;state.teamItems=Array.isArray(data?.teamItems)?data.teamItems:[];state.teamScope=data?.teamScope||"";state.teamMore=data?.teamMore===true||more;
    refreshLinkedLPs();
  }catch(err){
   issue=err;state.ready=false;state.teamItems=[];state.teamScope="";state.teamMore=false;
@@ -539,14 +549,18 @@ function rememberSaved(item){
 }
 async function refreshLinkedLPs(){
  if(!window.MarketingSimplePRList)return;
- const request=++lpRequest,ids=state.items.slice(0,40).map(x=>x.id).filter(Boolean);
+ const request=++lpRequest,ids=state.items.map(x=>x.id).filter(Boolean);
  lpItems=[];lpStatus=ids.length?"loading":"ok";renderSavedList();
  if(!ids.length)return;
  try{
-  const r=await API.api("/api/marketing/lps?"+new URLSearchParams({prIds:ids.join(",")}));
-  if(request!==lpRequest)return;
-  if(!Array.isArray(r?.items))throw Error("LP取得不可");
-  lpItems=r.items;lpStatus="ok";
+  const collected=[];
+  for(let i=0;i<ids.length;i+=40){
+   const r=await API.api("/api/marketing/lps?"+new URLSearchParams({prIds:ids.slice(i,i+40).join(",")}));
+   if(request!==lpRequest)return;
+   if(!Array.isArray(r?.items))throw Error("LP取得不可");
+   collected.push(...r.items);
+  }
+  lpItems=collected;lpStatus="ok";
  }catch(e){if(request!==lpRequest)return;lpStatus="failed";}
  renderSavedList();
 }

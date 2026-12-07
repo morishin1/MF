@@ -42,14 +42,14 @@ export default async function handler(req,res){
  const get=req.method==="GET",body=get?{}:await readJson(req);
  const fail=e=>json(res,e?.code==="23505"?409:dbSetupHint(e,"db/proposal_marketing_lps.sql")?503:500,
   e?.code==="23505"?conflict:{error:"db_error",hint:"LP保存先の準備・接続状態を確認してください。"});
- const owned=query=>query.eq("tenant_id",ctx.tenantId).eq("created_by",user.id);
+ const owned=query=>query.eq("tenant_id",ctx.tenantId);
  const production=process.env.VERCEL_ENV==="production";
  if(!get&&!production)return json(res,403,{error:"preview_read_only",hint:"確認環境は読み取り専用です。"});
  if(get&&q.get("metric")==="live"){
   const enabled=Object.keys(sites).filter(site=>publicConfig(site)?.tenant===ctx.tenantId);
   const result=await owned(sb.from(LP_TABLE).select("id",{head:true,count:"exact"})).eq("state","live").in("site_id",enabled.length?enabled:["none"]);
   if(result.error)return fail(result.error);
-  return json(res,200,{live:result.count,scope:"own"});
+  return json(res,200,{live:result.count,scope:"shared"});
  }
  if(get&&q.has("prIds")){
  const ids=[...new Set(q.get("prIds").split(","))];
@@ -57,7 +57,7 @@ export default async function handler(req,res){
  const {data,error}=await owned(sb.from(LP_TABLE).select(META+",title:draft->>title,upload:draft->upload")).in("pr_id",ids).neq("state","archived").order("updated_at",{ascending:false}).limit(501);
  if(error)return fail(error);
  if(data.length>500)return json(res,409,{error:"list_limit",hint:"関連LPが多いためLP管理で確認してください。"});
- return json(res,200,{items:data.map(row=>shape(row,ctx.tenantId)),scope:"own"});
+ return json(res,200,{items:data.map(row=>shape(row,ctx.tenantId)),scope:"shared"});
 }
  if(get&&q.get("list")==="1"){
   const page=Number(q.get("page")||0);
@@ -77,8 +77,9 @@ export default async function handler(req,res){
  }
  const prId=get?q.get("pr"):body?.pr,lpId=get?q.get("id"):body?.id;
  if(!UUID.test(prId||"")||(lpId&&!UUID.test(lpId)))return json(res,400,{error:"invalid_reference"});
- const {data:pr,error:pe}=await owned(sb.from("gw_marketing_pr_drafts").select("id,status,production:payload->production")).eq("id",prId).maybeSingle();
+ const {data:pr,error:pe}=await owned(sb.from("gw_marketing_pr_drafts").select("id,created_by,status,production:payload->production")).eq("id",prId).maybeSingle();
  if(pe)return fail(pe);if(!pr)return json(res,404,{error:"not_found"});
+ const ownedLP=query=>owned(query).eq("created_by",pr.created_by);
  const requestedSite=(get?q.get("site"):body.site)||pr.production?.site_id||"corp";
  if(!Object.hasOwn(sites,requestedSite))return json(res,400,{error:"invalid_site"});
  const requestId=body?.requestId;
@@ -86,20 +87,21 @@ export default async function handler(req,res){
  const extra=get?q.get("new")==="1":body.additional===true;
  let old=null;
  if(lpId||!extra){
-  let query=owned(sb.from(LP_TABLE).select(FIELDS)).eq("pr_id",prId);
+  let query=ownedLP(sb.from(LP_TABLE).select(FIELDS)).eq("pr_id",prId);
   query=lpId?query.eq("id",lpId):query.eq("site_id",requestedSite).eq("is_default",true);
   const {data,error}=await query.maybeSingle();if(error)return fail(error);
   if(!data&&lpId)return json(res,404,{error:"not_found"});old=data;
  }
  const site=old?.site_id||requestedSite,config=publicConfig(site);
- const role=ctx.isAdmin||(ctx.roles||[]).includes("owner");
+ // Sharing drafts must not silently widen external publication authority.
+ const role=pr.created_by===user.id&&(ctx.isAdmin||(ctx.roles||[]).includes("owner"));
  const connected=config?.tenant===ctx.tenantId;
  const uploaded=Boolean(old?.draft?.upload);
  const sourceApproved=pr.status==="registered"||pr.production?.outputs==="lp";
  // Uploaded HTML remains internal until the public adapter is implemented and tested.
  const canPublish=Boolean(production&&role&&connected&&sourceApproved&&!uploaded);
  if(get&&q.get("metric")==="pageviews"){
-  if(!role)return json(res,403,{error:"forbidden"});
+  // The shared marketing workspace may read metrics for its verified LPs.
   if(!lpId||!old||!connected||old.state!=="live"||!old.verified_at)return json(res,409,{error:"no_verified_url"});
   const url=new URL(plannedUrl(site,old.slug));
   const project=await sb.from("gw_web_projects").select("ga4_property_id").eq("tenant_id",ctx.tenantId)
@@ -113,7 +115,7 @@ export default async function handler(req,res){
  if(old&&body.action==="save"&&requestId===old.id&&body.version===null&&old.version===1&&old.slug===body.slug&&isDeepStrictEqual(old.draft,sanitizeLP(body.draft,true)))return reply(old);
  if((old&&body.version!==old.version)||(!old&&body.version!==null))return json(res,409,conflict);
  async function mutate(previous,patch){
-  const {data,error}=await owned(sb.from(LP_TABLE).update({...patch,version:previous.version+1,updated_at:new Date().toISOString()})).eq("pr_id",prId).eq("id",previous.id).eq("version",previous.version).select(FIELDS).maybeSingle();
+  const {data,error}=await ownedLP(sb.from(LP_TABLE).update({...patch,version:previous.version+1,updated_at:new Date().toISOString()})).eq("pr_id",prId).eq("id",previous.id).eq("version",previous.version).select(FIELDS).maybeSingle();
   if(error){fail(error);return null;}if(!data){json(res,409,conflict);return null;}return data;
  }
  if(old?.state==="archived")return json(res,409,{error:"archived"});
@@ -128,9 +130,9 @@ export default async function handler(req,res){
    const data=await mutate(old,{draft,slug,site_id:requestedSite,draft_version:old.version+1,...(old.state==="review"?{state:"draft"}:{})});
    return data&&reply(data);
   }
-  const {data,error}=await sb.from(LP_TABLE).insert({...(requestId?{id:requestId}:{}),tenant_id:ctx.tenantId,created_by:user.id,pr_id:prId,site_id:site,slug,is_default:!extra,draft}).select(FIELDS).single();
+  const {data,error}=await sb.from(LP_TABLE).insert({...(requestId?{id:requestId}:{}),tenant_id:ctx.tenantId,created_by:pr.created_by,pr_id:prId,site_id:site,slug,is_default:!extra,draft}).select(FIELDS).single();
   if(error?.code==="23505"&&requestId){
-   const prior=await owned(sb.from(LP_TABLE).select(FIELDS)).eq("id",requestId).eq("pr_id",prId).eq("site_id",site).eq("slug",slug).maybeSingle();
+   const prior=await ownedLP(sb.from(LP_TABLE).select(FIELDS)).eq("id",requestId).eq("pr_id",prId).eq("site_id",site).eq("slug",slug).maybeSingle();
    if(prior.error)return fail(prior.error);
    if(prior.data?.version===1&&isDeepStrictEqual(prior.data.draft,draft))return reply(prior.data);
   }
