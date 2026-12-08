@@ -54,7 +54,7 @@ function updateControls() {
   const state = values();
   const collected = ["requested","guarantor","number","bank"].every(key => state[key]);
   $("collected").checked = collected;
-  const progress=progressOf(selected,state);
+  const progress=progressOf(selected,{...selected?.row?.onboardingChecks,...state});
   $("progress").textContent="完了 "+progress.count+" / 4";
   for(const g of GROUPS){
     const el=document.querySelector('[data-group-status="'+g.key+'"]');
@@ -121,7 +121,10 @@ function showPerson(key, remember = true) {
   const start = joiningDate(selected,saved);
   for (const input of fields) {
     const name = input.dataset.field;
-    if (input.type === "checkbox") input.checked = saved[name] === true;
+    if (input.type === "checkbox") {
+      input.checked = saved[name] === true;
+      if(name==="contractConfirmed" && record?.hr_agreed_at && !(Date.parse(saved.contractConfirmedAt)>=Date.parse(record.hr_agreed_at)))input.checked=false;
+    }
     else input.value = name === "startDate" ? start : saved.staff || "";
   }
   baseline = values();
