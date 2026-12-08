@@ -12,7 +12,7 @@ const post = body => API.api(endpoint, {method: "POST", body});
 const readRegister = () => API.api(endpoint + "?onboardingSheet=1");
 let register, procedures = [], choices = new Map(), selected = null, baseline = {}, busy = false;
 let rosterMessage = "", filter = "all";
-let canGuide = false;
+let canGuide = false, canRecruit = false;
 
 function values() {
   return Object.fromEntries(fields.map(input => [input.dataset.field, input.type === "checkbox" ? input.checked : input.value.trim()]));
@@ -131,6 +131,10 @@ function showPerson(key, remember = true) {
   $("sheet-detail").hidden=!selected;
   for(const group of document.querySelectorAll("details.sheet-task"))group.open=false;
   $("selected-name").textContent=selected?.name||"";
+  const applicantId=record?.hr_applicant_id;
+  $("applicant-link").hidden=!applicantId||!canRecruit;
+  if(applicantId&&canRecruit)$("applicant-link").href="/hr/applicants.html?id="+encodeURIComponent(applicantId);
+  else $("applicant-link").removeAttribute("href");
   $("intake-evidence").textContent=selected?.procedure?.intakeComplete===true?"本人フォームから入社情報・必須書類の提出を確認済みです。":selected?.procedure?.intakeComplete===false?"本人フォームの提出が揃っていません。別途受領した場合のみ確認を記録してください。":"本人フォームの進捗未連携。必要に応じて既存の入社手続きで確認してください。";
   const proc=selected?.procedure?.id, emp=record?.employee_id||selected?.procedure?.employeeId;
   for(const id of ["procedure-link","labor-link","prep-link"]){const el=$(id);el.hidden=!proc;if(proc)el.href="/admin-hr.html?id="+encodeURIComponent(proc);else el.removeAttribute("href");}
@@ -246,6 +250,8 @@ const ctx = await KPLayout.init({active:"contract_reviews",access:"officeHr"});
 if (ctx) {
   document.body.classList.add("sheet-ready");
   canGuide=!!(ctx?.me?.gw?.roles?.includes("owner") || ctx?.appRole==="owner");
+  canRecruit=ctx?.me?.access?.recruit===true;
+  $("hr-return").hidden=!canRecruit;
   for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;renderRoster();};
   $("sheet").hidden = false;
   for (const input of fields) input.addEventListener("input",() => {

@@ -18,6 +18,7 @@
     if(['office','complete'].includes(phase)||a.employeeId||a.handoffState==='done'){
       return {...out,step:'office',title:'契約・入社準備はOfficeで確認します',description:'本人の合意と引継ぎの記録に基づく表示です。',action:guide.href?'office':'activity',cta:guide.href?'Officeを開く':'引継ぎ履歴を確認',waiting:true};
     }
+    if(phase==='trial')return {...out,step:'interview',status:'2週間トライアル',title:'トライアルの実施状況と相性を確認してください',description:'実施記録と評価を確認します。評価だけでは採用・契約は確定しません。',action:'interviews',cta:'面談・トライアル評価を開く'};
     if(pdfError&&a.pdfFlow){return {...out,step:'offer',title:'通知書の状態を取得できませんでした',description:pdfError,action:'reload',cta:'最新の状態を確認',blocked:''};}
     const f=notice?.enabled?notice.flow:null;
     const d=(notice?.documents||[]).find(x=>x.kind==='offer'&&x.current&&!['revoked','superseded'].includes(x.state));
@@ -58,5 +59,22 @@
     if(['conduct','evaluate','checkInterviews'].includes(guide.key)){out.action='interviews';out.cta='面談・評価を開く';}
     return out;
   }
-  root.HRApplicantCompact={steps,describe};
+  // Display-only hiring journey. Earlier stages are not asserted to be completed.
+  const journeySteps=[['screening','応募・事前選考'],['interview','カジュアル面談'],['final','代表面談・判断'],['offer','内定通知'],['agreement','条件・本人合意'],['office','OFFICE・入社準備']];
+  function journeyOf(a={},pipeline={},m={}){
+    const phase=pipeline.stage;
+    const trial=Boolean(a.offerType==='trial_2weeks'||a.currentTrial||a.manualProgress?.phase==='trial');
+    const trialState=a.currentTrial?.status==='active'?'実施中':a.currentTrial?.status==='planned'?'開始前':phase==='trial'?'段階の記録あり・実施状況未確認':'予定・評価を確認';
+    let active=phase==='terms'?'agreement':phase;
+    if(phase==='complete')active='office';
+    if(phase==='trial'||phase==='closed')active=null;
+    // Existing compact issue may be more precise than a legacy pipeline label.
+    if(active&&m.step==='offer'&&['screening','interview','final','offer'].includes(active))active='offer';
+    if(!journeySteps.some(([key])=>key===active))active=null;
+    const at=journeySteps.findIndex(([key])=>key===active);
+    return {steps:journeySteps.map(([key,label],i)=>({key,label,state:key===active?'now':at>=0&&i<at?'past':'todo'})),
+      trial:trial?{state:trialState,active:phase==='trial'||a.currentTrial?.status==='active'}:null,
+      ended:phase==='closed',office:phase==='office'||phase==='complete'};
+  }
+  root.HRApplicantCompact={steps,describe,journeyOf};
 })(globalThis);

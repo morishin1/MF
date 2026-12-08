@@ -89,3 +89,17 @@ details.sheet-task{padding:10px 0;border-bottom:1px solid #d6e2dc}details.sheet-
 details.sheet-task>h2{margin:10px 0 4px}details.sheet-task>p{margin:8px 0}details.sheet-task>.sheet-request{margin:10px 0;display:flex;gap:6px;align-items:flex-start}details.sheet-task>[hidden],#sheet-detail[hidden],#guide-link[hidden],#procedure-link[hidden],#labor-link[hidden],#prep-link[hidden]{display:none!important}
 @media(max-width:630px){.sheet-kpis>div{padding:8px 5px}.sheet-kpis span{font-size:11px}.sheet-next{align-items:flex-start;flex-direction:column}.sheet-person-row strong{overflow-wrap:anywhere}}
 @media print{details.sheet-task{display:block!important}details.sheet-task>summary::after{display:none}.sheet-next{background:white}}
+
+/* Shared HR applicants palette and compact records. Preserve Office access and existing controls. */
+body.sheet-ready{background:#f6f6f2}
+#sheet.onboarding-sheet.wrap{--ink:#1b2440;--green:#3182ce;--rule:#e2e8f0;max-width:1040px;border:1px solid #e2e8f0;border-radius:12px;font-family:system-ui,-apple-system,'Noto Sans JP',sans-serif;padding:22px 26px 28px}
+.sheet-head h1{font-size:24px}.sheet-head p,#progress{color:#1b2440}
+.sheet-hiring-nav{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.sheet-hiring-nav a,.sheet-hiring-nav span{border:1px solid #e2e2dc;border-radius:999px;padding:6px 13px;font-size:12px;color:#4a5068;text-decoration:none}.sheet-hiring-nav [aria-current]{background:#1b2440;color:#fff;border-color:#1b2440;font-weight:700}
+.sheet-kpis>div{border-color:#e2e8f0}.sheet-kpis strong{color:#1b2440}.sheet-kpis span,.sheet-muted,.sheet-person-row small,.sheet-task>summary small{color:#6b7080}
+.onboarding-sheet button,.onboarding-sheet .sheet-button{border-color:#cdd9e8;color:#315778;border-radius:8px}.onboarding-sheet button:hover:not(:disabled),.onboarding-sheet .sheet-button:hover{background:#f0f6fd}.onboarding-sheet .sheet-button.primary,.onboarding-sheet #save:not(:disabled){background:#3182ce;border-color:#3182ce;color:#fff}
+.sheet-filters button[aria-pressed=true]{background:#1b2440;color:white;border-color:#1b2440}
+.sheet-person-row[aria-current=true]{background:#f0f6fd;border:2px solid #428ace}.sheet-roster{border:1px solid #e2e8f0;border-radius:8px;padding:4px}
+.sheet-next{background:#f3f7fc;border:1px solid #dbe5f0}.sheet-next p,.sheet-inline-link{color:#315778}.sheet-inline-link{font-size:12px;text-decoration:underline}
+details.sheet-task{border-color:#e2e8f0}details.sheet-task>summary strong{color:#1b2440}.sheet-task summary{color:#315778}#packet[open]{background:#f5f8fc}
+.sheet-person input,.sheet-person select,#packet-editor input,#packet-editor select{background:#fff;border:1px solid #cdd9e8;border-radius:6px;padding:5px 7px;min-height:35px}
+@media(max-width:630px){#sheet.onboarding-sheet.wrap{padding:16px 12px;margin:8px auto;width:calc(100% - 12px)}}

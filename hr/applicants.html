@@ -580,7 +580,7 @@
   </style>
 <link rel="stylesheet" href="../css/slack-history.css?v=20261114portal2">
 <link rel="stylesheet" href="../css/hr-applicant-detail.css?v=20261116compact1">
-<link rel="stylesheet" href="../css/hr-applicant-compact.css?v=20261126live2">
+<link rel="stylesheet" href="../css/hr-applicant-compact.css?v=20261209hiringjourney1">
 <link rel="stylesheet" href="../css/my-documents.css?v=20261114member3">
 <link rel="stylesheet" href="../css/hr-applicant-overview.css?v=20261116overview1">
 <link rel="stylesheet" href="../css/hr-design.css?v=20261117learning1"><link rel="stylesheet" href="../css/hr-applicant-icons.css?v=20261117icons1"></head>
@@ -637,7 +637,7 @@
 <script src="../js/jst.js?v=20261114portal2"></script>
 <script src="../js/hr-lms-trial.js?v=20261114consent1"></script>
 <script src="../js/hr-applicant-list.js?v=20261115next9"></script>
-<script src="../js/hr-applicant-compact.js?v=20261126live2"></script>
+<script src="../js/hr-applicant-compact.js?v=20261209hiringjourney1"></script>
 <script src="../js/hr-hiring-overview.js?v=20261116overview1"></script>
 <script src="../js/hr-modal-ui.js?v=20261114portal2"></script>
 <script src="../js/hr-candidate-documents-ui.js?v=20261115office2"></script>
@@ -649,7 +649,7 @@
   const STAGES = [
     {key:'screening',label:'事前選考'}, {key:'interview',label:'カジュアル面談'},
     {key:'final',label:'代表面談'}, {key:'offer',label:'合格通知'},
-    {key:'trial',label:'トライアル'}, {key:'terms',label:'条件通知書'},
+    {key:'trial',label:'2週間トライアル'}, {key:'terms',label:'条件通知書'},
     {key:'agreement',label:'合意'}, {key:'office',label:'OFFICE'},
   ];
   // 無限道場リードの段階（lib/hr-lead-flow.js の MUGENDOJO_STAGES と同じ並び）
@@ -2327,14 +2327,16 @@
     return {...result,guide:g};
   }
   function compactProgressHtml(m){
-    const at=HRApplicantCompact.steps.findIndex(([key])=>key===m.step);
-    return '<ol class="hr-compact-progress" aria-label="採用の進捗">'+HRApplicantCompact.steps.map(([key,label],i)=>'<li class="'+(key===m.step?'now':at>=0&&i<at?'done':'')+'"'+(key===m.step?' aria-current="step"':'')+'>'+esc(label)+'</li>').join('')+'</ol>';
+    const a=detail.applicant,j=HRApplicantCompact.journeyOf(a,HRApplicantList.pipeline(a),m);
+    const bar='<ol class="hr-compact-progress hr-hiring-journey" aria-label="応募から入社までの段階">'+j.steps.map(x=>'<li class="'+x.state+'"'+(x.state==='now'?' aria-current="step"':'')+'>'+esc(x.label)+'</li>').join('')+'</ol>';
+    const trial=j.trial?'<div class="hr-journey-trial'+(j.trial.active?' is-current':'')+'"><span class="material-symbols-outlined" aria-hidden="true">date_range</span><strong>2週間トライアル</strong><span>'+esc(j.trial.state)+'</span><button type="button" class="hr-journey-link" onclick="setDetailTab(\'interviews\')">実施・評価を確認</button></div>':'';
+    return bar+trial;
   }
   function compactIssueHtml(m){
     const a=detail.applicant;
     const due=m.dueAt?(/^\d{4}-\d{2}-\d{2}$/.test(m.dueAt)?m.dueAt:fmtDate(m.dueAt)):null;
     const action=m.blocked?'<p class="hr-compact-blocked">'+esc(m.blocked)+'</p>':'<button type="button" class="btn btn-primary" id="hr-compact-next" onclick="performCompactNext(\''+esc(m.action)+'\',\''+esc(m.guide.key||'')+'\')">'+esc(m.cta)+'</button>';
-    return '<section class="hr-compact-issue'+(m.waiting?' is-waiting':'')+'" aria-label="現在の課題と次の行動"><div><span class="hr-compact-issue-label">'+(m.waiting?'いまの状態':'いまの課題')+'</span><h3>'+esc(m.title)+'</h3>'+(m.description?'<p>'+esc(m.description)+'</p>':'')+'<div class="hr-compact-owner">担当：'+esc(a.recruiterName||'未割当')+(due?'　'+esc(m.dueLabel)+'：'+esc(due):'')+'</div></div>'+action+'<div id="hr-compact-message" role="status"></div></section>';
+    return '<section class="hr-compact-issue'+(m.waiting?' is-waiting':'')+'" aria-label="現在の課題と次の行動"><div><span class="hr-compact-issue-label">'+(m.waiting?'いまの状態':'いまの課題')+'</span><h3>'+esc(m.title)+'</h3>'+(m.description?'<p>'+esc(m.description)+'</p>':'')+'<div class="hr-compact-owner">担当：'+esc(a.recruiterName||'未割当')+(due?'　'+esc(m.dueLabel)+'：'+esc(due):'')+'</div>'+((HRApplicantList.pipeline(a).stage==='office'||HRApplicantList.pipeline(a).stage==='complete')&&!['training','contractor','spot'].includes(a.offerType)&&!isLead(a)&&canAdvance?'<a class="hr-journey-link" href="/office/onboarding-checklist.html?applicantId='+encodeURIComponent(a.id)+(a.employeeId?'&employeeId='+encodeURIComponent(a.employeeId):'')+'">OFFICE入社管理を確認 ↗</a>':'')+'</div>'+action+'<div id="hr-compact-message" role="status"></div></section>';
   }
   async function performCompactNext(action,key){
     const id=detail?.applicant?.id;if(!id||!await refreshDetail()||detail?.applicant?.id!==id)return;
@@ -2431,7 +2433,7 @@
       if(!opened.includes(active))opened.push(active);
       box.dataset.applicantId=a.id;box.classList.add('hr-detail--accordion');
       const m=compactFacts(),missing=docMissingLabels();
-      const sections=[['overview','応募者情報','person',''],['docs','書類・内定通知','folder_open',docsError?'取得できません':missing.length?'未提出 '+missing.length+'件':''],['interviews','面談・評価','forum',pendingInterviewFor(a)?.scheduledAt?fmtDate(pendingInterviewFor(a).scheduledAt):(detail.interviews||[]).some(i=>i.done&&!i.canceled)?'実施記録あり':''],['activity','連絡・履歴','history','']];
+      const sections=[['overview','応募者情報','person',''],['docs','書類・内定通知','folder_open',docsError?'取得できません':missing.length?'未提出 '+missing.length+'件':''],['interviews',isTrialFitApplicant(a)?'面談・トライアル・評価':'面談・評価','forum',pendingInterviewFor(a)?.scheduledAt?fmtDate(pendingInterviewFor(a).scheduledAt):(detail.interviews||[]).some(i=>i.done&&!i.canceled)?'実施記録あり':''],['activity','連絡・履歴','history','']];
       box.innerHTML=`<header class="hr-person-head" id="hr-dr-person"><div class="hr-person-title"><h2>${esc(a.name)}</h2><span class="hr-compact-current">${esc(m.status)}</span></div><button type="button" class="hr-detail-close" aria-label="応募者詳細を閉じる" title="閉じる" onclick="closeModal()">×</button><p class="hr-person-meta">${esc(a.jobTitle||'応募職種未登録')}</p></header>
         ${compactProgressHtml(m)}
         <div class="hr-detail-body" id="hr-detail-tab">${compactIssueHtml(m)}<div class="hr-detail-accordions">${sections.map(([key,label,icon,meta])=>`<details class="hr-applicant-section" id="hr-section-${key}" data-section="${key}" ${opened.includes(key)?'open':''} ontoggle="toggleApplicantSection(this)"><summary id="hr-tab-${key}" class="${opened.includes(key)?'on':''}" aria-expanded="${opened.includes(key)}" aria-controls="hr-panel-${key}"><span class="hr-section-title"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${label}</span>${meta?'<span class="hr-section-meta">'+esc(meta)+'</span>':''}<span class="hr-section-chevron" aria-hidden="true"></span></summary><div class="hr-section-content" id="hr-panel-${key}"></div></details>`).join('')}</div></div>`;
@@ -2693,8 +2695,20 @@
     || Boolean(a?.currentTrial) || a?.manualProgress?.phase === 'trial';
   function trialFitSection(a) {
     return isTrialFitApplicant(a)
-      ? '<section class="hr-flow-sec" style="margin-bottom:14px;" data-trial-fit><div class="hr-flow-hd"><h3>トライアルの相性評価</h3></div><div id="hr-trial-fit-panel" role="status">読み込み中…</div></section>'
+      ? '<section class="hr-flow-sec hr-trial-journey" data-trial-fit><div class="hr-flow-hd"><h3>2週間トライアル</h3></div><p class="muted">実務トライアルの期間・成果・評価をまとめて確認します。無限道場の体験受講とは別の記録です。</p><div id="hr-trial-period-panel" role="status">実施状況を読み込み中…</div><p><a class="hr-journey-link" href="/hr/learning.html?id='+encodeURIComponent(a.id)+'">無限道場の学習進捗を確認 ↗</a></p><h4>相性評価</h4><div id="hr-trial-fit-panel" role="status">読み込み中…</div></section>'
       : '';
+  }
+  async function loadTrialPeriods(applicantId){
+    const node=el('hr-trial-period-panel');if(!node)return;
+    try{
+      const result=await API.api('/api/hr/trials?applicantId='+encodeURIComponent(applicantId));
+      if(detail?.applicant?.id!==applicantId||el('hr-trial-period-panel')!==node)return;
+      if(result.notReady||!Array.isArray(result.trials)){node.textContent='実施記録を確認できません。';return;}
+      const records=result.trials.filter(t=>t.applicantId===applicantId);
+      if(!records.length){node.textContent='実務トライアルの計画は未登録です。契約・報酬・労働条件を確定してから実施してください。';return;}
+      const labels={planned:'開始前',active:'実施中',completed:'評価完了',cancelled:'取消'};
+      node.innerHTML=records.map(t=>'<div class="hr-trial-record"><div class="hr-trial-record-head"><strong>'+esc(t.startOn||'未設定')+' ～ '+esc(t.endOn||'未設定')+'</strong><span>'+esc(labels[t.status]||'確認中')+'</span></div><div class="hr-trial-record-grid"><div>契約・条件確認<b>'+esc(t.agreementConfirmed?'確認済み':'未確認')+'</b></div><div>1週目の記録<b>'+esc(t.week1Result?'記録あり':'未記録')+'</b></div><div>2週目の記録<b>'+esc(t.week2Result?'記録あり':'未記録')+'</b></div></div>'+(t.kpiDescription?'<details><summary>到達目標</summary><p>'+esc(t.kpiDescription)+'</p></details>':'')+'</div>').join('');
+    }catch(e){if(detail?.applicant?.id===applicantId&&el('hr-trial-period-panel')===node){node.textContent='実施状況を取得できませんでした。';const b=document.createElement('button');b.type='button';b.className='hr-journey-link';b.textContent='再取得';b.onclick=()=>loadTrialPeriods(applicantId);node.append(' ',b);}}
   }
   async function loadTrialFit(applicantId) {
     const node=el('hr-trial-fit-panel');
@@ -2949,7 +2963,7 @@
           : `<p class="muted">まだ面談の記録がありません。</p>`}
         <h4 style="font-size:13px;color:#1b2440;margin:20px 0 10px;">評価</h4>
         ${evalTab(a)}`;
-      if (isTrialFitApplicant(a)) loadTrialFit(a.id);
+      if (isTrialFitApplicant(a)) {loadTrialFit(a.id);loadTrialPeriods(a.id);}
     } else if (detailTab === "activity") {
       box.innerHTML = `${handoffHistory(a)}<div class="hr-activity-heading"><h3><span class="material-symbols-outlined" aria-hidden="true">mail</span>メールの記録</h3><button class="btn btn-secondary btn-sm" onclick="openMailForm()">メールを送る</button></div><div id="hr-mail-history" data-mail-tab><p class="muted">読み込み中…</p></div><details class="hr-doc-fold"><summary><span class="material-symbols-outlined" aria-hidden="true">history</span>選考・操作の履歴（${(detail.timeline||[]).length}件）</summary><div class="hr-tl">${(detail.timeline||[]).map(t=>`<div class="row"><div class="d">${esc(fmtDate(t.occurredAt))}${timelineWho(t)?'・'+esc(timelineWho(t)):''}</div><div class="l">${esc(t.label)}${t.detail?'　'+esc(t.detail):''}</div></div>`).join('')||'<p class="muted">まだ記録がありません。</p>'}</div></details>`;
       loadMailTab(a.id);

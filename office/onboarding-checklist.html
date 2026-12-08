@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap">
-  <link rel="stylesheet" href="/css/office-onboarding-checklist.css?v=20261208onboarding1">
+  <link rel="stylesheet" href="/css/office-onboarding-checklist.css?v=20261209hiringjourney1">
 </head>
 <body>
 <main id="sheet" class="wrap onboarding-sheet" hidden>
@@ -16,6 +16,7 @@
     <div><p><a class="sheet-back" href="/office/contract-reviews.html#join-leave-checklist" aria-label="株式会社エイト Office　契約・書類に戻る" title="契約・書類に戻る">株式会社エイト　Office</a></p><h1>入社管理</h1></div>
     <strong id="progress" aria-live="polite">完了 0 / 4</strong>
   </header>
+  <nav class="sheet-hiring-nav screen" aria-label="採用・入社の管理"><a id="hr-return" href="/hr/applicants.html" hidden>応募者管理</a><span aria-current="page">OFFICE 入社管理</span></nav>
   <section class="sheet-overview screen" aria-label="入社予定一覧">
     <div class="sheet-kpis">
       <div><span>入社管理対象</span><strong id="kpi-all">—</strong></div>
@@ -39,7 +40,7 @@
   <a id="roster-link" class="sheet-button screen" href="/admin-hr.html?tab=onboarding#hr-list-card" hidden>入社予定一覧を開く</a>
   <button id="retry" class="screen" type="button" hidden>最新の内容を読み込む</button>
   <section id="sheet-detail" aria-label="入社者詳細" hidden>
-    <div class="sheet-next"><div><strong id="selected-name"></strong><p id="selected-next"></p></div><a id="guide-link" class="sheet-button" hidden>入社案内を準備（経営者用）</a></div>
+    <div class="sheet-next"><div><strong id="selected-name"></strong><p id="selected-next"></p><a id="applicant-link" class="sheet-inline-link" hidden>面談・トライアル・採用履歴を確認 ↗</a></div><a id="guide-link" class="sheet-button" hidden>入社案内を準備（経営者用）</a></div>
     <p class="sheet-muted">下の4項目を開くと詳細を確認できます。承認前の統合誓約書は使用しません。</p>
   <details class="sheet-task" data-group="contract">
     <summary><span><strong>契約書</strong><small>雇用契約書・誓約書</small></span><b data-group-status="contract">未完了</b></summary>
@@ -100,5 +101,5 @@
   <footer class="sheet-foot"><span id="save-status" role="status" aria-live="polite"></span><div><button type="button" id="save" disabled>チェック状況を保存</button><button type="button" id="print" disabled>印刷・PDF保存</button></div></footer>
 </main>
 <script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout.js?v=20261203phones"></script>
-<script type="module" src="/js/office-onboarding-checklist.js?v=20261208onboarding1"></script>
+<script type="module" src="/js/office-onboarding-checklist.js?v=20261209hiringjourney1"></script>
 </body></html>
