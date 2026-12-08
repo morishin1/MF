@@ -106,6 +106,9 @@ console.log("— 案内が届いている・契約が済んで入力へ進んだ
     },
   });
   const t = await text(page);
+  check((await page.locator(".ob-group-name strong").allInnerTexts()).join("|")==="入社条件の確認|契約書の確認・署名|入社情報の登録","本人用の3項目");
+  check(await page.locator(".ob-group[open]").count()===1,"現在の項目だけ初期展開");
+  await page.locator(".ob-group,.ob-extra").evaluateAll(ds=>ds.forEach(d=>d.open=true));
   const labels = await page.locator(".ob-st .tt").allInnerTexts();
   check(labels.map((x) => x.replace(/\s*(あなたの番です|会社が対応中).*$/, "").trim()).join("|")
     === "入社案内を確認|契約条件を確認|契約書を確認・署名|入社情報を入力|必要書類を提出|オリエンテーションを確認|会社の確認|入社準備完了", `ステップの並び（いま ${labels.join("|")}）`);
@@ -151,6 +154,7 @@ console.log("— 案内が届いている・契約が済んで入力へ進んだ
   await page.click("#confirm-guide");
   await page.waitForTimeout(500);
   check(page.calls.posts.length === 1 && page.calls.posts[0].action === "confirm_guide" && page.calls.posts[0].version === 1, "確認は、版を付けて送る");
+  await page.locator("#ob-group-conditions").evaluate(d=>d.open=true);
   check((await page.locator("#guide").innerText()).includes("確認済み"), "確認済みと出る");
   check((await page.locator('.ob-st[data-step="guide"]').getAttribute("data-state")) === "done", "入社案内が完了になる（サーバの返した状態のまま）");
   check(await page.locator("#confirm-guide").count() === 0, "確認ボタンは消える");
@@ -160,6 +164,7 @@ console.log("— 案内が届いている・契約が済んで入力へ進んだ
 console.log("— 契約条件が登録されている本人（管理側の契約がそのまま出る）—");
 {
   const page = await open({ start: { body: startBody({ f: facts(INTAKE), contract: ACTIVE }) } });
+  await page.locator("#ob-group-conditions").evaluate(d=>d.open=true);
   const cond = page.locator('[data-role="conditions"]');
   const v = (k) => cond.locator(`dd[data-key="${k}"]`).innerText();
   check(await v("contract") === "契約社員・有期契約", "雇用形態");
@@ -196,7 +201,7 @@ console.log("— 入社準備が完了・キャリアは次の一手 —");
   check(t.includes("入社準備は完了しました"), "完了と出る");
   check((await page.locator('[data-role="greeting"]').innerText()) === "山田 太郎さん、入社準備は完了しました", "挨拶も完了");
   check(await page.locator(".ob-st.done").count() === 8, "ステップすべて完了");
-  check(/8 \/ 8 完了/.test(t), "進み具合 8/8");
+  check(/3 \/ 3 完了/.test(t), "本人手続きの進み具合 3/3");
   check((await page.locator('[data-role="phase"]').innerText()) === "入社準備完了", "現在＝入社準備完了");
   check((await page.locator('[data-role="after"]').innerText()).includes("キャリア設定待ち"), "このあと: キャリア設定待ち（ステップには入らない）");
   await page.close();

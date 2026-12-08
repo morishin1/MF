@@ -95,6 +95,16 @@
     .ob-tag.ok { background:#e3f4e7; color:#1f6f3a; }
     .ob-tag.wait { background:#fff2d6; color:#8a5a00; }
     .ob-req { font-size:10.5px; color:#9aa0b4; margin-left:6px; }
+    /* Shared HR journey palette; compact mobile-first entry point. */
+    .ob-group{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;overflow:hidden}
+    .ob-group>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px;min-height:48px}
+    .ob-group>summary::-webkit-details-marker{display:none}.ob-group>summary::after{content:"＋";font-size:17px;color:#6b7080}.ob-group[open]>summary::after{content:"−"}
+    .ob-group-no{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:#e9f2fd;color:#315778;font-size:13px;font-weight:700}
+    .ob-group-name{flex:1;min-width:0}.ob-group-name strong{display:block;font-size:15px;color:#1b2440}.ob-group-name small{display:block;font-size:12px;color:#6b7080}
+    .ob-group-status{font-size:11px;font-weight:700;white-space:nowrap;color:#6b7080}.ob-group[data-state=done] .ob-group-status{color:#2f6f3a}.ob-group[data-state=current]{border-color:#aac8e5}
+    .ob-group-body{padding:0 12px 8px}.ob-group-body .ob-card{margin-bottom:10px}.ob-group-body .ob-st{background:transparent;border:0;padding:8px;margin-bottom:2px}
+    .ob-extra{margin:12px 0}.ob-extra>summary{cursor:pointer;color:#6b7080;font-weight:700;font-size:13px;padding:10px 0}
+    @media(max-width:390px){.ob-group>summary{padding:10px 9px;gap:7px}.ob-group-no{flex-basis:28px;width:28px}.ob-group-name strong{font-size:14px}.ob-group-name small,.ob-group-status{font-size:10px}.ob-group-body{padding:0 8px 6px}}
   </style>
 <link rel="stylesheet" href="/css/member-contract-register.css">
 </head>
@@ -106,6 +116,7 @@
 <script src="/js/member-contract-register.js"></script>
 <script src="js/device.js?v=20261114portal2"></script>
 <script src="js/layout.js?v=20261203phones"></script>
+<script src="/js/onboarding-three.js?v=20261209hiringjourney1"></script>
 <script>
   // 本人の入社準備（ログイン直後に開く画面）。
   //   挨拶 → 現在 → NEXT ACTION（Primary CTA は1つ）→ あなたの契約条件 → 入社準備のステップ → 書類・オリエンテーション
@@ -285,40 +296,37 @@
     // NEXT ACTION（1つ）。Primary CTA も1つ
     const nx = sf.next;
     if (nx.done) {
-      h += `<div class="ob-next done" data-role="next"><div class="k">NEXT ACTION</div><div class="t">入社準備は完了しました</div>
+      h += `<div class="ob-next done" data-role="next"><div class="k">次に行うこと</div><div class="t">入社準備は完了しました</div>
         <div class="s">ご入社を楽しみにしています。当日は、入社案内をご確認ください。</div></div>`;
     } else {
       const cta = nx.mine && nx.cta
         ? (nx.cta.href ? `<a class="ob-btn" href="${esc(nx.cta.href)}">${esc(nx.cta.label)}</a>`
           : `<button class="ob-btn" data-action="${esc(nx.cta.action)}">${esc(nx.cta.label)}</button>`) : "";
-      h += `<div class="ob-next ${nx.mine ? "" : "wait"}" data-role="next"><div class="k">NEXT ACTION</div>
+      h += `<div class="ob-next ${nx.mine ? "" : "wait"}" data-role="next"><div class="k">次に行うこと</div>
         <div class="t">${esc(nx.title)}</div>
         <div class="s">${esc(nx.sub)}${nx.mine ? "" : "。会社の対応をお待ちください。"}</div>${cta}</div>`;
     }
 
-    // あなたの契約条件（最初に重要項目の要約。正式な契約書は、その下から開ける）
-    h += conditionsCard(d.conditions, d);
-
-    // 入社準備のステップ（進み具合）
-    const pct = sf.total ? Math.round((sf.done / sf.total) * 100) : 0;
-    h += `<div class="ob-prog"><div class="row"><span>入社準備</span><span><b>${sf.done}</b> / ${sf.total} 完了</span></div>
-      <div class="ob-bar"><i style="width:${pct}%"></i></div></div>`;
-    h += `<ol class="ob-steps">${sf.steps.map(stepHtml).join("")}</ol>`;
-
-    // 労働条件通知書。電子署名の依頼がある人（mode: esign）には出さない（契約書の画面で進める）
-    if (d.hasProcedure && d.notice && d.notice.linked && d.notice.mode === "notice") h += noticeCard(d.notice);
-
-    // 入社案内
-    if (d.guide.issued) {
-      h += `<div class="ob-card" id="guide" data-role="guide"><h2>入社案内</h2>${guideRows(d.guide.view, d.guide.fields)}
-        ${d.guide.confirmed
-          ? `<div class="ob-ok">✓ 確認済みです（${esc(jpDate(d.guide.confirmedAt) || "")}）</div>`
-          : `<button class="ob-btn dark" id="confirm-guide">内容を確認しました</button><p class="ob-note">確認した日時は記録されます。</p>`}
+    // Present only three applicant-facing groups. Keep existing API facts and write paths.
+    const grouped=OnboardingThree.groupsOf(sf,d.conditions);
+    const pct=Math.round(grouped.done/3*100);
+    h += `<div class="ob-prog"><div class="row"><span>ご本人のお手続き</span><span><b>${grouped.done}</b> / 3 完了</span></div><div class="ob-bar"><i style="width:${pct}%"></i></div></div>`;
+    let guide="";
+    if(d.guide.issued){
+      guide=`<div class="ob-card" id="guide" data-role="guide"><h2>入社案内</h2>${guideRows(d.guide.view,d.guide.fields)}
+        ${d.guide.confirmed?`<div class="ob-ok">✓ 確認済みです（${esc(jpDate(d.guide.confirmedAt)||"")}）</div>`:`<button class="ob-btn dark" id="confirm-guide">内容を確認しました</button><p class="ob-note">確認した日時は記録されます。</p>`}
         <div id="guide-msg" class="ob-note" style="color:#b3261e;"></div></div>`;
     }
-
-    h += documentsCard(d.documents);
-    h += orientationCard(d.orientation);
+    const notice=d.hasProcedure&&d.notice?.linked&&d.notice.mode==="notice"?noticeCard(d.notice):"";
+    const contents={
+      conditions:conditionsCard(d.conditions,d)+guide,
+      contract:notice+`<p class="ob-note">会社が公開した契約書を確認してください。労働条件通知書の確認は電子署名とは異なります。</p><div class="ob-btns"><a class="ob-btn sec" href="/contracts.html">契約書・署名手続きを開く</a><a class="ob-btn sec" href="/onboarding.html#consents-card">誓約書などを確認する</a></div>`,
+      intake:`<div class="ob-card"><h2>入社情報</h2><p class="ob-note">基本情報・緊急連絡先・給与口座・労務・通勤情報を登録してください。マイナンバーは社労士へ直接提出します。</p><a class="ob-btn sec" href="/onboarding.html#step-3">入社情報を入力・確認する</a></div>`+documentsCard(d.documents)
+    };
+    h+=grouped.groups.map(g=>`<details class="ob-group" id="ob-group-${g.key}" data-group="${g.key}" data-state="${g.state}" ${grouped.active===g.key?"open":""}><summary><span class="ob-group-no">${g.number}</span><span class="ob-group-name"><strong>${esc(g.label)}</strong><small>${esc(g.description)}</small></span><span class="ob-group-status">${esc(g.status)}</span></summary><div class="ob-group-body"><ol class="ob-steps">${g.children.map(stepHtml).join("")}</ol>${contents[g.key]}</div></details>`).join("");
+    const otherOpen=grouped.other.some(x=>x.key===sf.next.key&&x.actor==="employee");
+    h+=`<details class="ob-extra" ${otherOpen?"open":""}><summary>入社後に向けた準備・会社確認</summary><ol class="ob-steps">${grouped.other.map(stepHtml).join("")}</ol>${orientationCard(d.orientation)}</details>`;
+    if(!d.hasProcedure)h+=banner("入社手続きの状況は現在確認できていません。管理担当者へお問い合わせください。");
 
     // 入社準備のあと
     if (sf.next.done && d.six.after) {
@@ -336,11 +344,12 @@
       <a href="${esc(d.links.form)}">入社手続きの画面を開く</a></p>`;
     el("main").innerHTML = h;
 
+    const reveal=id=>{const target=el(id);if(target){const group=target.closest("details");if(group)group.open=true;target.scrollIntoView({behavior:"smooth",block:"start"});}};
     for (const b of el("main").querySelectorAll("[data-action='guide']")) {
-      b.addEventListener("click", () => { const g = el("guide"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      b.addEventListener("click", () => reveal("guide"));
     }
     for (const b of el("main").querySelectorAll("[data-action='notice']")) {
-      b.addEventListener("click", () => { const g = el("notice"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      b.addEventListener("click", () => reveal("notice"));
     }
     const cn = el("confirm-notice");
     if (cn) cn.addEventListener("click", confirmNotice);

@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";import fs from "node:fs";import vm from "node:vm";
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(new URL("../js/onboarding-three.js",import.meta.url),"utf8"),ctx);
+const groups=ctx.OnboardingThree.groupsOf;
+const make=(key,state,actor=null)=>({key,state,actor});
+const steps=[make("guide","current","employee"),make("conditions","done"),make("contract","done"),make("info","current","employee"),make("docs","todo"),make("company","current","owner")];
+let p=groups({steps,next:{key:"guide"}},{ready:true});
+assert.equal(p.groups.length,3);assert.equal(p.active,"conditions");assert.equal(p.done,1);assert.equal(p.other.length,1);
+p=groups({steps:steps.map(s=>({...s,state:"done"})),next:{}},{ready:true});assert.equal(p.done,3);
+assert.equal(groups({steps:[],next:{}},{}).done,0);
+assert.equal(groups({steps:[make("conditions","done"),make("contract","current","employee"),make("info","todo"),make("docs","todo")]},{ready:true}).groups[0].state,"available");
+console.log("Applicant onboarding 3 groups: PASS");
