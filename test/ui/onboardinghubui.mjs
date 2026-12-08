@@ -264,9 +264,9 @@ console.log("— 入社準備中の本人のメニュー: 4つだけ —");
 console.log("— ログイン前: 案内URLで案内だけ読める —");
 {
   const page = await open({ url: "/onboarding/?t=" + "a".repeat(43), loggedIn: false,
-    guidePublic: { body: { companyName: "株式会社エイト", guide: GUIDE, fields: FIELDS, version: 1, expiresAt: "2026-10-08T00:00:00Z" } } });
+    guidePublic: { body: { valid:true,loginRequired:true,expiresAt:"2026-10-08T00:00:00Z" } } });
   const t = await text(page);
-  check(t.includes("ご入社にあたって") && t.includes("原宿オフィス"), "案内が読める");
+  check(t.includes("ご入社にあたって")&&!t.includes("原宿オフィス")&&!t.includes("山田 太郎"),"ログイン前に本人情報を表示しない");
   check(page.calls.start.length === 0, "ログイン前は、本人の API を呼ばない");
   check(page.calls.guide.length === 1, "案内URLのAPIを1回呼ぶ");
   const href = await page.locator("#login").getAttribute("href");

@@ -40,7 +40,7 @@ import { findProcedure } from "../../lib/onboard-kit.js";
 import { gatherFacts } from "../../lib/onboard-advance.js";
 import { stageFlags } from "../../lib/onboard-stage.js";
 import { mapSix } from "../../lib/onboard-six.js";
-import { guideView, guideFact, GUIDE_FIELDS } from "../../lib/onboard-guide.js";
+import { guideView, guideFact, GUIDE_FIELDS, inviteAccess } from "../../lib/onboard-guide.js";
 import { sha256, TOKEN_RE } from "../../lib/hr.js";
 import { selfState, canConfirm, currentOf, NOTICE_TTL } from "../../lib/labor-notice.js";
 import { NOTICE_SQL, NOTICE_COLS, NOTICE_COLS_FILE, loadNoticeRows, esignState, signedNoticeUrl } from "../../lib/labor-notice-db.js";
@@ -65,6 +65,8 @@ export default async function handler(req, res) {
   const sb = admin();
 
   try {
+    const q=new URL(req.url||"/","http://localhost").searchParams;
+    if(q.has("t")){const bad=await checkInvite(sb,ctx,q.get("t"));if(bad)return json(res,bad.status,bad.body);}
     if (req.method === "POST") {
       const body = (await readJson(req)) || {};
       const actions = ["confirm_guide", "view_notice", "confirm_notice"];
@@ -72,11 +74,6 @@ export default async function handler(req, res) {
       if (body.action === "view_notice") return await viewNotice(res, sb, ctx, user, body);
       if (body.action === "confirm_notice") return await confirmNotice(res, sb, ctx, user, body);
       return await confirmGuide(res, sb, ctx, user, body);
-    }
-    const t = new URL(req.url, "http://localhost").searchParams.get("t");
-    if (t) {
-      const bad = await checkInvite(sb, ctx, String(t));
-      if (bad) return json(res, bad.status, bad.body);
     }
     return json(res, 200, await read(sb, ctx));
   } catch (e) {
@@ -86,14 +83,19 @@ export default async function handler(req, res) {
 }
 
 /** 案内URLが、ログインしている本人のものか。別の人のURLなら断る（何も返さない） */
-async function checkInvite(sb, ctx, token) {
-  if (!TOKEN_RE.test(token)) return null;       // 形式が違うURLは、ここでは何もしない（ログイン後は自分の分が出る）
-  const { data } = await sb.from("gw_onboarding_invites").select("employee_id, tenant_id")
-    .eq("token_hash", sha256(token)).maybeSingle();
-  if (data && (data.employee_id !== ctx.employee.id || data.tenant_id !== ctx.tenantId)) {
-    return { status: 403, body: { error: "wrong_account", hint: "このURLは、別の方あてです。ログインしているアカウントをご確認ください。" } };
-  }
-  return null;
+async function checkInvite(sb,ctx,token){
+  if(!TOKEN_RE.test(String(token||"")))return inviteAccess(null,ctx);
+  const unavailable={status:503,body:{error:"invite_unavailable",hint:"入社案内を確認できません。担当者までお問い合わせください。"}};
+  const {data,error}=await sb.from("gw_onboarding_invites").select("employee_id,tenant_id,guide_id,expires_at,revoked_at").eq("token_hash",sha256(token)).maybeSingle();
+  if(error)return unavailable;
+  const bad=inviteAccess(data,ctx);if(bad)return bad;
+  if(ctx.employee.status==="left")return inviteAccess(null,ctx);
+  const {data:guide,error:guideError}=await sb.from("gw_onboarding_guides").select("id,version").eq("id",data.guide_id).eq("tenant_id",ctx.tenantId).eq("employee_id",ctx.employee.id).maybeSingle();
+  if(guideError)return unavailable;
+  if(!guide||!(guide.version>0))return inviteAccess(null,ctx);
+  const {data:issue,error:issueError}=await sb.from("gw_onboarding_guide_issues").select("version").eq("guide_id",guide.id).eq("version",guide.version).maybeSingle();
+  if(issueError)return unavailable;
+  return issue?null:inviteAccess(null,ctx);
 }
 
 async function loadGuide(sb, ctx) {
