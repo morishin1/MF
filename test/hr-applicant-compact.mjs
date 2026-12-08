@@ -23,7 +23,7 @@ for(const key of ['conduct','evaluate','checkInterviews']){const m=describe({...
 assert.equal(JSON.stringify(base.applicant),JSON.stringify({id:'one',stage:'applied',status:'todo',decision:null}),'状態表示は応募者を変更しない');
 console.log('PASS HR compact facts: current stage, unresolved/expired delivery, no fabricated send or acceptance, terminal and permission guards');
 
-const journey=globalThis.HRApplicantCompact.journeyOf;
+const journey=ctx.HRApplicantCompact.journeyOf;
 assert.equal(journey({}, {stage:"final"},{}).steps.find(x=>x.state==="now").key,"final");
 assert.equal(journey({}, {stage:"agreement"},{step:"office"}).steps.find(x=>x.state==="now").key,"agreement");
 assert.equal(journey({}, {stage:"offer"},{}).trial,null);

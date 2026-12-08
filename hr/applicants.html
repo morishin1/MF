@@ -772,7 +772,8 @@
     addEventListener('focus', () => { if (!openId) load(); });
     const q = new URLSearchParams(location.search);
     if (q.get("new")) openAdd();
-    if (q.get("id")) openWorkModal(q.get("id")).then(() => {
+    if(q.get("id")&&q.get("view")==="detail"&&!q.get("action"))openDetail(q.get("id"));
+    else if (q.get("id")) openWorkModal(q.get("id")).then(() => {
       // Navigation only: use freshly loaded state, never save conditions or send on entry.
       const a = detail?.applicant;
       if(q.get("action")==="uploadDocument"&&a?.id===q.get("id"))return openCandidateDocuments(HRApplicantList.pdfUploadTarget(a)?.kind||"terms");
@@ -1364,6 +1365,7 @@
     box.innerHTML=`<div class="hr-work-heading"><h2>${esc(a.name)}</h2><button class="btn btn-secondary btn-sm" onclick="closeModal()">閉じる</button></div>
       <p class="hr-work-meta" id="hr-work-meta"><span>${esc(a.jobTitle||'職種未登録')}</span><span>${esc(a.source||'応募元未登録')}</span><span>登録：${esc(a.createdAt?JST.date(a.createdAt):'—')}</span></p>
       <div class="hr-work-state"><span>現在の状態</span>${stateControl}</div>
+      ${isLead(a)?'':compactProgressHtml({step:null})}
       <section class="hr-work-task"><h3><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>次にすること</h3><p>${esc(task)}</p>${pendingInterview ? `<small>面談予定：${esc(fmtDate(pendingInterview.scheduledAt))}</small>` : a.decisionDueOn?`<small>対応期限：${esc(a.decisionDueOn)}</small>`:''}</section>
       ${documentFeedback?`<p class="hr-document-feedback" role="status">${esc(documentFeedback)}</p>`:''}
       ${primary}${secondary.length?`<div class="hr-work-secondary">${secondary.join('')}</div>`:''}

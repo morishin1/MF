@@ -133,7 +133,7 @@ function showPerson(key, remember = true) {
   $("selected-name").textContent=selected?.name||"";
   const applicantId=record?.hr_applicant_id;
   $("applicant-link").hidden=!applicantId||!canRecruit;
-  if(applicantId&&canRecruit)$("applicant-link").href="/hr/applicants.html?id="+encodeURIComponent(applicantId);
+  if(applicantId&&canRecruit)$("applicant-link").href="/hr/applicants.html?id="+encodeURIComponent(applicantId)+"&view=detail";
   else $("applicant-link").removeAttribute("href");
   $("intake-evidence").textContent=selected?.procedure?.intakeComplete===true?"本人フォームから入社情報・必須書類の提出を確認済みです。":selected?.procedure?.intakeComplete===false?"本人フォームの提出が揃っていません。別途受領した場合のみ確認を記録してください。":"本人フォームの進捗未連携。必要に応じて既存の入社手続きで確認してください。";
   const proc=selected?.procedure?.id, emp=record?.employee_id||selected?.procedure?.employeeId;
