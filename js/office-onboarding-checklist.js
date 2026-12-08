@@ -1,5 +1,5 @@
 import { downloadOnboardingForm } from "./office-onboarding-download.js";
-import { GROUPS, progressOf, joiningDate, sortChoices } from "./office-onboarding-progress.js";
+import { GROUPS, progressOf, joiningDate, sortChoices } from "./office-onboarding-progress.js?v=20261208onboarding1";
 
 const endpoint = "/api/office/contract-register";
 const $ = id => document.getElementById(id);
@@ -242,7 +242,7 @@ async function openPrivate(query) {
 const ctx = await KPLayout.init({active:"contract_reviews",access:"officeHr"});
 if (ctx) {
   document.body.classList.add("sheet-ready");
-  canGuide=!!(ctx?.gw?.roles?.includes("owner") || ctx?.roles?.includes("owner"));
+  canGuide=!!(ctx?.me?.gw?.roles?.includes("owner") || ctx?.appRole==="owner");
   for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;renderRoster();};
   $("sheet").hidden = false;
   for (const input of fields) input.addEventListener("input",() => {

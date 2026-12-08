@@ -10,8 +10,10 @@ export function progressOf(choice, checks = choice?.row?.onboardingChecks || {})
   if (!choice) return {count:0,groups:{},status:"pending"};
   // A sent document, HR offer acceptance or a mere upload is not a signature.
   // Legacy signature packet contains the NDA only, not the unified approved pledge.
-  const contract = done(checks.contractConfirmed) ||
-    (Boolean(choice.row?.signed_at) && done(checks.nda) && done(checks.privacy) &&
+  const agreed=choice.row?.hr_agreed_at;
+  const current = at => !agreed || (Boolean(at) && Date.parse(at)>=Date.parse(agreed));
+  const contract = (done(checks.contractConfirmed) && current(checks.contractConfirmedAt)) ||
+    (["signed","done"].includes(choice.row?.state) && Boolean(choice.row?.signed_at) && current(choice.row.signed_at) && done(checks.nda) && done(checks.privacy) &&
       (done(checks.guarantor) || done(checks.guarantorNotRequired)));
   const intake = choice.procedure?.intakeComplete === true || done(checks.intakeConfirmed);
   const labor = done(checks.laborConfirmed);
