@@ -1,4 +1,5 @@
 import { downloadOnboardingForm } from "./office-onboarding-download.js";
+import { GROUPS, progressOf, joiningDate, sortChoices } from "./office-onboarding-progress.js";
 
 const endpoint = "/api/office/contract-register";
 const $ = id => document.getElementById(id);
@@ -10,7 +11,8 @@ const filenames = {
 const post = body => API.api(endpoint, {method: "POST", body});
 const readRegister = () => API.api(endpoint + "?onboardingSheet=1");
 let register, procedures = [], choices = new Map(), selected = null, baseline = {}, busy = false;
-let rosterMessage = "";
+let rosterMessage = "", filter = "all";
+let canGuide = false;
 
 function values() {
   return Object.fromEntries(fields.map(input => [input.dataset.field, input.type === "checkbox" ? input.checked : input.value.trim()]));
@@ -20,12 +22,47 @@ function edits() {
 }
 function isDirty() { return !!selected && Object.keys(edits()).length > 0; }
 
+function renderRoster() {
+  const list=[...choices.values()].sort(sortChoices);
+  const ready=list.filter(c=>progressOf(c).status==="ready").length;
+  $("kpi-all").textContent=String(list.length);
+  $("kpi-working").textContent=String(list.length-ready);
+  $("kpi-ready").textContent=String(ready);
+  for(const b of document.querySelectorAll("[data-filter]")) b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
+  const visible=list.filter(c=>filter==="all" || (filter==="ready" ? progressOf(c).status==="ready" : progressOf(c).status!=="ready"));
+  const nodes=visible.map(c=>{
+    const progress=progressOf(c), button=document.createElement("button");
+    button.type="button";button.className="sheet-person-row";button.disabled=busy;
+    button.setAttribute("aria-current",String(c.key===selected?.key));
+    const person=document.createElement("span"), name=document.createElement("strong"), date=document.createElement("small"), count=document.createElement("b");
+    name.textContent=c.name;date.textContent=joiningDate(c)?joiningDate(c)+" 入社予定":"入社日未設定";
+    person.append(name,date);count.textContent=progress.count+"/4 完了";
+    count.className=progress.status==="ready"?"is-ready":"";
+    button.append(person,count);button.onclick=()=>choose(c.key);
+    return button;
+  });
+  if(!nodes.length){const empty=document.createElement("p");empty.textContent="対象の入社記録はありません。";nodes.push(empty);}
+  $("person-list").replaceChildren(...nodes);
+}
+function choose(next) {
+  if(busy || next===selected?.key)return;
+  if(isDirty()){ $("person").value=selected.key;run(async()=>{const row=await persistDraft();showPerson(next===selected?.key?row.id:next);}); }
+  else showPerson(next);
+}
 function updateControls() {
   const canEdit = !!selected && !busy;
   const state = values();
   const collected = ["requested","guarantor","number","bank"].every(key => state[key]);
   $("collected").checked = collected;
-  $("progress").textContent = "完了 " + [state.nda,state.privacy,state.orientation,collected].filter(Boolean).length + " / 4";
+  const progress=progressOf(selected,state);
+  $("progress").textContent="完了 "+progress.count+" / 4";
+  for(const g of GROUPS){
+    const el=document.querySelector('[data-group-status="'+g.key+'"]');
+    el.textContent=progress.groups[g.key]?"完了":"未完了";
+    el.classList.toggle("is-ready",!!progress.groups[g.key]);
+  }
+  $("selected-next").textContent=progress.status==="ready"?"4項目の準備確認が完了しました。":"次の確認： "+(GROUPS.find(g=>!progress.groups[g.key])?.label||"");
+  renderRoster();
   $("person").disabled = busy || !choices.size;
   for (const input of fields) input.disabled = !canEdit;
   $("save").disabled = !canEdit || (!!selected.row && !isDirty());
@@ -54,7 +91,7 @@ function makeChoices() {
   select.replaceChildren(new Option(choices.size ? "入社者を選択" : "入社対象者がいません", ""));
   const counts = new Map();
   for (const c of choices.values()) counts.set(c.name,(counts.get(c.name) || 0) + 1);
-  for (const c of [...choices.values()].sort((a,b) => a.name.localeCompare(b.name,"ja"))) {
+  for (const c of [...choices.values()].sort(sortChoices)) {
     const label = counts.get(c.name) === 1 ? c.name : [c.name,c.row?.title,c.row?.period_from || c.procedure?.targetOn].filter(Boolean).join(" ／ ");
     select.add(new Option(label,c.key));
   }
@@ -81,13 +118,21 @@ function showPerson(key, remember = true) {
   selected = choices.get(key) || null;
   $("person").value = selected?.key || "";
   const record = selected?.row, saved = record?.onboardingChecks || {};
-  const start = saved.startDate ?? selected?.procedure?.targetOn ?? (record?.hr_agreed_at && record.period_from) ?? "";
+  const start = joiningDate(selected,saved);
   for (const input of fields) {
     const name = input.dataset.field;
     if (input.type === "checkbox") input.checked = saved[name] === true;
     else input.value = name === "startDate" ? start : saved.staff || "";
   }
   baseline = values();
+  $("sheet-detail").hidden=!selected;
+  for(const group of document.querySelectorAll("details.sheet-task"))group.open=false;
+  $("selected-name").textContent=selected?.name||"";
+  $("intake-evidence").textContent=selected?.procedure?.intakeComplete===true?"本人フォームから入社情報・必須書類の提出を確認済みです。":selected?.procedure?.intakeComplete===false?"本人フォームの提出が揃っていません。別途受領した場合のみ確認を記録してください。":"本人フォームの進捗未連携。必要に応じて既存の入社手続きで確認してください。";
+  const proc=selected?.procedure?.id, emp=record?.employee_id||selected?.procedure?.employeeId;
+  for(const id of ["procedure-link","labor-link","prep-link"]){const el=$(id);el.hidden=!proc;if(proc)el.href="/admin-hr.html?id="+encodeURIComponent(proc);else el.removeAttribute("href");}
+  $("guide-link").hidden=!emp||!canGuide;
+  if(emp&&canGuide)$("guide-link").href="/keiei#onboarding/"+encodeURIComponent(emp);else $("guide-link").removeAttribute("href");
   $("contract").value = "";
   $("packet").open = false;
   $("packet-status").textContent = "";
@@ -197,18 +242,14 @@ async function openPrivate(query) {
 const ctx = await KPLayout.init({active:"contract_reviews",access:"officeHr"});
 if (ctx) {
   document.body.classList.add("sheet-ready");
+  canGuide=!!(ctx?.gw?.roles?.includes("owner") || ctx?.roles?.includes("owner"));
+  for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;renderRoster();};
   $("sheet").hidden = false;
   for (const input of fields) input.addEventListener("input",() => {
     $("save-status").textContent = isDirty() ? "未保存の変更があります。" : "";
     updateControls();
   });
-  $("person").onchange = () => {
-    const next = $("person").value;
-    if (isDirty()) {
-      $("person").value = selected.key;
-      run(async () => { await persistDraft(); showPerson(next); });
-    } else showPerson(next);
-  };
+  $("person").onchange = () => choose($("person").value);
   $("save").onclick = () => run(async () => {
     const row = await persistDraft();
     showPerson(row.id);
@@ -249,10 +290,10 @@ if (ctx) {
         await post({...common,action:"attach",fileId:ticket.fileId});
         sourceId = ticket.fileId;
         row = await reloadRegister(row.id);
-        showPerson(row.id); $("packet").open = true; $("source").value = sourceId; $("recipient").value = email;
+        showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true; $("source").value = sourceId; $("recipient").value = email;
       }
       await post({action:"reserve",id:row.id,revision:row.revision,contractFileId:sourceId,recipient_email:email,confirmOnboardingSignature:true});
-      await reloadRegister(row.id); showPerson(row.id); $("packet").open = true;
+      await reloadRegister(row.id); showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true;
       $("packet-status").textContent = "PDFを保存し、リーガルサインで宛先と両方の署名位置を確認して送信してください。";
       notifyRegister();
     });
@@ -264,7 +305,7 @@ if (ctx) {
       run(async () => {
         const row = await persistDraft();
         await post({id:row.id,revision:row.revision,action,confirmed:true});
-        await reloadRegister(row.id); showPerson(row.id); $("packet").open = true; notifyRegister();
+        await reloadRegister(row.id); showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true; notifyRegister();
       });
     };
   }

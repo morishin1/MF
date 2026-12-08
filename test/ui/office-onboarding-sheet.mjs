@@ -16,7 +16,8 @@ try {
     const rows=[{...record(a,"入社テスト甲"),hr_applicant_id:applicant},record(b,"入社テスト乙")];
     const hr={id:p,name:"入社テスト丙",employeeId:emp,targetOn:"2026-12-05",employmentType:"正社員"};
     const me={appRole:"owner",gw:{roles:["owner"],tenantId:"test",employee:{id:emp,status:"active"}},access:accessOf({roles:["owner"]})};
-    const keys=["nda","privacy","orientation","requested","guarantor","number","bank"];
+    const keys=["nda","privacy","orientation","requested","guarantor","number","bank","contractConfirmed","intakeConfirmed","laborConfirmed","preparationConfirmed"];
+    const openGroups=()=>page.locator("details.sheet-task").evaluateAll(ds=>ds.forEach(d=>d.open=true));
     let uploaded=false, allowFiles=true, allowRoster=true;
     await page.addInitScript(()=>localStorage.setItem("kp_session",JSON.stringify({access_token:"test",email:"office@example.invalid"})));
     await page.context().route("https://client.vwsbiz.com/**",r=>r.fulfill({contentType:"text/html",body:"<title>署名管理のテスト</title>"}));
@@ -49,8 +50,10 @@ try {
     const person=page.getByLabel("入社者",{exact:true}),progress=page.locator("#progress");
     await person.locator("option").filter({hasText:"入社テスト丙"}).waitFor({state:"attached"});
     assert.equal(await page.locator(".sheet-task").count(),4);assert.equal(await page.locator("[data-pdf]").count(),5);
-    assert.ok(await page.locator("[data-field=privacy]").isDisabled());assert.equal(actions.length,0);
+    assert.ok(await page.locator("[data-field=privacy]").isDisabled());
+    assert.equal(await page.locator("#kpi-all").innerText(),"3");assert.equal(actions.length,0);
     await person.selectOption(a);
+    assert.equal(await page.locator("details.sheet-task[open]").count(),0);await openGroups();
     await page.getByLabel("入社日",{exact:true}).fill("2026-12-04");await page.getByLabel("Office担当").fill("担当テスト");
     for(const key of keys)await page.locator('[data-field="'+key+'"]').check();
     assert.equal(await progress.innerText(),"完了 4 / 4");assert.ok(await page.locator("#collected").isChecked());
@@ -58,29 +61,30 @@ try {
     await page.locator("#save-status").getByText(/保存しました/).waitFor();assert.equal(rows[0].onboardingChecks.staff,"担当テスト");assert.equal(rows[0].onboardingChecks.startDate,"2026-12-04");
     await page.reload();await progress.getByText("完了 4 / 4").waitFor();assert.equal(await person.inputValue(),a);
     await person.selectOption(b);assert.equal(await progress.innerText(),"完了 0 / 4");assert.equal(await page.locator("#staff").inputValue(),"");
-    await page.locator("[data-field=privacy]").check();await person.selectOption(a);await progress.getByText("完了 4 / 4").waitFor();
+    await openGroups();await page.locator("[data-field=privacy]").check();await person.selectOption(a);await progress.getByText("完了 4 / 4").waitFor();
     assert.equal(rows[1].onboardingChecks.privacy,true);assert.equal(rows.length,2);
+    await openGroups();
     for(const [key,name] of Object.entries({nda:"入社時秘密保持誓約書",privacy:"個人情報取扱い同意書（社員用）",guarantor:"身元保証書",number:"マイナンバー提供確認同意書",bank:"給与振込口座情報登録用紙"})){
       const downloaded=page.waitForEvent("download");await page.locator('[data-pdf="'+key+'"]').click();assert.equal((await downloaded).suggestedFilename(),name+".pdf");
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:shotPath("onboarding-sheet-"+width+".png"),fullPage:true});
-    await page.locator("#packet summary").click();await page.locator("#contract").setInputFiles({name:"本人用契約書.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 example")});
+    await page.locator('[data-group="contract"]').evaluate(d=>d.open=true);await page.locator("#packet summary").click();await page.locator("#contract").setInputFiles({name:"本人用契約書.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 example")});
     await page.getByLabel("署名依頼の宛先").fill("new-hire@example.invalid");await page.getByRole("button",{name:"送付用PDFを準備",exact:true}).click();
     await page.getByRole("button",{name:"送付用PDFをダウンロード"}).waitFor();assert.deepEqual(actions.slice(-3),["prepareFile","attach","reserve"]);assert.equal(rows[0].state,"checking");
     const popupPromise=page.waitForEvent("popup");await page.getByRole("link",{name:/リーガルサインを開く/}).click();
     const popup=await popupPromise;await popup.waitForURL("https://client.vwsbiz.com/login");await popup.close();
     await page.getByRole("button",{name:"送付済みを記録"}).click();await page.locator("#packet-info").getByText(/送付済み/).waitFor();
-    await person.selectOption(p);assert.equal(await page.locator("#startDate").inputValue(),hr.targetOn);assert.equal(rows.length,2);
+    await person.selectOption(p);await openGroups();assert.equal(await page.locator("#startDate").inputValue(),hr.targetOn);assert.equal(rows.length,2);
     await page.locator("[data-field=orientation]").check();await page.getByRole("button",{name:"チェック状況を保存"}).click();
     await page.locator("#save-status").getByText(/保存しました/).waitFor();assert.equal(rows[2].onboardingChecks.orientation,true);
-    rows[2].revision++;await page.locator("[data-field=privacy]").check();await page.getByRole("button",{name:"チェック状況を保存"}).click();
+    rows[2].revision++;await openGroups();await page.locator("[data-field=privacy]").check();await page.getByRole("button",{name:"チェック状況を保存"}).click();
     await page.locator("#sheet-notice").getByText(/別の担当者/).waitFor();assert.ok(!rows[2].onboardingChecks.privacy);
     await page.locator("#retry").click();await person.waitFor();await page.waitForFunction(()=>!document.getElementById("person").disabled);
     assert.equal(await page.locator("[data-field=privacy]").isChecked(),false);
     allowFiles=false;allowRoster=false;
     await page.goto(BASE+"/office/onboarding-checklist.html?applicantId="+applicant);
-    await progress.getByText("完了 4 / 4").waitFor();assert.equal(await person.inputValue(),a);await page.locator("#packet summary").click();
+    await progress.getByText("完了 4 / 4").waitFor();assert.equal(await person.inputValue(),a);await page.locator('[data-group="contract"]').evaluate(d=>d.open=true);await page.locator("#packet summary").click();
     assert.ok(await page.locator("#packet-editor").isHidden());await page.locator("#packet-info").getByText(/閲覧権限/).waitFor();
     assert.deepEqual(errors,[]);await page.close();
   }

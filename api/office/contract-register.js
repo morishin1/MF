@@ -68,7 +68,7 @@ export function createHandler(deps={}) {
           note:row.note,revision:row.revision,archived_at:row.archived_at,hasOfficeLink:canFiles && !!row.legalsign_office_url,
           hasSigningLink:canFiles && !!row.legalsign_signer_url,files:canFiles?row.files.map(f=>({...fileInfo(f),onboardingPacket:!!f.contractSourceId})):[],fileCount:row.files.length,
           ...(isOnboardingCase(row)?{onboardingChecks:row.onboarding_checks||{}}:{}),
-          preparing:!!row.prepared_by,myPreparation:row.prepared_by===user.id,sent_at:row.sent_at,sent_file_id:canFiles?row.sent_file_id:null}))});
+          preparing:!!row.prepared_by,myPreparation:row.prepared_by===user.id,sent_at:row.sent_at,signed_at:row.signed_at||null,sent_file_id:canFiles?row.sent_file_id:null}))});
     } catch(e) {return handleError(res,json,e);}
   };
 }

@@ -74,3 +74,18 @@ body.sheet-ready > .topbar, body.sheet-ready > .kp-officenav, body.sheet-ready .
   .sheet-head h1 { font-size: 20pt; }
   .onboarding-sheet input { print-color-adjust: exact; }
 }
+
+/* Compact Office overview and four expandable groups. */
+.sheet-overview{margin:12px 0 18px}.sheet-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sheet-kpis>div{padding:12px;border:1px solid #d6e2dc;border-radius:8px;display:grid;gap:4px}
+.sheet-kpis span,.sheet-muted{font-size:12px;color:#53685e}.sheet-kpis strong{font-size:24px;color:#245847}
+.sheet-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px}.sheet-filters button[aria-pressed=true]{background:#245847;color:white}
+.sheet-roster{display:grid;gap:5px;max-height:340px;overflow:auto}
+.onboarding-sheet .sheet-person-row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:10px 12px}
+.sheet-person-row span,.sheet-task>summary span{display:grid;gap:2px;min-width:0}.sheet-person-row small,.sheet-task>summary small{font-weight:400;color:#53685e;font-size:12px}
+.sheet-person-row[aria-current=true]{border:2px solid #245847;background:#eff7f3}.sheet-person-row b,[data-group-status]{font-size:13px;white-space:nowrap}
+.is-ready{color:#1b694a}.sheet-next{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:#f2f7f4;border-radius:8px}.sheet-next p{margin:3px 0;font-size:13px}
+details.sheet-task{padding:10px 0;border-bottom:1px solid #d6e2dc}details.sheet-task>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;min-height:44px}details.sheet-task>summary::-webkit-details-marker{display:none}details.sheet-task>summary::after{content:"＋";font-size:18px;color:#53685e}details.sheet-task[open]>summary::after{content:"−"}details.sheet-task>summary span{flex:1}details.sheet-task>summary strong{color:#20382d;font-size:17px}
+details.sheet-task>h2{margin:10px 0 4px}details.sheet-task>p{margin:8px 0}details.sheet-task>.sheet-request{margin:10px 0;display:flex;gap:6px;align-items:flex-start}details.sheet-task>[hidden],#sheet-detail[hidden],#guide-link[hidden],#procedure-link[hidden],#labor-link[hidden],#prep-link[hidden]{display:none!important}
+@media(max-width:630px){.sheet-kpis>div{padding:8px 5px}.sheet-kpis span{font-size:11px}.sheet-next{align-items:flex-start;flex-direction:column}.sheet-person-row strong{overflow-wrap:anywhere}}
+@media print{details.sheet-task{display:block!important}details.sheet-task>summary::after{display:none}.sheet-next{background:white}}

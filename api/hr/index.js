@@ -23,6 +23,7 @@
 //   画面ごとに数え方を書くと、一覧と詳細とホームで数字が違う、が起きる。
 //   数え方は lib/hr-flow.js に1つだけ置く。
 
+import { intakeComplete } from "../../js/office-onboarding-progress.js";
 import { manualCheckBlock } from "../../lib/retire-cert-request-db.js";
 import { json, readJson, methodNotAllowed, dbSetupHint } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
@@ -91,9 +92,17 @@ async function read(req, res, ctx) {
         pages(() => sb.from("gw_procedures").select("id,employee_id,status,target_on").eq("tenant_id",ctx.tenantId).eq("kind","onboarding").order("id")),
         employees(sb,ctx.tenantId),
       ]);
-      const onboarding = procedures.filter(p => !["cancelled","done"].includes(p.status) && people.has(p.employee_id))
-        .map(p => ({id:p.id,employeeId:p.employee_id,name:people.get(p.employee_id).name,
-          targetOn:p.target_on,employmentType:people.get(p.employee_id).employmentType}));
+      const active = procedures.filter(p=>p.status!=="cancelled" && (p.status!=="done" || (p.target_on && p.target_on>=today)) && people.has(p.employee_id));
+      const [profiles,items] = await Promise.all([
+        pages(()=>sb.from("gw_onboard_profiles").select("employee_id,status").eq("tenant_id",ctx.tenantId).order("employee_id")),
+        pages(()=>sb.from("gw_procedure_items").select("id,procedure_id,item_key,title,category,owner,required,status").eq("tenant_id",ctx.tenantId).order("id")),
+      ]).catch(()=>[null,null]);
+      const byEmployee=new Map((profiles||[]).map(p=>[p.employee_id,p.status]));
+      const byProcedure=new Map();
+      for(const i of items||[]){if(!byProcedure.has(i.procedure_id))byProcedure.set(i.procedure_id,[]);byProcedure.get(i.procedure_id).push(i);}
+      const onboarding = active.map(p => ({id:p.id,employeeId:p.employee_id,name:people.get(p.employee_id).name,
+          targetOn:p.target_on,employmentType:people.get(p.employee_id).employmentType,
+          intakeComplete:profiles&&items?intakeComplete(byEmployee.get(p.employee_id),byProcedure.get(p.id)||[]):null}));
       return json(res,200,{onboarding:onboarding.filter(p => p.employmentType !== "業務委託")});
     } catch { return json(res,503,{hint:"入社予定一覧を取得できませんでした。"}); }
   }
