@@ -101,7 +101,7 @@ async function read(req, res, ctx) {
       const byProcedure=new Map();
       for(const i of items||[]){if(!byProcedure.has(i.procedure_id))byProcedure.set(i.procedure_id,[]);byProcedure.get(i.procedure_id).push(i);}
       const onboarding = active.map(p => ({id:p.id,employeeId:p.employee_id,name:people.get(p.employee_id).name,
-          targetOn:p.target_on,employmentType:people.get(p.employee_id).employmentType,
+          targetOn:p.target_on,employmentType:people.get(p.employee_id).employmentType,procedureStatus:p.status,
           intakeComplete:profiles&&items?intakeComplete(byEmployee.get(p.employee_id),byProcedure.get(p.id)||[]):null}));
       return json(res,200,{onboarding:onboarding.filter(p => p.employmentType !== "業務委託")});
     } catch { return json(res,503,{hint:"入社予定一覧を取得できませんでした。"}); }

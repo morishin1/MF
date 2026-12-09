@@ -5,6 +5,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { gwLog } from "../../lib/gw-audit.js";
 import { ymd } from "../../lib/jst.js";
 import { validId, pages } from "../../lib/office-legalsign.js";
+import { readOnboardingVisibility, changeOnboardingVisibility } from "../../lib/office-onboarding-visibility.js";
 import { isOnboardingCase, onboardingTemplate } from "../../lib/office-onboarding-forms.js";
 import { resources,rowsOf,counts,personKeyOf,ownerQuery,fileInfo,fileUrl,officeDocumentLink,writeCase,writeBatch,handleError,problem } from "../../lib/office-contract-register.js";
 
@@ -20,6 +21,11 @@ export function createHandler(deps={}) {
     try {
       if(req.method==="POST") {
         const body=await readJson(req);
+        if(body.action==="onboardingVisibility"){
+          const result=await changeOnboardingVisibility(sb,r,tenant,user.id,body);
+          if(!r.preview)await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.onboarding.visibility",target:body.subjectKind+":"+body.subjectId,detail:{mode:body.mode,reason:body.reason||""}});
+          return json(res,200,result);
+        }
         if(body.action==="batch") {
           const result=await writeBatch(sb,r,tenant,user.id,body,canFiles);
           if(!r.preview && result.changed) await D.gwLog({tenantId:tenant,actorId:user.id,action:"office.contract_register.batch",target:"contract_register",
@@ -59,9 +65,14 @@ export function createHandler(deps={}) {
       if(q.get("summary")==="1") return json(res,200,{...summary,todayDate:today});
       const personKey=personKeyOf(rows);
       const directory=await pages(()=>sb.from("gw_employees").select("id,display_name,email,user_id,status").eq("tenant_id",tenant).order("id"));
-      return json(res,200,{summary,today,preview:r.preview,canFiles,
+      let rosterMeta=null,visibilityReady=false;
+      if(q.has("onboardingSheet")){
+        try{rosterMeta=await readOnboardingVisibility(sb,r,tenant,rows);visibilityReady=true;}
+        catch(e){console.error("[office/onboarding] visibility unavailable",e?.code||"unavailable");}
+      }
+      return json(res,200,{summary,today,preview:r.preview,canFiles,...(q.has("onboardingSheet")?{rosterMeta,visibilityReady}:{}),
         people:directory.filter(p=>p.user_id).map(p=>({id:p.id,name:p.display_name,email:canFiles?p.email:null,status:p.status})),
-        rows:(q.has("onboardingSheet")?rows.filter(row=>isOnboardingCase(row) && !row.archived_at):rows).map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
+        rows:(q.has("onboardingSheet")?rows.filter(row=>isOnboardingCase(row)):rows).map(row=>({id:row.id,person_key:personKey(row),party_id:row.party_id,employee_id:row.employee_id,party_name:row.party_name,
           recipient_email:canFiles?row.recipient_email:null,title:row.title,category:row.category,reference:row.reference,period_from:row.period_from,period_to:row.period_to,
           renewal:row.renewal,due_on:row.due_on,state:row.state,priority:row.priority,needs_signature:row.needs_signature,
           hr_agreed_at:row.hr_agreed_at||null,hr_applicant_id:row.hr_applicant_id||null,
