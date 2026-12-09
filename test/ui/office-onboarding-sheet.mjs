@@ -60,7 +60,7 @@ try {
     await page.waitForFunction(()=>document.getElementById("kpi-all").textContent==="2");
     await page.locator("[data-filter=excluded]").click();await page.getByRole("button",{name:"入社テスト乙 復元",exact:true}).click();
     await page.locator("#visibility-confirm").click();await page.waitForFunction(()=>document.getElementById("review-count").textContent==="1");
-    await page.locator("[data-filter=review]").click();await page.getByRole("button",{name:"入社テスト乙 入社予定に追加",exact:true}).click();
+    await page.locator("[data-filter=review]").click();await page.getByRole("button",{name:"入社テスト乙 入社予定に追加",exact:true}).click();await page.locator("#visibility-confirm").click();
     await page.waitForFunction(()=>document.getElementById("kpi-all").textContent==="3");
     assert.equal(rows.length,2);
     await page.locator("[data-filter=current]").click();

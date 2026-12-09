@@ -1,7 +1,7 @@
 import { downloadOnboardingForm } from "./office-onboarding-download.js";
 import { GROUPS, progressOf, joiningDate, sortChoices } from "./office-onboarding-progress.js?v=20261208onboarding1";
 
-import { classify,collectChoices,visibilityOf } from "./office-onboarding-roster.js?v=20261210roster1";
+import { classify,collectChoices,visibilityOf,personKey } from "./office-onboarding-roster.js?v=20261210roster2";
 const endpoint = "/api/office/contract-register";
 const $ = id => document.getElementById(id);
 const fields = [...document.querySelectorAll("[data-field]")];
@@ -27,10 +27,12 @@ function isDirty() { return !!selected && Object.keys(edits()).length > 0; }
 function renderRoster(){
   const list=[...choices.values()].sort(sortChoices);
   const group=c=>statusOf(c).group;
-  const current=list.filter(c=>group(c)==="current"),ready=current.filter(c=>progressOf(c).status==="ready").length;
-  $("kpi-all").textContent=register?.visibilityReady===true?String(current.length):"—";
-  $("kpi-working").textContent=register?.visibilityReady===true?String(current.length-ready):"—";
-  $("kpi-ready").textContent=register?.visibilityReady===true?String(ready):"—";
+  const current=list.filter(c=>group(c)==="current"),people=new Map();
+  for(const c of current){const key=personKey(c);people.set(key,(people.get(key)??true)&&progressOf(c).status==="ready");}
+  const ready=[...people.values()].filter(Boolean).length, countsReady=register?.visibilityReady===true&&!rosterMessage;
+  $("kpi-all").textContent=countsReady?String(people.size):"—";
+  $("kpi-working").textContent=countsReady?String(people.size-ready):"—";
+  $("kpi-ready").textContent=countsReady?String(ready):"—";
   $("review-count").textContent=String(list.filter(c=>group(c)==="review").length);
   $("excluded-count").textContent=String(list.filter(c=>["excluded","history"].includes(group(c))).length);
   for(const b of document.querySelectorAll("[data-filter]"))b.setAttribute("aria-pressed",String(b.dataset.filter===filter));

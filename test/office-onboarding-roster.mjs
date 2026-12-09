@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {collectChoices,classify,visibilityOf} from "../js/office-onboarding-roster.js";
+import {collectChoices,classify,visibilityOf,personKey} from "../js/office-onboarding-roster.js";
 const p={id:"p",employeeId:"e",name:"旧入社者",targetOn:"2026-11-01"};
 const caseRow={id:"c",category:"onboarding",party_name:"旧入社者",employee_id:"e",hr_applicant_id:"a"};
 const only=collectChoices([], [p]).get("p");const joined=collectChoices([caseRow],[p]).get("c");
@@ -13,4 +13,5 @@ assert.equal(classify(only,{byEmployee:{e:{disposition:"closed"}}}).group,"exclu
 assert.equal(classify(only,{byProcedure:{e:{status:"done",target_on:"2026-11-01"}}},"2026-12-10").group,"history");
 assert.equal(classify(only,{visibility:[{subject_kind:"procedure",subject_id:"p",mode:"included"}]}).group,"current");
 assert.equal(collectChoices([{...caseRow,id:"p",archived_at:"2026-12-10"}],[p]).size,0);
+assert.equal(personKey(only),personKey(joined));
 console.log("Office roster: current/review/closed/restore and identity inheritance PASS");

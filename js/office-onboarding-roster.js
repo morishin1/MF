@@ -1,5 +1,6 @@
 // List visibility does not change a contract, an employment relationship, or a hiring decision.
 const employeeOf=c=>c.row?.employee_id||c.procedure?.employeeId;
+export const personKey=c=>employeeOf(c)||c.row?.hr_applicant_id||c.row?.party_id||c.key;
 export function visibilityOf(c,meta){
   const v=meta?.visibility||[];
   const procedure=c.procedure?.id||meta?.byProcedure?.[employeeOf(c)]?.id;

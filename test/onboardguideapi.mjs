@@ -579,7 +579,7 @@ await ok("案内を出し直すと、同じURLで新しい版が見える", asyn
   await save({ location: "渋谷" }); await issue();
   const r = await openPublic(t);
   assert.equal(r.body.valid,true);assert.ok(!JSON.stringify(r.body).includes("渋谷"));
-  asHire();const authenticated=await hire(undefined,{method:"GET",q:`?t=${t}`});
+  who = HIRE; whoUser = {id:"u-e1",email:"hire@example.com",factors:[]};const authenticated=await hire(undefined,{method:"GET",q:`?t=${t}`});
   assert.equal(authenticated.body.guide.version,2);assert.equal(authenticated.body.guide.view.location,"渋谷");
 });
 
