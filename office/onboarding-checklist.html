@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/css/app.css?v=20261114portal2"><link rel="stylesheet" href="/css/layout.css?v=20261114portal2">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap">
-  <link rel="stylesheet" href="/css/office-onboarding-checklist.css?v=20261209hiringjourney1">
+  <link rel="stylesheet" href="/css/office-onboarding-checklist.css?v=20261210roster1">
 </head>
 <body>
 <main id="sheet" class="wrap onboarding-sheet" hidden>
@@ -19,17 +19,19 @@
   <nav class="sheet-hiring-nav screen" aria-label="採用・入社の管理"><a id="hr-return" href="/hr/applicants.html" hidden>応募者管理</a><span aria-current="page">OFFICE 入社管理</span></nav>
   <section class="sheet-overview screen" aria-label="入社予定一覧">
     <div class="sheet-kpis">
-      <div><span>入社管理対象</span><strong id="kpi-all">—</strong></div>
+      <div><span>入社予定</span><strong id="kpi-all">—</strong></div>
       <div><span>手続き中・未着手</span><strong id="kpi-working">—</strong></div>
       <div><span>準備完了</span><strong id="kpi-ready">—</strong></div>
     </div>
     <div class="sheet-filters" role="group" aria-label="絞り込み">
-      <button type="button" data-filter="all" aria-pressed="true">すべて</button>
+      <button type="button" data-filter="current" aria-pressed="true">入社予定</button>
       <button type="button" data-filter="working" aria-pressed="false">手続き中・未着手</button>
       <button type="button" data-filter="ready" aria-pressed="false">準備完了</button>
+      <button type="button" data-filter="review" aria-pressed="false">要確認 <b id="review-count">—</b></button>
+      <button type="button" data-filter="excluded" aria-pressed="false">対象外・履歴 <b id="excluded-count">—</b></button>
     </div>
     <div id="person-list" class="sheet-roster" aria-live="polite"></div>
-    <p class="sheet-muted">契約台帳の入社記録と、既存の入社予定を表示します。進捗は確認済みの記録から集計します。</p>
+    <p class="sheet-muted">本人合意を確認できたHR連携記録とOFFICEで確認した入社予定だけを集計します。旧記録・未連携は要確認へ。原本は削除しません。</p><p id="visibility-warning" role="status" hidden>入社予定の連携・一覧設定を確認できません。追加・削除はできません。要確認から記録を確認してください。</p>
   </section>
   <div class="sheet-person">
     <label>入社者<select id="person" aria-label="入社者" disabled><option value="">読み込み中…</option></select></label>
@@ -99,7 +101,12 @@
   </details>
   </section>
   <footer class="sheet-foot"><span id="save-status" role="status" aria-live="polite"></span><div><button type="button" id="save" disabled>チェック状況を保存</button><button type="button" id="print" disabled>印刷・PDF保存</button></div></footer>
+  <dialog id="visibility-dialog" aria-labelledby="visibility-name">
+    <div class="sheet-dialog-body"><h2 id="visibility-name"></h2><p id="visibility-description"></p>
+    <label id="visibility-reason-wrap">除外理由<select id="visibility-reason"><option value="">選択してください</option><option>辞退</option><option>不採用</option><option>応募なし</option><option>入社済み</option><option>重複・誤登録</option><option>その他</option></select></label>
+    <p id="visibility-dialog-message" role="status"></p><div class="sheet-actions"><button id="visibility-cancel" type="button">キャンセル</button><button id="visibility-confirm" class="primary" type="button">確認</button></div></div>
+  </dialog>
 </main>
 <script src="/js/api-client.js?v=20261114portal2"></script><script src="/js/layout.js?v=20261203phones"></script>
-<script type="module" src="/js/office-onboarding-checklist.js?v=20261209hiringjourney1"></script>
+<script type="module" src="/js/office-onboarding-checklist.js?v=20261210roster1"></script>
 </body></html>

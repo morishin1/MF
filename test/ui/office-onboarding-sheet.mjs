@@ -19,6 +19,7 @@ try {
     const keys=["nda","privacy","orientation","requested","guarantor","number","bank","contractConfirmed","intakeConfirmed","laborConfirmed","preparationConfirmed"];
     const openGroups=()=>page.locator("details.sheet-task").evaluateAll(ds=>ds.forEach(d=>d.open=true));
     let uploaded=false, allowFiles=true, allowRoster=true;
+    const visibility=[{subject_kind:"case",subject_id:a,mode:"included",reason:"",revision:1},{subject_kind:"case",subject_id:b,mode:"included",reason:"",revision:1},{subject_kind:"procedure",subject_id:p,mode:"included",reason:"",revision:1}];
     await page.addInitScript(()=>localStorage.setItem("kp_session",JSON.stringify({access_token:"test",email:"office@example.invalid"})));
     await page.context().route("https://client.vwsbiz.com/**",r=>r.fulfill({contentType:"text/html",body:"<title>署名管理のテスト</title>"}));
     await page.route("**/sheet-test-upload",r=>{uploaded=true;return r.fulfill({status:200,body:"{}"});});
@@ -33,8 +34,10 @@ try {
       }
       if(u.pathname!=="/api/office/contract-register")return json({});
       if(u.searchParams.has("onboardingForm"))return route.fulfill({contentType:"application/pdf",body:"%PDF-1.7 blank sample"});
-      if(method==="GET")return json({rows,people:[],canFiles:allowFiles});
-      const q=route.request().postDataJSON(),row=rows.find(r=>r.id===q.id);
+      if(method==="GET")return json({rows,people:[],canFiles:allowFiles,visibilityReady:true,rosterMeta:{visibility,byApplicant:{},byEmployee:{},byProcedure:{}}});
+      const q=route.request().postDataJSON();
+      if(q.action==="onboardingVisibility"){const old=visibility.find(x=>x.subject_kind===q.subjectKind&&x.subject_id===q.subjectId);assert.equal(q.revision,old?.revision||0);const value={subject_kind:q.subjectKind,subject_id:q.subjectId,mode:q.mode,reason:q.reason,revision:q.revision+1};if(old)Object.assign(old,value);else visibility.push(value);return json({revision:value.revision});}
+      const row=rows.find(r=>r.id===q.id);
       assert.ok(row);if(q.revision!==row.revision)return json({hint:"別の担当者が更新しました。"},409);
       actions.push(q.action);
       if(q.action==="onboardingSheet")Object.assign(row.onboardingChecks,q.fields);
@@ -52,6 +55,15 @@ try {
     assert.equal(await page.locator(".sheet-task").count(),4);assert.equal(await page.locator("[data-pdf]").count(),5);
     assert.ok(await page.locator("[data-field=privacy]").isDisabled());
     assert.equal(await page.locator("#kpi-all").innerText(),"3");assert.equal(actions.length,0);
+    await page.getByRole("button",{name:"入社テスト乙 削除",exact:true}).click();
+    await page.locator("#visibility-reason").selectOption("辞退");await page.locator("#visibility-confirm").click();
+    await page.waitForFunction(()=>document.getElementById("kpi-all").textContent==="2");
+    await page.locator("[data-filter=excluded]").click();await page.getByRole("button",{name:"入社テスト乙 復元",exact:true}).click();
+    await page.locator("#visibility-confirm").click();await page.waitForFunction(()=>document.getElementById("review-count").textContent==="1");
+    await page.locator("[data-filter=review]").click();await page.getByRole("button",{name:"入社テスト乙 入社予定に追加",exact:true}).click();
+    await page.waitForFunction(()=>document.getElementById("kpi-all").textContent==="3");
+    assert.equal(rows.length,2);
+    await page.locator("[data-filter=current]").click();
     await person.selectOption(a);
     assert.equal(await page.locator("details.sheet-task[open]").count(),0);await openGroups();
     await page.getByLabel("入社日",{exact:true}).fill("2026-12-04");await page.getByLabel("Office担当").fill("担当テスト");
