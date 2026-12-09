@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {progressOf,intakeComplete,joiningDate,sortChoices} from "../js/office-onboarding-progress.js";
+const c={key:"a",name:"テスト",row:{state:"sent",onboardingChecks:{nda:true,privacy:true,guarantor:true}}};
+assert.equal(progressOf(c).count,0);
+assert.equal(progressOf({...c,row:{...c.row,state:"signed",signed_at:"2026-12-08"}}).count,1);
+assert.equal(progressOf(c,{contractConfirmed:true,intakeConfirmed:true,laborConfirmed:true,preparationConfirmed:true}).status,"ready");
+assert.equal(progressOf({...c,row:{...c.row,hr_agreed_at:"2026-12-09",state:"signed",signed_at:"2026-12-08"}},{nda:true,privacy:true,guarantor:true,contractConfirmed:true,contractConfirmedAt:"2026-12-08"}).count,0);
+assert.equal(progressOf({...c,procedure:{intakeComplete:true}}).count,1);
+assert.equal(progressOf({...c,procedure:{intakeComplete:null}}).count,0);
+assert.equal(intakeComplete("submitted",[]),false);
+const doc={owner:"employee",required:true,category:"document",item_key:"doc_resume",status:"submitted"};
+assert.equal(intakeComplete("draft",[doc]),false);
+assert.equal(intakeComplete("submitted",[doc,{...doc,item_key:"doc_mynumber",status:"todo"}]),true);
+assert.equal(intakeComplete("submitted",[doc,{...doc,item_key:"doc_dependents",status:"todo"}]),false);
+assert.equal(joiningDate({row:{period_from:"2027-01-01"}}),"2027-01-01");
+assert.ok(sortChoices({key:"1",name:"A",row:{period_from:"2027-01-01"}},{key:"2",name:"B"})<0);
+console.log("Office onboarding progress: PASS");

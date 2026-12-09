@@ -544,12 +544,10 @@ await ok("開ける: 案内の許した項目だけ。ID・メール・金額・
   const r = await openPublic(t);
   assert.equal(r.statusCode, 200, JSON.stringify(r.body));
   assert.equal(r.headers["cache-control"], "no-store");
-  assert.equal(r.body.companyName, "株式会社エイト");
-  assert.equal(r.body.guide.name, "山田 太郎");
-  assert.equal(r.body.guide.location, "原宿オフィス");
-  assert.equal(r.body.version, 1);
+  assert.deepEqual(Object.keys(r.body).sort(),["expiresAt","loginRequired","valid"]);
+  assert.equal(r.body.valid,true);assert.equal(r.body.loginRequired,true);
   const text = JSON.stringify(r.body);
-  for (const leaked of ["e1", "hire@example", "999999", "wage", "user_id", "own1", t]) assert.ok(!text.includes(leaked), `${leaked} が返っている`);
+  for (const leaked of ["e1", "山田 太郎","原宿オフィス","hire@example", "999999", "wage", "user_id", "own1", t]) assert.ok(!text.includes(leaked), `${leaked} が返っている`);
   const inv = db.rows.gw_onboarding_invites[0];
   assert.ok(inv.first_opened_at);
   assert.equal(inv.open_count, 1);
@@ -580,8 +578,9 @@ await ok("案内を出し直すと、同じURLで新しい版が見える", asyn
   const t = tokenOf((await invite()).body.invite.url);
   await save({ location: "渋谷" }); await issue();
   const r = await openPublic(t);
-  assert.equal(r.body.version, 2);
-  assert.equal(r.body.guide.location, "渋谷");
+  assert.equal(r.body.valid,true);assert.ok(!JSON.stringify(r.body).includes("渋谷"));
+  who = HIRE; whoUser = {id:"u-e1",email:"hire@example.com",factors:[]};const authenticated=await hire(undefined,{method:"GET",q:`?t=${t}`});
+  assert.equal(authenticated.body.guide.version,2);assert.equal(authenticated.body.guide.view.location,"渋谷");
 });
 
 await ok("POST など GET 以外は 405。表が無ければ 503", async () => {
@@ -764,6 +763,17 @@ await ok("案内URL（t）付きでログイン: 別の人のURLなら 403 wrong
   assert.equal(r.statusCode, 403);
   assert.equal(r.body.error, "wrong_account");
   assert.ok(!JSON.stringify(r.body).includes("山田"), "別の人の名前を返さない");
+});
+
+await ok("ログイン後でも無効・期限切れ・失効URLを拒否",async()=>{
+  setup();await save(F);await issue();const token=tokenOf((await invite()).body.invite.url);asHire();
+  for(const bad of ["","short","z".repeat(43)])assert.equal((await hire(undefined,{method:"GET",q:`?t=${bad}`})).statusCode,404);
+  const inv=db.rows.gw_onboarding_invites[0];inv.expires_at=daysAgo(1);
+  assert.equal((await hire(undefined,{method:"GET",q:`?t=${token}`})).statusCode,410);
+  inv.expires_at=new Date(Date.now()+86400000).toISOString();inv.revoked_at=daysAgo(0);
+  assert.equal((await hire(undefined,{method:"GET",q:`?t=${token}`})).statusCode,404);
+  assert.equal((await hire({action:"confirm_guide",version:1},{method:"POST",q:`?t=${token}`})).statusCode,404);
+  assert.equal((await hire(undefined,{method:"GET"})).statusCode,200);
 });
 
 await ok("すべて済むと「入社準備完了」。キャリアは次の一手（ステップに入れない）。案内が未確認なら完了にしない", async () => {

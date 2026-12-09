@@ -160,14 +160,14 @@ try {
     await page.goto(BASE+"/admin-nippo.html#join-leave-checklist");
     await page.waitForURL(BASE+"/office/contract-reviews.html#join-leave-checklist");
     await entry.getByRole("link",{name:"入社チェックリスト"}).click();
-    await page.getByRole("heading",{name:"入社手続きチェックリスト"}).waitFor();
+    await page.getByRole("heading",{name:"入社管理"}).waitFor();
     assert.equal(await page.locator("#sheet .kp-subnav:visible").count(),0);
     await page.getByRole("link",{name:/契約・書類に戻る/}).click();await entry.waitFor();
     await page.getByRole("link",{name:"内定者の書類",exact:true}).click();
     await page.waitForURL(BASE+"/office/hiring-documents.html");
     assert.equal(await entry.getByRole("link",{name:"退社チェックリスト"}).getAttribute("href"),"/admin-hr.html?tab=offboarding#hr-list-card");
     await entry.getByRole("link",{name:"入社チェックリスト"}).click();
-    await page.getByRole("heading",{name:"入社手続きチェックリスト"}).waitFor();
+    await page.getByRole("heading",{name:"入社管理"}).waitFor();
     await page.goto(BASE+"/office/contract-reviews.html?view=onboarding");
     await page.locator("[data-view=onboarding][aria-pressed=true]").waitFor();
     assert.equal(await page.locator("#cr-body tr").count(),1);

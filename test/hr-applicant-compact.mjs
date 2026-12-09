@@ -22,3 +22,12 @@ m=describe({...ready,notice:{...ready.notice,canManage:false}});assert.ok(m.bloc
 for(const key of ['conduct','evaluate','checkInterviews']){const m=describe({...base,pipeline:{stage:'interview'},guide:{key,label:'面談の対応待ち',cta:'実施済みにする'}});assert.equal(m.action,'interviews');assert.equal(m.cta,'面談・評価を開く');}
 assert.equal(JSON.stringify(base.applicant),JSON.stringify({id:'one',stage:'applied',status:'todo',decision:null}),'状態表示は応募者を変更しない');
 console.log('PASS HR compact facts: current stage, unresolved/expired delivery, no fabricated send or acceptance, terminal and permission guards');
+
+const journey=ctx.HRApplicantCompact.journeyOf;
+assert.equal(journey({}, {stage:"final"},{}).steps.find(x=>x.state==="now").key,"final");
+assert.equal(journey({}, {stage:"agreement"},{step:"office"}).steps.find(x=>x.state==="now").key,"agreement");
+assert.equal(journey({}, {stage:"offer"},{}).trial,null);
+assert.equal(journey({offerType:"trial_2weeks",currentTrial:{status:"planned"}},{stage:"offer"},{}).trial.state,"開始前");
+assert.equal(journey({currentTrial:{status:"active"}},{stage:"trial"},{}).trial.active,true);
+assert.equal(journey({manualProgress:{phase:"trial"}},{stage:"trial"},{}).steps.some(x=>x.state==="now"),false);
+assert.equal(journey({}, {stage:"closed"},{}).steps.some(x=>x.state==="past"),false);

@@ -1,5 +1,7 @@
 import { downloadOnboardingForm } from "./office-onboarding-download.js";
+import { GROUPS, progressOf, joiningDate, sortChoices } from "./office-onboarding-progress.js?v=20261208onboarding1";
 
+import { classify,collectChoices,visibilityOf,personKey } from "./office-onboarding-roster.js?v=20261210roster2";
 const endpoint = "/api/office/contract-register";
 const $ = id => document.getElementById(id);
 const fields = [...document.querySelectorAll("[data-field]")];
@@ -10,7 +12,9 @@ const filenames = {
 const post = body => API.api(endpoint, {method: "POST", body});
 const readRegister = () => API.api(endpoint + "?onboardingSheet=1");
 let register, procedures = [], choices = new Map(), selected = null, baseline = {}, busy = false;
-let rosterMessage = "";
+let rosterMessage = "", filter = "current";
+const statusOf=c=>classify(c,register?.rosterMeta,register?.today);
+let canGuide = false, canRecruit = false;
 
 function values() {
   return Object.fromEntries(fields.map(input => [input.dataset.field, input.type === "checkbox" ? input.checked : input.value.trim()]));
@@ -20,12 +24,79 @@ function edits() {
 }
 function isDirty() { return !!selected && Object.keys(edits()).length > 0; }
 
+function renderRoster(){
+  const list=[...choices.values()].sort(sortChoices);
+  const group=c=>statusOf(c).group;
+  const current=list.filter(c=>group(c)==="current"),people=new Map();
+  for(const c of current){const key=personKey(c);people.set(key,(people.get(key)??true)&&progressOf(c).status==="ready");}
+  const ready=[...people.values()].filter(Boolean).length, countsReady=register?.visibilityReady===true&&!rosterMessage;
+  $("kpi-all").textContent=countsReady?String(people.size):"—";
+  $("kpi-working").textContent=countsReady?String(people.size-ready):"—";
+  $("kpi-ready").textContent=countsReady?String(ready):"—";
+  $("review-count").textContent=String(list.filter(c=>group(c)==="review").length);
+  $("excluded-count").textContent=String(list.filter(c=>["excluded","history"].includes(group(c))).length);
+  for(const b of document.querySelectorAll("[data-filter]"))b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
+  const visible=list.filter(c=>filter==="review"?group(c)==="review":filter==="excluded"?["excluded","history"].includes(group(c)):group(c)==="current"&&(filter==="current"||(filter==="ready"?progressOf(c).status==="ready":progressOf(c).status!=="ready")));
+  const nodes=visible.map(c=>{
+    const progress=progressOf(c),status=statusOf(c),wrapper=document.createElement("div"),button=document.createElement("button");
+    wrapper.className="sheet-roster-entry";button.type="button";button.className="sheet-person-row";button.disabled=busy||["excluded","history"].includes(status.group);
+    button.setAttribute("aria-current",String(c.key===selected?.key));
+    const person=document.createElement("span"),name=document.createElement("strong"),date=document.createElement("small"),count=document.createElement("b");
+    name.textContent=c.name;date.textContent=(joiningDate(c)?joiningDate(c)+" 入社日":"入社日未設定")+" ／ "+(c.row?(c.row.hr_applicant_id?"HR連携":"契約台帳"):"入退社手続き")+" ／ "+status.reason;
+    person.append(name,date);count.textContent=status.group==="current"?progress.count+"/4 完了":status.group==="review"?"要確認":status.group==="history"?"完了・履歴":"対象外";
+    count.className=progress.status==="ready"&&status.group==="current"?"is-ready":"";
+    button.append(person,count);button.onclick=()=>choose(c.key);wrapper.append(button);
+    const action=(label,mode)=>{const b=document.createElement("button");b.type="button";b.className="sheet-visibility";b.textContent=label;b.disabled=busy||register?.visibilityReady!==true;b.setAttribute("aria-label",c.name+" "+label);b.onclick=()=>changeVisibility(c,mode);wrapper.append(b);};
+    if(status.group==="review"){action("入社予定に追加","included");action("削除","excluded");}
+    else if(status.group==="current")action("削除","excluded");
+    else if(status.group==="excluded"&&!status.automatic)action("復元","default");
+    return wrapper;
+  });
+  if(!nodes.length){const empty=document.createElement("p");empty.textContent=filter==="current"?"現在の入社予定者はいません。旧記録は「要確認」から確認できます。":"対象の記録はありません。";nodes.push(empty);}
+  $("person-list").replaceChildren(...nodes);
+  $("visibility-warning").hidden=register?.visibilityReady===true;
+}
+function changeVisibility(c,mode){
+  if(busy||register?.visibilityReady!==true)return;
+  if(isDirty()&&!window.confirm("未保存の変更を破棄して操作しますか？"))return;
+  const excluding=mode==="excluded",dialog=$("visibility-dialog");
+  $("visibility-name").textContent=c.name;
+  $("visibility-description").textContent=excluding?"入社管理一覧から外します。応募履歴・契約書・社員名簿・署名依頼は変更しません。":"入社管理の表示区分のみを変更します。HRの採否・契約は変更しません。";
+  $("visibility-reason-wrap").hidden=!excluding;
+  $("visibility-reason").value="";
+  $("visibility-confirm").textContent=excluding?"一覧から外す":mode==="included"?"入社予定に追加":"復元する";
+  $("visibility-confirm").onclick=()=>{
+    const reason=excluding?$("visibility-reason").value:"";
+    if(excluding&&!reason){$("visibility-dialog-message").textContent="理由を選択してください。";return;}
+    dialog.close();
+    const {identity,setting}=visibilityOf(c,register.rosterMeta);
+    run(async()=>{
+      await post({action:"onboardingVisibility",subjectKind:identity.kind,subjectId:identity.id,mode,reason,revision:setting?.revision||0,confirmed:true});
+      selected=null;await reloadRegister();showPerson("");$("sheet-notice").textContent="一覧を更新しました。原本と履歴は保持されています。";
+    });
+  };
+  $("visibility-dialog-message").textContent="";dialog.showModal();
+}
+
+function choose(next) {
+  if(busy || next===selected?.key)return;
+  if(isDirty()){ $("person").value=selected.key;run(async()=>{const row=await persistDraft();showPerson(next===selected?.key?row.id:next);}); }
+  else showPerson(next);
+}
 function updateControls() {
   const canEdit = !!selected && !busy;
   const state = values();
   const collected = ["requested","guarantor","number","bank"].every(key => state[key]);
   $("collected").checked = collected;
-  $("progress").textContent = "完了 " + [state.nda,state.privacy,state.orientation,collected].filter(Boolean).length + " / 4";
+  const progress=progressOf(selected,{...selected?.row?.onboardingChecks,...state});
+  $("progress").textContent="完了 "+progress.count+" / 4";
+  for(const g of GROUPS){
+    const el=document.querySelector('[data-group-status="'+g.key+'"]');
+    el.textContent=progress.groups[g.key]?"完了":"未完了";
+    el.classList.toggle("is-ready",!!progress.groups[g.key]);
+  }
+  $("selected-next").textContent=progress.status==="ready"?"4項目の準備確認が完了しました。":"次の確認： "+(GROUPS.find(g=>!progress.groups[g.key])?.label||"");
+  renderRoster();
   $("person").disabled = busy || !choices.size;
   for (const input of fields) input.disabled = !canEdit;
   $("save").disabled = !canEdit || (!!selected.row && !isDirty());
@@ -34,27 +105,13 @@ function updateControls() {
 }
 
 function makeChoices() {
-  const next = new Map();
-  const byEmployee = new Map(procedures.map(p => [p.employeeId,p]));
-  const linked = new Set();
-  for (const row of register.rows) {
-    if (row.archived_at || !["onboarding","parttime"].includes(row.category)) continue;
-    const procedure = byEmployee.get(row.employee_id);
-    next.set(row.id, {key:row.id, name:row.party_name, row, procedure});
-    if (row.employee_id) linked.add(row.employee_id);
-  }
-  for (const procedure of procedures) {
-    if (!linked.has(procedure.employeeId) && !next.has(procedure.id)) {
-      next.set(procedure.id, {key:procedure.id, name:procedure.name, procedure});
-    }
-  }
-  choices = next;
+  choices=collectChoices(register.rows,procedures);
   const prior = selected?.key;
   const select = $("person");
   select.replaceChildren(new Option(choices.size ? "入社者を選択" : "入社対象者がいません", ""));
   const counts = new Map();
   for (const c of choices.values()) counts.set(c.name,(counts.get(c.name) || 0) + 1);
-  for (const c of [...choices.values()].sort((a,b) => a.name.localeCompare(b.name,"ja"))) {
+  for (const c of [...choices.values()].filter(c=>["current","review"].includes(statusOf(c).group)).sort(sortChoices)) {
     const label = counts.get(c.name) === 1 ? c.name : [c.name,c.row?.title,c.row?.period_from || c.procedure?.targetOn].filter(Boolean).join(" ／ ");
     select.add(new Option(label,c.key));
   }
@@ -67,7 +124,7 @@ function selectionFromUrl() {
   if (exactCase) return choices.has(exactCase) ? exactCase : "";
   const employee = q.get("employeeId"), applicant = q.get("applicantId");
   if (applicant) {
-    const matched = [...choices.values()].filter(c => c.row?.hr_applicant_id === applicant && (!employee || !c.row.employee_id || c.row.employee_id === employee));
+    const matched = [...choices.values()].filter(c => (c.row?.hr_applicant_id || register?.rosterMeta?.byEmployee?.[c.row?.employee_id||c.procedure?.employeeId]?.applicantId) === applicant && (!employee || !c.row.employee_id || c.row.employee_id === employee));
     if (matched.length === 1) return matched[0].key;
   }
   if (exact && choices.has(exact)) return exact;
@@ -78,16 +135,33 @@ function selectionFromUrl() {
 }
 
 function showPerson(key, remember = true) {
-  selected = choices.get(key) || null;
+  const candidate=choices.get(key);
+  selected=candidate&&["current","review"].includes(statusOf(candidate).group)?candidate:null;
+  if(selected)filter=statusOf(selected).group==="review"?"review":"current";
   $("person").value = selected?.key || "";
   const record = selected?.row, saved = record?.onboardingChecks || {};
-  const start = saved.startDate ?? selected?.procedure?.targetOn ?? (record?.hr_agreed_at && record.period_from) ?? "";
+  const start = joiningDate(selected,saved);
   for (const input of fields) {
     const name = input.dataset.field;
-    if (input.type === "checkbox") input.checked = saved[name] === true;
+    if (input.type === "checkbox") {
+      input.checked = saved[name] === true;
+      if(name==="contractConfirmed" && record?.hr_agreed_at && !(Date.parse(saved.contractConfirmedAt)>=Date.parse(record.hr_agreed_at)))input.checked=false;
+    }
     else input.value = name === "startDate" ? start : saved.staff || "";
   }
   baseline = values();
+  $("sheet-detail").hidden=!selected;
+  for(const group of document.querySelectorAll("details.sheet-task"))group.open=false;
+  $("selected-name").textContent=selected?.name||"";
+  const applicantId=record?.hr_applicant_id||register?.rosterMeta?.byEmployee?.[record?.employee_id||selected?.procedure?.employeeId]?.applicantId;
+  $("applicant-link").hidden=!applicantId||!canRecruit;
+  if(applicantId&&canRecruit)$("applicant-link").href="/hr/applicants.html?id="+encodeURIComponent(applicantId)+"&view=detail";
+  else $("applicant-link").removeAttribute("href");
+  $("intake-evidence").textContent=selected?.procedure?.intakeComplete===true?"本人フォームから入社情報・必須書類の提出を確認済みです。":selected?.procedure?.intakeComplete===false?"本人フォームの提出が揃っていません。別途受領した場合のみ確認を記録してください。":"本人フォームの進捗未連携。必要に応じて既存の入社手続きで確認してください。";
+  const proc=selected?.procedure?.id, emp=record?.employee_id||selected?.procedure?.employeeId;
+  for(const id of ["procedure-link","labor-link","prep-link"]){const el=$(id);el.hidden=!proc;if(proc)el.href="/admin-hr.html?id="+encodeURIComponent(proc);else el.removeAttribute("href");}
+  $("guide-link").hidden=!emp||!canGuide;
+  if(emp&&canGuide)$("guide-link").href="/keiei#onboarding/"+encodeURIComponent(emp);else $("guide-link").removeAttribute("href");
   $("contract").value = "";
   $("packet").open = false;
   $("packet-status").textContent = "";
@@ -197,18 +271,17 @@ async function openPrivate(query) {
 const ctx = await KPLayout.init({active:"contract_reviews",access:"officeHr"});
 if (ctx) {
   document.body.classList.add("sheet-ready");
+  canGuide=!!(ctx?.me?.gw?.roles?.includes("owner") || ctx?.appRole==="owner");
+  canRecruit=ctx?.me?.access?.recruit===true;
+  $("hr-return").hidden=!canRecruit;
+  for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;renderRoster();};
+  $("visibility-cancel").onclick=()=>$("visibility-dialog").close();
   $("sheet").hidden = false;
   for (const input of fields) input.addEventListener("input",() => {
     $("save-status").textContent = isDirty() ? "未保存の変更があります。" : "";
     updateControls();
   });
-  $("person").onchange = () => {
-    const next = $("person").value;
-    if (isDirty()) {
-      $("person").value = selected.key;
-      run(async () => { await persistDraft(); showPerson(next); });
-    } else showPerson(next);
-  };
+  $("person").onchange = () => choose($("person").value);
   $("save").onclick = () => run(async () => {
     const row = await persistDraft();
     showPerson(row.id);
@@ -249,10 +322,10 @@ if (ctx) {
         await post({...common,action:"attach",fileId:ticket.fileId});
         sourceId = ticket.fileId;
         row = await reloadRegister(row.id);
-        showPerson(row.id); $("packet").open = true; $("source").value = sourceId; $("recipient").value = email;
+        showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true; $("source").value = sourceId; $("recipient").value = email;
       }
       await post({action:"reserve",id:row.id,revision:row.revision,contractFileId:sourceId,recipient_email:email,confirmOnboardingSignature:true});
-      await reloadRegister(row.id); showPerson(row.id); $("packet").open = true;
+      await reloadRegister(row.id); showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true;
       $("packet-status").textContent = "PDFを保存し、リーガルサインで宛先と両方の署名位置を確認して送信してください。";
       notifyRegister();
     });
@@ -264,7 +337,7 @@ if (ctx) {
       run(async () => {
         const row = await persistDraft();
         await post({id:row.id,revision:row.revision,action,confirmed:true});
-        await reloadRegister(row.id); showPerson(row.id); $("packet").open = true; notifyRegister();
+        await reloadRegister(row.id); showPerson(row.id); document.querySelector('[data-group="contract"]').open = true; $("packet").open = true; notifyRegister();
       });
     };
   }

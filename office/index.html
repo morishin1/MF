@@ -388,7 +388,7 @@
       can.fin && { icon: "receipt", label: "経費承認待ち", v: b.ok ? (badges.expenses || 0) : undefined, href: "/admin-expenses.html" },
       can.app ? { icon: "event_available", label: "月次残件", v: left, of: summary?.total, href: "/office/monthly.html" }
         : can.fin && { icon: "event_available", label: "月次残件", v: closingOpen, hint: `${closingMonth} の月次締め`, href: "/admin-closing.html" },
-      can.hr && { icon: "how_to_reg", label: "入社準備", v: onboarding, href: "/admin-hr.html" },
+      can.hr && { icon: "how_to_reg", label: "入社管理", v: onboarding, href: "/office/onboarding-checklist.html" },
       can.app && { icon: "event_busy", label: "案件契約の期限", v: expiring == null ? expiring : expiring.length, href: "/office/monthly.html?tag=expiring" },
       can.app && { icon: "request_quote", label: "請求未完了", v: billOpen, href: "/office/billing.html" },
     ].filter(Boolean);
@@ -431,7 +431,7 @@
     if (can.hr) {
       add(0, "人事・労務", "勤怠の修正申請", "打刻の修正申請", badges.timecard || 0, "/admin-timecard.html", "勤怠を確認");
       // 休暇・稟議は同じ一覧の原本行へ集約。経営承認待ちをOffice承認に数えない。
-      add(3, "人事・労務", "入社準備", "進行中の入社", onboarding || 0, "/admin-hr.html", "入社準備を開く");
+      add(3, "人事・労務", "入社管理", "進行中の入社", onboarding || 0, "/office/onboarding-checklist.html", "入社管理を開く");
       add(3, "人事・労務", "退社手続き", "進行中の退社", offboarding || 0, "/admin-hr.html", "退社手続きを開く");
       add(3, "人事・労務", "電子署名の返送待ち", "署名依頼中の書類（誓約書等を含む）", badges.esign || 0, "/admin-esign.html", "署名状況を確認");
     }

@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {collectChoices,classify,visibilityOf,personKey} from "../js/office-onboarding-roster.js";
+const p={id:"p",employeeId:"e",name:"旧入社者",targetOn:"2026-11-01"};
+const caseRow={id:"c",category:"onboarding",party_name:"旧入社者",employee_id:"e",hr_applicant_id:"a"};
+const only=collectChoices([], [p]).get("p");const joined=collectChoices([caseRow],[p]).get("c");
+assert.equal(collectChoices([caseRow],[p]).size,1);
+assert.equal(classify(only,{}).group,"review");
+assert.equal(classify(joined,{byApplicant:{a:"agreed"}}).group,"current");
+assert.equal(classify(joined,{byApplicant:{a:"closed"}}).group,"excluded");
+const v={visibility:[{subject_kind:"procedure",subject_id:"p",mode:"excluded",reason:"辞退",revision:2}],byApplicant:{a:"agreed"}};
+assert.equal(classify(joined,v).group,"excluded");assert.deepEqual(visibilityOf(joined,v).identity,{kind:"procedure",id:"p"});
+assert.equal(classify(only,{byEmployee:{e:{disposition:"closed"}}}).group,"excluded");
+assert.equal(classify(only,{byProcedure:{e:{status:"done",target_on:"2026-11-01"}}},"2026-12-10").group,"history");
+assert.equal(classify(only,{visibility:[{subject_kind:"procedure",subject_id:"p",mode:"included"}]}).group,"current");
+assert.equal(collectChoices([{...caseRow,id:"p",archived_at:"2026-12-10"}],[p]).size,0);
+assert.equal(personKey(only),personKey(joined));
+console.log("Office roster: current/review/closed/restore and identity inheritance PASS");

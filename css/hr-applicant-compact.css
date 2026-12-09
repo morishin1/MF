@@ -49,3 +49,15 @@ body.hr-app .hr-detail.hr-detail--accordion{width:760px;max-width:calc(100vw - 3
  .hr-detail--accordion .hr-detail-category{grid-template-columns:1fr;padding:12px;gap:7px}.hr-detail--accordion .hr-detail-category select{font-size:16px;min-height:43px}
  .hr-detail--accordion #hr-basic{grid-template-columns:1fr;gap:9px}.hr-detail--accordion .hr-file-row{grid-template-columns:minmax(0,1fr) auto}.hr-detail--accordion .hr-file-state{grid-column:1;grid-row:2}.hr-detail--accordion .hr-file-actions{grid-column:2;grid-row:1/3}
 }
+
+/* Hiring overview: same navy/blue visual language as the HR applicant list. */
+.hr-hiring-journey{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.hr-hiring-journey li{white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:12px;display:flex;align-items:center;justify-content:center;min-height:36px}
+.hr-hiring-journey li.past{color:#647f99;border-bottom-color:#b8d0e6}
+.hr-journey-trial{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 24px 0;padding:9px 12px;border:1px solid #dbe5f0;background:#f5f8fc;border-radius:8px;font-size:12px;color:#315778}
+.hr-journey-trial.is-current{border-color:#aac8e5;background:#eef6ff}.hr-journey-trial .material-symbols-outlined{font-size:18px}.hr-journey-trial .hr-journey-link{margin-left:auto}
+.hr-journey-link{font:inherit;font-size:12px;color:#246caa;text-decoration:underline;background:none;border:0;cursor:pointer;padding:4px 0}
+.hr-trial-journey{margin-bottom:14px}.hr-trial-journey h4{font-size:14px;color:#1b2440;margin:14px 0 8px}
+.hr-trial-record{border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:8px 0;background:#fff}.hr-trial-record-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px}
+.hr-trial-record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.hr-trial-record-grid>div{padding:8px;background:#f6f7fa;border-radius:6px;font-size:11px;color:#6b7080}.hr-trial-record-grid b{display:block;font-size:12px;color:#1b2440}.hr-trial-record details p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.hr-hiring-journey{grid-template-columns:repeat(3,minmax(0,1fr))}.hr-hiring-journey li{font-size:11px;min-height:27px}.hr-journey-trial{margin:8px 14px 0;padding:8px}.hr-trial-record-grid{gap:4px}}
