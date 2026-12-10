@@ -604,7 +604,7 @@
     </label>
     <button class="hr-filter-toggle" id="filter-toggle" type="button" aria-controls="list-filters" aria-expanded="false" onclick="toggleFilters()">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 18h18"/><circle cx="8" cy="6" r="3" fill="white"/><circle cx="16" cy="18" r="3" fill="white"/></svg>絞り込み</button>
-    <button class="hr-new-filter" id="hr-new-filter" type="button" aria-pressed="false" onclick="toggleNewOnly()">新着 <b id="hr-new-count">0</b></button>
+    <button class="hr-new-filter" id="hr-new-filter" type="button" aria-pressed="false" onclick="toggleUnreadOnly()">未読の更新 <b id="hr-new-count">0</b></button>
     <span id="list-summary" role="status" aria-live="polite">読み込み中…</span>
     <button id="clear-filters" type="button" onclick="resetListFilters()" hidden>絞り込みを解除</button>
     <select id="list-sort" aria-label="表示順" onchange="render();saveView()"><option value="new">新着順</option><option value="priority">対応優先順</option></select>
@@ -734,7 +734,7 @@
   /** 担当の選択肢（一括変更・追加・詳細で同じもの） */
   const recruiterOptions = (selected) => `<option value="">未定</option>` + employees.map((e) =>
     `<option value="${esc(e.id)}" ${e.id === selected ? "selected" : ""}>${esc(e.display_name)}</option>`).join("");
-  let stageFilter = "";
+  let stageFilter = "",activityReady=true;
   let categoryFilter = "active";
   let scopeFilter = "all";
   let spotCount = null;
@@ -753,7 +753,7 @@
   const fetchApplicants = () => API.api("/api/hr/applicants?category=all");
   API.warm("hr:applicants:all", fetchApplicants, (me) => HRLayout.allows(me, "applicants"));
 
-  let newOnly = false;
+  let unreadOnly = false;
   let changeTracker = null;
   HRLayout.init({ active: "applicants" }).then((ctx) => { if (ctx) {
     canDecide = ctx.canDecide; canAdvance = canAdvanceOf(ctx.me); canOfficeHr=Boolean(ctx.me?.access?.officeHr);
@@ -778,11 +778,14 @@
     const cat = new URLSearchParams(location.search).get("category");
     const want = CATEGORY_ALIAS[cat] || cat;   // 旧URL互換
     if (CATEGORY_KEYS.includes(want)) categoryFilter = want;
-    restoreView();
+    // 通常の入口は毎回、未対応から。ダッシュボード指定・履歴で戻る場合は該当範囲を優先する。
+    const params=new URLSearchParams(location.search);
+    if(cat||params.has('id')||performance.getEntriesByType('navigation')[0]?.type==='back_forward')restoreView();
+    else stageFilter='new';
     // Explicit dashboard links override saved search/stage so the KPI opens exactly its population.
     const requestedScope = new URLSearchParams(location.search).get("scope");
     if (HRHiringOverview.scopes.some(x=>x.key===requestedScope)) {
-      scopeFilter=requestedScope; if(!cat)categoryFilter="active"; stageFilter=""; newOnly=false; el("q").value=""; restoreScrollY=0;
+      scopeFilter=requestedScope; if(!cat)categoryFilter="active"; stageFilter=""; unreadOnly=false; el("q").value=""; restoreScrollY=0;
     }
     el("list-scope").innerHTML=HRHiringOverview.scopes.map(x=>`<option value="${x.key}">${x.label}</option>`).join("");
     el("list-scope").value=scopeFilter;
@@ -852,7 +855,7 @@
   function setCategory(key) {
     if(!CATEGORY_KEYS.includes(key))return;
     categoryFilter = key;
-    stageFilter = "";
+    stageFilter = "";unreadOnly=false;
     scopeFilter="all"; el("list-scope").value="all";
     saveView();
     selectedIds.clear();
@@ -860,6 +863,15 @@
     renderCategoryTabs(); renderStageTabs(); render();
   }
 
+  // 初回対応と閲覧は別。応募時に設定される担当者・メモ・添付書類だけでは対応済みにしない。
+  function firstResponsePending(a) {
+    return !isLead(a)&&!isClosedApplicant(a)&&a.stage==='applied'&&a.status==='todo'
+      &&!a.decision&&!a.employeeId&&!a.rank&&!a.manualProgress&&!a.progressRevision
+      &&!a.officeRequestSource&&!a.agreementSource&&!a.pdfFlow&&!a.currentTrial
+      &&!a.lastContactedAt&&!a.nextInterviewAt&&!a.nextInterviewId&&!a.interviewCount
+      &&!a.hasRecruitingActivity&&!Object.values(a.docs?.reviews||{}).some(Boolean);
+  }
+  const listStage=a=>firstResponsePending(a)?'new':HRApplicantList.queueStage(a);
   function stageMatch(a, key) {
     if (!key) return true;
     if (key === "status:passed") return a.status === "passed";
@@ -867,7 +879,7 @@
     if (key === "status:done") return a.status === "done" || a.pdfFlow?.phase === "joined";
     if (key === "status:cancelled") return a.pdfFlow?.phase === "cancelled";
     if (key === "status:position_closed") return a.status === "position_closed";
-    return isLead(a) ? a.stage === key : HRApplicantList.queueStage(a) === key;
+    return isLead(a) ? a.stage === key : listStage(a) === key;
   }
   function renderStageTabs() {
     const pool = catList();
@@ -881,24 +893,32 @@
     const stages = categoryFilter === "closed"
       ? [{ key: "status:passed", label: "見送り・不採用" }, { key: "status:declined", label: "辞退" }, { key: "status:position_closed", label: "募集終了" }, {key:"status:done",label:"完了"}, {key:"status:cancelled",label:"案内取消"}]
       : categoryFilter === "mugendojo" ? MD_STAGES : LIST_STAGES;
-    API.morph(el("stage-tabs"), tab("", "すべて") + stages.map(s=>tab(s.key,s.label)).join(""));
+    const fresh=stages===LIST_STAGES?tab('new','新着'):'';
+    API.morph(el("stage-tabs"),fresh+stages.map(s=>tab(s.key,s.label)).join("")+tab("", "すべて"));
   }
-  function setStage(key) { stageFilter = key; saveView(); renderStageTabs(); render(); }
-  function toggleNewOnly() { newOnly = !newOnly; render(); saveView(); }
+  function setStage(key) { stageFilter = key; unreadOnly=false; saveView(); renderStageTabs(); render(); }
+  function toggleUnreadOnly() {
+    unreadOnly=!unreadOnly;
+    if(unreadOnly){stageFilter='';renderStageTabs();}
+    render();saveView();
+  }
   function setScope(key) {
     scopeFilter=HRHiringOverview.scopes.some(x=>x.key===key)?key:'all';
+    if(stageFilter==='new'&&scopeFilter!=='all'){stageFilter='';renderStageTabs();}
     selectedIds.clear(); render(); saveView();
     if(!openId)history.replaceState({},'',listUrl());
   }
   function resetListFilters() {
-    categoryFilter='active'; stageFilter=''; scopeFilter='all'; newOnly=false;
+    categoryFilter='active'; stageFilter=''; scopeFilter='all'; unreadOnly=false;
     el('q').value=''; el('list-scope').value='all'; selectedIds.clear();
     renderCategoryTabs(); renderStageTabs(); render(); saveView();
     if(!openId)history.replaceState({},'',listUrl());
   }
-  function renderNewCount() {
-    el('hr-new-count').textContent = changeTracker?.count(catList()) || 0;
-    el('hr-new-filter').setAttribute('aria-pressed', String(newOnly));
+  function renderUnreadCount() {
+    const count=changeTracker?.count(catList())||0;
+    el('hr-new-count').textContent=count;
+    el('hr-new-filter').hidden=!count&&!unreadOnly;
+    el('hr-new-filter').setAttribute('aria-pressed', String(unreadOnly));
   }
 
   // 一覧の見え方（区分・段階・検索・スクロール位置）を、この画面のあいだだけ覚えておく。
@@ -924,7 +944,7 @@
         if (stageFilter === "applied") stageFilter = "screening";
         if (stageFilter === "joining_scheduled") stageFilter = "office";
         if (['terms','agreement'].includes(stageFilter)) stageFilter='offer';
-        if(!LIST_STAGES.some(s=>s.key===stageFilter))stageFilter='';
+        if(stageFilter!=='new'&&!LIST_STAGES.some(s=>s.key===stageFilter))stageFilter='';
       }
       if (HRHiringOverview.scopes.some(x=>x.key===v.scope)) scopeFilter=v.scope;
       if (["new","priority"].includes(v.sort)) el("list-sort").value=v.sort;
@@ -947,13 +967,14 @@
           return;
         }
         applicants = res.applicants || [];
+        activityReady=res.activityReady!==false;
         employees = res.employees || [];
         meEmployeeId = res.meEmployeeId || null;
         if (Array.isArray(res.sources?.options) && res.sources.options.length) sourceOptions = res.sources.options;
         if (Array.isArray(res.jobTitles?.options)) jobTitleOptions = res.jobTitles.options;
         leadReady = res.leadReady !== false;
         changeTracker?.update(applicants);
-        renderNewCount();
+        renderUnreadCount();
         renderCategoryTabs();
         renderStageTabs();
         render();
@@ -1195,10 +1216,10 @@
 
   function render() {
     renderThead();
-    renderNewCount();
+    renderUnreadCount();
     const q = normalizeSearch(el('q').value);
     const list = catList().filter(a =>
-      stageMatch(a, stageFilter) && HRHiringOverview.matches(a,scopeFilter) && (!newOnly || changeTracker?.has(a.id))
+      stageMatch(a, stageFilter) && HRHiringOverview.matches(a,scopeFilter) && (!unreadOnly || changeTracker?.has(a.id))
       && (!q || [a.name,a.jobTitle,a.recruiterName,a.source].some(value=>normalizeSearch(value).includes(q))));
     // 毎日の確認順（期限超過 → 今日対応 → 新規応募 → その他 → 終わったもの。サーバの priority。lib/hr.js）。
     // 同じ順位の中は、いままでどおり新しい応募が上
@@ -1212,10 +1233,11 @@
       ({unassigned:'未分類',closed:'終了した人',mugendojo:'無限道場の受付'})[categoryFilter];
     const scope=scopeFilter!=='all'&&HRHiringOverview.scopes.find(x=>x.key===scopeFilter)?.label;
     el('hr-list-total').textContent=catList().length+'名';
-    el('list-summary').textContent=[category,scope,list.length+'名を表示'].filter(Boolean).join(' ・ ');
-    el('clear-filters').hidden=!(q||scope||category||stageFilter||newOnly);
+    el('list-summary').textContent=[category,scope,stageFilter==='new'?(activityReady?'未対応 ':'履歴の一部が未取得・未対応候補 ')+list.length+'名':list.length+'名を表示'].filter(Boolean).join(' ・ ');
+    el('clear-filters').hidden=!(q||scope||category||(stageFilter&&stageFilter!=='new')||unreadOnly);
     if (!list.length) {
-      API.morph(el("rows"), `<tr><td colspan="${colCount()}" class="empty">対象がありません。</td></tr>`);
+      const empty=stageFilter==='new'&&!q&&!scope&&!category?'未対応の応募者はいません。<button type="button" class="hr-text-button" onclick="setStage(&quot;&quot;)">すべての応募者を見る</button>':'対象がありません。';
+      API.morph(el("rows"), `<tr><td colspan="${colCount()}" class="empty">${empty}</td></tr>`);
       renderBulkBar();
       return;
     }
@@ -1233,8 +1255,8 @@
       const editable=!locked&&!['hold','rejected'].includes(a.decision);
       const id=esc(a.id),name=esc(a.name);
 
-      const state=HRApplicantList.queueLabel(a,current);
-      const badge=fresh?`<span class="hr-change-dot" title="${changeTracker.kind(a.id)==='application'?'新規応募':'状態変更'}" aria-label="新着"></span>`:'';
+      const state=firstResponsePending(a)?'未対応':HRApplicantList.queueLabel(a,current);
+      const badge=fresh?`<span class="hr-change-dot" title="${changeTracker.kind(a.id)==='application'?'新規応募':'状態変更'}" aria-label="未読の更新"></span>`:'';
       return `
       <tr class="click${fresh?' is-new':''}" data-applicant="${id}" data-id="${id}" tabindex="0" aria-haspopup="dialog" aria-label="${name}の応募者詳細を開く" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${esc(a.id)}')}" onclick="openDetail('${esc(a.id)}')">
         <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="${name}を選択" ${selectedIds.has(a.id)?'checked':''} onchange="toggleSelect('${id}',this.checked)"></td>
@@ -1372,7 +1394,7 @@
   }
   function stageOptions(rows,prefix=''){
     return '<option value="">選択してください</option>'+LIST_STAGES.map(({key,label})=>{
-      const disabled=rows.some(a=>!stageAllowed(a,key))||rows.every(a=>HRApplicantList.queueStage(a)===key);
+      const disabled=rows.some(a=>!stageAllowed(a,key))||rows.every(a=>listStage(a)===key);
       return `<option value="${prefix}${key}" ${disabled?'disabled':''}>${label}</option>`;
     }).join('');
   }
@@ -1565,7 +1587,7 @@
     const m=detail?.progressMoves;
     if(!m||m.locked||a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status))return [];
     // 採用決定時の自動依頼は重ねて出さない。詳細からの内定準備は従来の権限を維持する。
-    return LIST_STAGES.filter(s=>s.key!==HRApplicantList.queueStage(a)&&stageAllowed(a,s.key)
+    return LIST_STAGES.filter(s=>s.key!==listStage(a)&&stageAllowed(a,s.key)
       &&!(s.key==='office'&&a.decision==='hired'&&!a.manualProgress)
       &&!(s.key==='offer'&&!canDecide&&a.decision!=='hired')
       &&m.options.some(o=>o.key===s.key&&o.state==='allowed'));
@@ -1997,7 +2019,7 @@
     try {
       await KPLayout.busy(btn,'変更中…',async()=>{
         if(specific)return API.setHrApplicantsStatus(ids,key);
-        const targets=rows.filter(a=>HRApplicantList.queueStage(a)!==key);
+        const targets=rows.filter(a=>listStage(a)!==key);
         if(!targets.length||targets.some(a=>!stageAllowed(a,key)))throw Error('変更できない対象者が含まれています。');
         for(let i=0;i<targets.length;i+=4){
           await Promise.all(targets.slice(i,i+4).map(async a=>{
@@ -2107,6 +2129,11 @@
             <input type="radio" name="a-source" value="${esc(s)}" style="width:auto;margin:0 4px 0 0;" onchange="toggleOtherSource()">${esc(s)}
           </label>`).join("")}</div>
         <input id="a-source-other" type="text" placeholder="その他の媒体名" style="margin-top:6px;" hidden>
+        <details style="margin-top:8px"><summary style="cursor:pointer">応募LP・流入元（任意）</summary>
+          <label for="a-landing-page">最初に訪問した募集ページのURL</label>
+          <input id="a-landing-page" type="url" maxlength="2048" placeholder="https://example.jp/jobs?utm_source=google">
+          <small>公開LPのURLを入力してください。サイトとページのパス、UTMの流入元・媒体・キャンペーンを記録します。</small>
+        </details>
         <label style="margin-top:10px;">応募形態</label>
         <select id="a-employment">
           <option value="">未定（選考中に入ります）</option>
@@ -2166,6 +2193,7 @@
         employmentType: el("a-employment").value || undefined,
         email: el("a-email").value.trim() || undefined,
         phone: el("a-phone").value.trim() || undefined,
+        landingPage: el("a-landing-page").value.trim() || undefined,
         profileUrl: profileInput ? HRApplicantList.safeUrl(profileInput) : undefined,
         note: el("a-note").value.trim() || undefined,
       }));
@@ -2235,7 +2263,7 @@
     const moves=detail?.progressMoves||detail?.stepMoves;
     const m=manual?{...moves,options:LIST_STAGES.flatMap(s=>{
       const option=moves.options.find(o=>o.key===s.key);
-      return option?[{...option,label:s.label,...(HRApplicantList.queueStage(detail.applicant)===s.key?{state:'current'}:{})}]:[];
+      return option?[{...option,label:s.label,...(listStage(detail.applicant)===s.key?{state:'current'}:{})}]:[];
     })}:moves;
     if (!m) return;
     const a = detail.applicant;
@@ -2399,7 +2427,7 @@
       detail = d;
       detail.applicant.currentTrial=applicants.find(a=>a.id===id)?.currentTrial;
       changeTracker?.read(id, d.applicant);
-      renderNewCount(); renderStageTabs(); render();
+      renderUnreadCount(); renderStageTabs(); render();
       takeOfferTypes(d);
       await loadContract(id);
       await loadPdfNotice(id);

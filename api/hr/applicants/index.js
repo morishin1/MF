@@ -139,9 +139,27 @@ async function list(req, res, sb, ctx, salary) {
     return n ? { id: n.id, scheduledAt: n.scheduled_at, kind: n.kind } : null;
   };
 
-  const [pdfFlow,progress] = await Promise.all([
-    readPdfFlowSummaries(admin(), ctx.tenantId, ids),readProgressEvents(sb,ctx.tenantId,ids),
+  // 未読と未対応を区別する。送信や段階変更があった場合は、既読状態に関係なく新着を外す。
+  const initialIds=(data||[]).filter(a=>a.stage==='applied'&&a.status==='todo'&&!a.decision).map(a=>a.id);
+  const readContacts=async()=>{
+    const touched=new Set();
+    for(let start=0;start<initialIds.length;start+=100){
+      const group=initialIds.slice(start,start+100);
+      for(let from=0;;from+=1000){
+        const q=await sb.from('gw_hr_timeline').select('applicant_id').eq('tenant_id',ctx.tenantId)
+          .in('applicant_id',group).in('event_key',['mail_sent','scheduling_sent',...CONTACT_EVENT_KEYS])
+          .order('id',{ascending:true}).range(from,from+999);
+        if(q.error)throw q.error;
+        for(const e of q.data||[])touched.add(e.applicant_id);
+        if((q.data||[]).length<1000)break;
+      }
+    }
+    return touched;
+  };
+  const [pdfFlow,progress,contacts] = await Promise.all([
+    readPdfFlowSummaries(admin(), ctx.tenantId, ids),readProgressEvents(sb,ctx.tenantId,ids),readContacts().catch(()=>null),
   ]);
+  const acted=new Set(progress.events.map(e=>e.applicant_id));
   const conditions=new Map(), currentOffers=new Map();
   const offerIds=(data||[]).filter(a=>['offer','joining_scheduled'].includes(a.stage)||a.decision==='hired').map(a=>a.id);
   if(offerIds.length)try {
@@ -160,6 +178,7 @@ async function list(req, res, sb, ctx, salary) {
   }catch{ /* Keep the existing document facts when the upload register is not ready. */ }
   const today = jstYmd();
   return json(res, 200, {
+    activityReady:Boolean(contacts&&progress.ready),
     applicants: (data || []).map((a) => {
       const s = withContactNext({
         ...shapeApplicant(a, nextOf(a)),
@@ -172,7 +191,7 @@ async function list(req, res, sb, ctx, salary) {
       });
       // 警告（起きてはいけない状態）と、毎日の確認順（期限超過 → 今日 → 新規 → その他。lib/hr.js）
       const record=progressRecord(a,progress.events,pdfFlow.byApplicant.get(a.id)||null),offer=currentOffers.get(a.id);
-      return { ...s, agreementSource:officeAgreementSource(a,pdfFlow,offer), officeRequestSource:officeRequestSource(a,record,pdfFlow,offer), ...record, progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
+      return { ...s, hasRecruitingActivity:acted.has(a.id)||Boolean(contacts?.has(a.id)), agreementSource:officeAgreementSource(a,pdfFlow,offer), officeRequestSource:officeRequestSource(a,record,pdfFlow,offer), ...record, progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
     }),
     employees: employees || [],
     // 応募媒体：固定候補と、現在の一覧（category=allなら全応募者）の件数

@@ -139,8 +139,8 @@ await page.waitForTimeout(300);
   check(!rows.includes("田中 一郎") && !rows.includes("山田 太郎"), "選考中の人は終了タブに出さない");
   const subtabs = await page.locator("#stage-tabs button").allInnerTexts();
   // 終了の内訳に「完了」「案内取消」が加わった（先頭4つは従来どおり）
-  check(subtabs.length === 6 && /すべて\s*2/.test(subtabs[0]) && /見送り・不採用\s*1/.test(subtabs[1]) && /辞退\s*1/.test(subtabs[2]) && /募集終了\s*0/.test(subtabs[3])
-    && /完了\s*0/.test(subtabs[4]) && /案内取消\s*0/.test(subtabs[5]),
+  check(subtabs.length === 6 && /すべて\s*2/.test(subtabs[5]) && /見送り・不採用\s*1/.test(subtabs[0]) && /辞退\s*1/.test(subtabs[1]) && /募集終了\s*0/.test(subtabs[2])
+    && /完了\s*0/.test(subtabs[3]) && /案内取消\s*0/.test(subtabs[4]),
     `終了タブ内は すべて2／見送り・不採用1／辞退1／募集終了0／完了0／案内取消0（いま ${subtabs.join(" | ")}）`);
   await page.locator('#stage-tabs button[data-stage="status:declined"]').click();
   await page.waitForTimeout(200);

@@ -96,7 +96,7 @@ async function open(viewport) {
     if (/\/api\/notifications/.test(url)) return send({ notifications: [], unread: 0 });
     return send({});
   });
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await page.waitForSelector("#rows tr.click", { timeout: 8000 });
   await page.locator("#rows tr.click .hr-nm").first().click();
   await page.locator("#hr-tab-docs").click();

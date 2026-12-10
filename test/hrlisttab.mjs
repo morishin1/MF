@@ -9,6 +9,17 @@ const ok = (name, fn) => {
 };
 const A = (o) => ({ id: "a", name: "x", stage: "applied", status: "todo", ...o });
 
+ok("手動の応募LPは初回の公開URLと流入タグだけ記録する", () => {
+  const input = { name:"架空", jobTitle:"営業", source:"自社サイト" };
+  const landingPage = "https://example.jp/recruit/?utm_source=search&utm_medium=cpc&utm_campaign=jobs&token=private#id";
+  const {value} = normalizeApplicant({...input, landingPage});
+  assert.deepEqual(value.attribution.first, { landing_page:"https://example.jp/recruit/",utm_source:"search",utm_medium:"cpc",utm_campaign:"jobs" });
+  assert.equal(value.utm_source,"search");
+  assert.doesNotMatch(JSON.stringify(value),/private|#id/);
+  for(const bad of ["file:///etc", "https://name:password@example.jp", "http://127.0.0.1", "javascript:alert(1)"])
+    assert.equal(normalizeApplicant({...input,landingPage:bad}).error,"invalid_body");
+  assert.deepEqual(normalizeApplicant({landingPage},{partial:true}).value,{});
+});
 ok("通常の採用は「選考中」", () => assert.equal(listTabOf(A({ employment_type: "正社員" })), "active"));
 ok("応募形態が未定でも「選考中」", () => assert.equal(listTabOf(A({})), "active"));
 for (const t of ["業務委託", "副業", "フリーランス", "スポット", "業務委託（週2）"]) {

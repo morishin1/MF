@@ -30,7 +30,7 @@ async function scenario(width){
   let body={};try{body=req.postDataJSON()||{};}catch{}
   if(url.pathname==='/api/me')return send(me);
   if(url.pathname==='/api/office/hiring-documents')return send({ready:true,canManageDocuments:canManage,pending:uploaded.employment_contract?0:1,
-    candidates:[{id:A,name:'架空 内定者',plannedCategory:'パート・アルバイト',primaryKind:primary,
+    candidates:[{id:A,request:{source:'hired',isNew:true,key:'fixture'},nextAction:'雇用契約書を準備する',name:'架空 内定者',plannedCategory:'パート・アルバイト',primaryKind:primary,
       availableKinds:primary?['employment_contract','terms']:[],
       uploadedKinds:{...uploaded},workflow:{completed:false,contractKind:primary}}]});
   if(url.pathname==='/api/hr/candidate-documents'){
@@ -52,6 +52,8 @@ async function scenario(width){
  });
  await page.goto(BASE+'/office/hiring-documents.html');
  await page.locator('.o-person').waitFor();
+ assert.equal(await page.locator('#office-new').getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await page.locator('#office-new,#office-agreed,#office-all').evaluateAll(list=>list.map(b=>b.id)),['office-new','office-agreed','office-all']);
  assert.equal(await page.locator('.o-person').count(),1);
  assert.match(await page.locator('.o-person').innerText(),/契約書：未アップロード/);
  assert.equal(await page.locator('.o-doc').count(),2,'雇用契約書+任意別紙');

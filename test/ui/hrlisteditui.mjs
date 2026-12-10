@@ -71,7 +71,7 @@ const chooseStatus = async (target) => {
 };
 const waitState = (label) => page.waitForFunction(l => document.querySelector('#rows [data-current-state]')?.textContent.trim() === l, label);
 try {
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await state.waitFor();
   // 期限超過は状態の表示を置き換えず、日付（.hr-due.over）で別に出す
   check((await state.innerText()).trim() === '未対応' && await overdueIcon.count() === 1,'期限超過バッジと実statusを区別');

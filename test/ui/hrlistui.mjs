@@ -83,8 +83,9 @@ const tabText = async (key) => {
 };
 check(await tabText("all") === "すべて 4", `すべて 4（いま ${await tabText("all")}）`);
 // 選考タブは一覧用の6段階（事前選考→…→OFFICE）。旧6段階（新規応募／社長推薦／社長面談／内定／入社予定）を置き換えた。
-// 新規応募 → 事前選考、社長面談 → 代表面談 に数えられる
-for (const [key, label, n] of [["screening", "事前選考", 1], ["interview", "面談", 0], ["final", "代表面談", 3],
+check(await page.locator('[data-stage="new"][aria-pressed="true"]').count() === 1 && await page.locator('#rows tr.click').count() === 1 && (await page.locator('#rows').innerText()).includes("テスト"), "初期表示は未対応の1人のみ");
+await page.locator('[data-stage="all"]').click();
+for (const [key, label, n] of [["new", "新着", 1], ["screening", "事前選考", 0], ["interview", "面談", 0], ["final", "代表面談", 3],
   ["trial", "トライアル", 0], ["offer", "内定・合意", 0], ["office", "OFFICE", 0]]) {
   check(await tabText(key) === `${label} ${n}`, `${label} ${n}（いま ${await tabText(key)}）`);
 }
@@ -101,9 +102,9 @@ check(!/日程調整中|評価入力待ち|代表面談調整|承諾待ち/.test
 await page.locator('#stage-tabs button[data-stage="final"]').click();
 await page.waitForTimeout(200);
 check(await page.locator("#rows tr.click").count() === 3, "代表面談で絞ると3人");
-await page.locator('#stage-tabs button[data-stage="screening"]').click();
+await page.locator('#stage-tabs button[data-stage="new"]').click();
 await page.waitForTimeout(200);
-check(await page.locator("#rows tr.click").count() === 1 && (await page.locator("#rows").innerText()).includes("テスト"), "事前選考で絞ると1人");
+check(await page.locator("#rows tr.click").count() === 1 && (await page.locator("#rows").innerText()).includes("テスト"), "新着で絞ると1人");
 await page.locator('#stage-tabs button[data-stage="offer"]').click();
 await page.waitForTimeout(200);
 check((await page.locator("#rows").innerText()).includes("対象がありません"), "0人の段階は「対象がありません」");

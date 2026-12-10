@@ -32,7 +32,7 @@ try {
    return send({});
   });
   const page=await ctx.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant=a1]').waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('#rows [data-applicant=a1]').waitFor();
   assert.equal(await page.locator('#rows [data-applicant]').count(),3,'初期表示は全区分');
   await page.locator('#filter-toggle').click();
   await page.locator('[data-category=unassigned]').click();

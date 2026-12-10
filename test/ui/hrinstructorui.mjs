@@ -74,7 +74,7 @@ await page.route("**/api/**", (route) => {
 });
 
 console.log("\n=== 一覧 ===");
-await page.goto(`${BASE}/hr/applicants.html`);
+await page.goto(`${BASE}/hr/applicants.html?scope=all`);
 await page.waitForTimeout(1000);
 // 区分タブ（#cat-tabs）は6つの採用区分だけになり、「すべて／無限道場の受付」は表示範囲（#category-scope）で選ぶ
 await page.locator("#filter-toggle").click();

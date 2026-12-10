@@ -116,7 +116,7 @@ const plain = (loc) => loc.evaluateAll((els) => els.map((e) => {
 console.log("\n=== 一覧：対応期限と、毎日の確認順 ===");
 {
   const { page, errs } = await openPage();
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await page.locator(".hr-table tr.click").first().waitFor({ timeout: 15000 });
   // 面談予定・対応期限は日付で表示し、対応優先順にも並べ替えられる。
   const heads = (await page.locator("#thead th").allInnerTexts()).map((h) => h.trim()).filter(Boolean);
@@ -147,7 +147,7 @@ console.log("\n=== 一覧：対応期限と、毎日の確認順 ===");
 console.log("\n=== 追加すると対応モーダルが開く → メールを登録 → 日程調整を送る ===");
 {
   const { page, posted, errs } = await openPage();
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await page.locator(".hr-table tr.click").first().waitFor({ timeout: 15000 });
   // ヘッダーの「応募者追加」は 1340px 以下では文字を畳んだアイコンのボタン（.hr-add）
   await page.locator(".hr-bar .hr-add").click();

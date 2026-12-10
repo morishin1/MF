@@ -29,7 +29,7 @@ try {
    if(u.pathname==='/api/notifications')return send({notifications:[],unread:0});
    return send({});
   });
-  await page.goto(`${BASE}/hr/applicants.html`);await page.locator('[data-applicant="a1"]').waitFor();
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);await page.locator('[data-applicant="a1"]').waitFor();
   // Hovering over identity and empty row space must never navigate, load details or mark read.
   const initialUrl=page.url();
   for(const target of ['[data-applicant="a1"] .hr-nm','[data-applicant="a2"] .hr-registered']){
@@ -43,13 +43,13 @@ try {
   assert.equal(await page.getByRole('columnheader',{name:'警告',exact:true}).count(),0);
   assert.equal(await page.locator('#rows select:not(.hr-next-choice)').count(),0,'no duplicate editable status in the row');
   assert.equal(await page.locator('#rows select').count(),0,'no tiny dropdowns in the row');assert.equal(await page.locator('#rows .hr-next-phase-trigger').count(),2,'editable stages use explicit dialog buttons');
-  assert.equal(await page.locator('#stage-tabs button').count(),7);
+  assert.equal(await page.locator('#stage-tabs button').count(),8);
   assert.match(await page.locator('[data-applicant="a3"] button.hr-list-cta').getAttribute('onclick'),/runListNext/);
   if(width>=1280){const wrap=await page.locator('body > .wrap').boundingBox();assert.ok(Math.abs(wrap.width-1200)<2,'uses the same 1200px shell as Office');const row=await page.locator('[data-applicant="a1"]').boundingBox();assert.ok(row.height<=74,'readable name, category and job fit a compact row');}
   if(process.env.TEST_SHOTS==='1')await page.screenshot({path:shotPath(`pipeline-${width}.png`),fullPage:true});
   rows[1].status='ceo_decision_pending';rows[1].statusLabel='社長判断待ち';rows[1].nextActionKey='decide';rows[1].nextActionCta='採用判断をする';
   await page.evaluate(()=>load());await page.waitForFunction(()=>document.getElementById('hr-new-count').textContent==='1');
-  await page.getByRole('button',{name:/^新着 1$/}).click();assert.equal(await page.locator('#rows tr.click').count(),1);
+  await page.getByRole('button',{name:/^未読の更新 1$/}).click();assert.equal(await page.locator('#rows tr.click').count(),1);
   await page.reload();await page.waitForFunction(()=>document.getElementById('hr-new-count').textContent==='1');
   // 行・氏名のクリックは応募者詳細。対応モーダルは「次の対応」ボタンで開く。
   await page.locator('[data-applicant="a2"] .hr-nm').click();

@@ -40,7 +40,7 @@ async function scenario(width,{stale=false,useMainButton=false}={}){
   if(req.method()!=='GET')calls.push({action:u.pathname,b});
   return send({});
  });
- await page.goto(BASE+'/hr/applicants.html');
+ await page.goto(BASE+'/hr/applicants.html?scope=all');
  await page.locator('#rows [data-applicant="'+ID+'"] .hr-next-phase-trigger').waitFor();
  assert.equal(await page.locator('#rows select').count(),0,'no narrow split dropdown');
  const main=page.locator('#rows [data-applicant="'+ID+'"] .hr-list-cta');
