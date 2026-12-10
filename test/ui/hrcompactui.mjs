@@ -33,12 +33,15 @@ try {
   });
   const page=await ctx.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant=a1]').waitFor();
-  assert.equal(await page.locator('#rows [data-applicant]').count(),1,'初期表示は未分類のみ');
+  assert.equal(await page.locator('#rows [data-applicant]').count(),3,'初期表示は全区分');
+  await page.locator('#filter-toggle').click();
+  await page.locator('[data-category=unassigned]').click();
+  assert.equal(await page.locator('#rows [data-applicant]').count(),1,'未分類だけにも絞れる');
   assert.match(await page.locator('[data-category=unassigned]').innerText(),/未分類.*1/s);
   assert.equal(await page.locator('[data-category=active]').count(),0,'すべての区分を混在表示するタブなし');
   await page.locator('#rows [data-applicant=a1] input[type=checkbox]').check();
   await page.locator('#rows .hr-nm').click();await page.locator('#hr-detail-recruitment-type').waitFor();
-  assert.deepEqual((await page.locator('.hr-applicant-section > summary .hr-section-title').allTextContents()).map(t=>t.replace(/person|forum|history|folder_open|未提出 \d+件/g,'').trim()),['応募者情報','書類・内定通知','面談・評価','連絡・履歴']);
+  assert.deepEqual((await page.locator('.hr-applicant-section > summary .hr-section-title').allTextContents()).map(t=>t.replace(/person|forum|history|folder_open|date_range|school|business_center|未提出 \d+件/g,'').trim()),['応募者情報','面談・評価','2週間トライアル','無限道場・学習進捗','内定通知・契約書類','OFFICE・入社準備','連絡・対応履歴']);
   assert.equal(await page.getByLabel('人材区分',{exact:true}).count(),0);
   assert.equal(await page.locator('[data-lms-trial],#hr-work-link-lms').count(),0);
   assert.ok(!requests.some(p=>p.includes('lms-trial')),'非表示の体験案内を取得しない');
@@ -48,6 +51,7 @@ try {
   assert.equal(await page.locator('#hr-email-input').inputValue(),'draft@example.test','開閉だけでは入力を失わない');
   await page.getByRole('button',{name:'キャンセル',exact:true}).click();
   assert.equal(await page.locator('#hr-docs-app .hr-file-row').count(),2,'書類を開くと本人の応募書類を表示');
+  await openHrSection(page,'docs');
   await page.locator('#hr-detail-upload').click();await page.locator('#doc-save').waitFor();
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#doc-file').count(),0,'Escapeは手前の書類選択だけ閉じる');

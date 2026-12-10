@@ -1,0 +1,122 @@
+/* 応募者管理に限定。HR共通スタイル・無限道場の専用受付を維持する。 */
+.hr-list-head,.hr-row-person,.hr-row-files,.hr-find,.hr-filter-toggle {display:flex;align-items:center}
+.hr-list-head {justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.hr-list-head h1.hr-title,.hr-list-head .hr-subnav {margin:0}
+.hr-list-title {font-size:24px;font-weight:700}
+.hr-list-title h1 {display:inline}
+.hr-list-head .hr-list-total {vertical-align:middle;margin-left:5px}
+.hr-list-head .slack-history-entry {display:inline-flex;align-items:center;gap:5px;margin:0}
+body.hr-app .hr-list-card {padding:0 16px 10px}
+.hr-list-card .hr-stage-tabs {gap:4px 15px;border-bottom:1px solid #dfe6ee;padding:4px 0 0}
+.hr-list-card .hr-stage-tabs button {box-sizing:border-box;height:46px;border:0;border-bottom:3px solid transparent;background:none;border-radius:0;padding:11px 6px;color:#53647a;font:inherit;font-size:13px;font-weight:600}
+.hr-list-card .hr-stage-tabs button.on {color:#175da1;background:none;border-color:#2678c9}
+.hr-list-card .hr-stage-tabs .n {font-size:12px;line-height:20px;background:#f0f3f7;border-radius:8px;margin-left:6px;padding:0 5px}
+.hr-list-card .hr-stage-tabs .on .n {color:#155c9d;background:#e4f1ff}
+.hr-list-card .hr-stage-tabs button.zero:not(.on) {opacity:1;color:#718095}
+.hr-list-card .hr-toolbar {margin:13px 0;gap:8px}
+.hr-find {position:relative;min-width:180px;flex:0 1 300px;margin:0}
+.hr-find svg,.hr-filter-toggle svg {width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+.hr-find svg {position:absolute;left:11px;color:#67778b;pointer-events:none}
+body.hr-app .hr-toolbar #q {max-width:none;width:100%;padding-left:34px}
+.hr-filter-toggle,.hr-toolbar #q,.hr-toolbar #list-sort,#list-filters select {font:inherit;font-size:13px;min-height:36px;border:1px solid #d5dee8;border-radius:8px;padding:6px 10px;margin:0;color:#29415b;background:white}
+.hr-filter-toggle {cursor:pointer;gap:7px}
+.hr-filter-toggle[aria-expanded=true],.hr-filter-toggle:hover {background:#ebf4ff;color:#195e9f}
+.hr-toolbar #list-summary {margin-left:auto;font-size:12px;color:#55667b}
+#clear-filters {background:none;color:#1766a9;border:0;font:inherit;font-size:12px;cursor:pointer;padding:5px}
+#list-filters {background:#f6f8fb;border:1px solid #e1e7ee;margin-bottom:12px;border-radius:9px;padding:12px}
+#list-filters select {width:auto;max-width:100%}
+#list-filters .hr-cat-tabs {margin:0}
+#source-summary:not(:empty) {display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+#hr-new-filter:not([aria-pressed=true]) {background:#fff;border-color:#d6dfe9;color:#53647a}
+#hr-new-filter b {margin-left:3px}
+#hr-new-filter {min-height:34px}
+#thead th {top:56px;background:#f4f7fa;box-shadow:none;font-size:12px;color:#55697f;white-space:nowrap}
+body.hr-app .hr-table[data-list-kind=standard] {border:0}
+body.hr-app .hr-table[data-list-kind=standard] :is(th,td) {padding:9px 4px;border-color:#e3e9f0;line-height:1.5;text-align:left;vertical-align:middle}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(1) {width:32px}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(2) {width:83px}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(3) {width:20%}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(4) {width:10%;text-align:left;font-size:12px}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(5) {width:119px}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(6) {width:185px}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(7) {width:auto}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(8) {width:11%}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:nth-child(9) {width:8%}
+body.hr-app .hr-table[data-list-kind=standard] #thead th:last-child {width:34px}
+#rows tr[data-applicant] {height:66px}
+#rows .hr-registered {color:#63758a;white-space:nowrap}
+#rows .hr-row-person {gap:6px;flex-wrap:wrap;line-height:1.35}
+#rows .hr-nm {font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+#rows .hr-sub2 {display:block;line-height:18px;margin:3px 0 0;white-space:nowrap;color:#63748a;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.hr-change-dot {width:7px;height:7px;border-radius:50%;background:#e68b28}
+.hr-row-choice,.hr-row-more {display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#2d455f;font:inherit;border:0;background:none;padding:4px;line-height:1.45;min-height:26px;font-size:12px;text-align:left;max-width:100%;border-radius:6px}
+.hr-row-choice:enabled:after {content:'';border:solid currentColor;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:rotate(45deg);opacity:.7;flex:none;margin:0 1px 3px 1px}
+.hr-row-choice:disabled {cursor:default}
+.hr-row-choice.hr-category-chip {font-size:11px;color:#47647f;background:#f0f4f8;margin:0;padding:2px 6px;min-height:23px}
+.hr-row-choice.hr-state-button {padding:4px 8px;border-radius:7px;font-weight:600;background:#e9f2fc;color:#215892}
+.hr-state-button[data-tone=done] {background:#e3f3ed;color:#186449}
+.hr-state-button[data-tone=muted],.hr-state-button[data-tone=wait] {background:#f0f3f7;color:#53647a}
+.hr-row-more {font-size:18px;font-weight:700;justify-content:center;width:30px}
+.hr-row-choice:hover:enabled,.hr-row-more:hover {background:#dcebf9;color:#145487}
+.hr-dates {font-size:12px;font-variant-numeric:tabular-nums;color:#677991}
+.hr-dates time {display:block;font-size:12px;white-space:nowrap;line-height:1.8;color:#294560}
+.hr-dates .hr-due {color:#596b80;font-weight:500}
+.hr-dates .hr-due.today {color:#935300;font-weight:700}
+.hr-dates .hr-due.over {color:#b3261e;font-weight:700}
+#rows .hr-row-files,#rows .hr-doc-actions,#rows .hr-docs {gap:1px}
+#rows .hr-learning-divider {display:none}
+#rows .hr-row-files :is(.hr-profile-btn,.hr-doc-state,.hr-learning-icon) {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:24px;min-width:24px;max-width:24px;height:26px;min-height:26px;flex:0 0 24px;border-radius:5px;padding:0}
+#rows .hr-row-files svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+#rows .hr-doc-state.not-uploaded {background:transparent;border:1px solid transparent;color:#8494a6}
+#rows .hr-row-files button:hover {color:#155d9e;background:#e0efff;border-color:#9ac5ee}
+#rows .hr-inline-note {display:block;box-sizing:border-box;height:26px;min-height:26px;line-height:24px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;resize:none;background:transparent;border:1px solid transparent;padding:0 6px;cursor:text;color:#35485e;font-size:13px}
+#rows .hr-inline-note:hover {border-color:#d7e0ea;background:white}
+#rows .hr-inline-note:focus {background:white;min-height:86px;overflow:auto;padding:5px 6px;white-space:pre-wrap;resize:vertical}
+#rows .hr-next-controls .hr-list-cta {background:#edf2f7;border:1px solid #d0dfee;color:#175a9d;font-size:12px;font-weight:700;min-height:34px;padding:6px 5px;line-height:1.45}
+#rows .hr-next-controls .hr-list-cta:hover {background:#1c65ac;border-color:#1c65ac;color:white}
+#hr-row-menu {inset:auto;position:fixed;box-sizing:border-box;margin:0;background:white;width:215px;max-width:calc(100vw - 16px);max-height:min(335px,60vh);overflow:auto;border:1px solid #d8e1ec;box-shadow:0 8px 26px #1b365025;border-radius:10px;padding:6px;color:#29415b}
+#hr-row-menu strong,#hr-row-menu p {display:block;font-size:12px;padding:6px 8px;color:#586b80;overflow-wrap:anywhere}
+#hr-row-menu button {width:100%;font:inherit;font-size:13px;color:inherit;background:white;border:0;border-radius:6px;padding:8px 9px;text-align:left;cursor:pointer}
+#hr-row-menu button:disabled {cursor:default;color:#8591a1}
+#hr-row-menu button:hover:enabled,#hr-row-menu button[aria-current=true] {background:#eaf3fc;color:#185b9a}
+#hr-row-menu .hr-delete:enabled {color:#b12621;border-top:1px solid #e5ebf0}
+.hr-detail-accordions .hr-applicant-section>summary {min-height:44px}
+.hr-queue-link {display:inline-block;margin:6px 0 12px;color:#165f9e;text-decoration:none;font-size:13px;font-weight:700}
+[data-learning-summary] {font-size:13px;line-height:1.8}
+@media(max-width:1100px) {
+  body.hr-app .hr-table[data-list-kind=standard] #rows tr.click {height:auto;display:grid;grid-template-columns:25px minmax(0,1fr) auto 32px;gap:5px 2px;align-items:center;padding:10px}
+  body.hr-app .hr-table[data-list-kind=standard] #rows tr.click td {padding:0;min-width:0}
+  #rows tr.click td[data-label]::before {display:none}
+  #rows tr.click[data-applicant] td:nth-child(1) {grid-area:1 / 1}
+  #rows tr.click[data-applicant] td:nth-child(2) {grid-area:1 / 3;text-align:right}
+  #rows tr.click[data-applicant] td:nth-child(3) {grid-area:1 / 2}
+  #rows tr.click[data-applicant] td:nth-child(4) {grid-area:2 / 1 / 3 / 3}
+  #rows tr.click[data-applicant] td:nth-child(5) {grid-area:2 / 3 / 3 / 5}
+  #rows tr.click[data-applicant] td:nth-child(6) {grid-area:3 / 1 / 4 / 5}
+  #rows tr.click[data-applicant] td:nth-child(7) {grid-area:4 / 1 / 5 / 5}
+  #rows tr.click[data-applicant] td:nth-child(8) {grid-area:5 / 3 / 6 / 5}
+  #rows tr.click[data-applicant] td:nth-child(9) {grid-area:5 / 1 / 6 / 3}
+  #rows tr.click[data-applicant] td:nth-child(10) {grid-area:1 / 4}
+  #rows .hr-row-files,#rows .hr-doc-actions,#rows .hr-docs {gap:3px}
+  #rows .hr-row-files :is(.hr-profile-btn,.hr-doc-state,.hr-learning-icon) {width:32px;min-width:32px;max-width:32px;height:34px;flex-basis:32px}
+  #rows .hr-row-files svg {width:19px;height:19px}
+  #rows .hr-inline-note {border-color:#e5ebf1;height:32px;line-height:30px}
+  #rows .hr-row-choice {min-height:32px}
+  #rows .hr-row-person {gap:3px}
+  #rows .hr-row-person .hr-category-chip {min-height:24px}
+  #rows .hr-next-controls .hr-list-cta {min-height:38px}
+  .hr-list-card .hr-stage-tabs {gap:3px 6px}
+}
+@media(max-width:740px) {
+  .hr-table[data-list-kind=standard] tbody {grid-template-columns:minmax(0,1fr)}
+  body.hr-app .hr-list-card {padding:0 9px 10px}
+  .hr-list-head {margin-bottom:10px}
+  .hr-list-title,.hr-list-head h1.hr-title {font-size:20px}
+  .hr-list-card .hr-stage-tabs button {height:36px;padding:6px 3px;font-size:12px}
+  .hr-list-card .hr-stage-tabs button .n {margin-left:3px;padding:0 3px}
+  .hr-find {flex:1 1 215px;min-width:0}
+  .hr-toolbar #list-summary {margin:0;flex:1 1 auto}
+  .hr-toolbar .hr-select-all-cards {flex-basis:100%}
+  #rows .hr-row-person .hr-category-chip {white-space:normal}
+  #rows .hr-inline-note:focus {font-size:16px}
+}

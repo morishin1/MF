@@ -104,3 +104,33 @@ assert.equal(res.statusCode,503,'1000件上限で台帳が途切れたときに2
 assert.equal(res.body.error,'documents_truncated');
 fixture.gw_hr_candidate_documents=originalDocs;
 console.log('PASS Office handoff queue: role/tenant checks, legacy sent offer, actual PDF status, fail-closed');
+
+// 本人の回答だけを入社準備に使う。旧方式・PDF方式の二重登録、辞退と取り消しも確認。
+const oldFlag=process.env.HR_PDF_FLOW;
+try {
+ process.env.HR_PDF_FLOW='1';
+ const source=async()=>(await call()).body.candidates[0]?.agreementSource;
+ const offer=fixture.gw_hr_offers[0];
+ applicant.status='accepted';
+ assert.equal(await source(),null,'手動ステータスと送付記録だけでは未承諾');
+ offer.accepted_at='2026-11-16T12:00:00Z';
+ assert.equal(await source(),'legacy');
+ offer.revoked_at='2026-11-17T12:00:00Z';
+ assert.equal(await source(),null);
+ offer.revoked_at=null;
+ const flow={id:'pdf',tenant_id:T,applicant_id:A,phase:'offer_sent'};
+ fixture.gw_hr_pdf_flows=[flow];
+ assert.equal(await source(),null,'PDF移行後は旧通知の承諾を引き継がない');
+ flow.accepted_at=offer.accepted_at;flow.phase='terms_preparing';
+ assert.equal(await source(),'pdf');
+ for(const phase of ['declined','cancelled']){
+   flow.phase=phase;
+   assert.equal((await call()).body.candidates.length,0);
+ }
+ flow.phase='joined';
+ assert.equal(await source(),null);
+ assert.equal((await call()).body.candidates[0].workflow.completed,true);
+} finally {
+ if(oldFlag===undefined)delete process.env.HR_PDF_FLOW;else process.env.HR_PDF_FLOW=oldFlag;
+}
+console.log('PASS Office agreement sources and terminal states');

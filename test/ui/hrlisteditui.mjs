@@ -56,10 +56,10 @@ await ctx.route('**/*', async route => {
 const saved = () => calls.filter(x=>!x.dryRun);
 const cancel = async () => { await page.locator('#hr-modal-root').getByRole('button',{name:'キャンセル'}).click(); };
 const state = page.locator('#rows [data-current-state]');
-const overdueIcon = page.locator('#rows .hr-clock.over');
+const overdueIcon = page.locator('#rows .hr-due.over');
 // 対応モーダル →「状態を変更する」→「対応状況だけを変更する」まで進み、手動で選べる状態のプルダウンを出す
 const openManualStatus = async () => {
-  if (!await page.locator('#hr-detail-box.hr-work-modal').count()) await state.click();
+  if (!await page.locator('#hr-detail-box.hr-work-modal').count()) await page.locator('#rows .hr-list-cta').click();
   await page.locator('#hr-work-status').click();
   await page.locator('#action-root .hr-status-other').click();
   await page.locator('#work-status').waitFor();
@@ -73,7 +73,7 @@ const waitState = (label) => page.waitForFunction(l => document.querySelector('#
 try {
   await page.goto(`${BASE}/hr/applicants.html`);
   await state.waitFor();
-  // 期限超過は状態の表示を置き換えず、時計アイコン（.hr-clock.over）で別に出す
+  // 期限超過は状態の表示を置き換えず、日付（.hr-due.over）で別に出す
   check((await state.innerText()).trim() === '未対応' && await overdueIcon.count() === 1,'期限超過バッジと実statusを区別');
   check((await overdueIcon.getAttribute('aria-label')).includes('期限超過') && await page.locator('#rows .hr-list-cta').count() === 1,'一覧に期限警告とNEXTボタンが見える');
   // NEXT の案内文は一覧ではなく、NEXT を押して開く対応モーダルの「次にすること」に出る
@@ -122,7 +122,7 @@ try {
     await waitState(OPTIONS.find(x=>x.key===target).label);
     const write=saved().at(-1);
     check(write.completeCurrentAction===true && write.expectedStatus===previousStatus && write.expectedDecisionDueOn===previousDue && write.nextDecisionDueOn===(date||null),'完了payloadに期待状態・元期限・次期限を送る');
-    check(await overdueIcon.count()===0 && await page.locator('#rows .hr-clock').count()===0,'完了後の未来日・期限なしでは期限超過を表示しない');
+    check(await overdueIcon.count()===0 && await page.locator('#rows .hr-due').count()===(date?1:0),'完了後の未来日・期限なしでは期限超過を表示しない');
   }
   // 対応モーダルを閉じて一覧へ戻る（開いている間、一覧は操作できない）
   await page.locator('#hr-detail-box .hr-work-heading').getByRole('button',{name:'閉じる'}).click();

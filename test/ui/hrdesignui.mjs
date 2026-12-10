@@ -102,7 +102,7 @@ try {
   await page.locator('.hr-detail').waitFor();
   const detail=await page.locator('.hr-detail').boundingBox();assert.ok(Math.abs(detail.x+detail.width/2-width/2)<2,'applicant detail centered');
   await page.evaluate(()=>closeModal());
-  await page.locator('[data-applicant="'+B+'"] .hr-state-button').click();await page.locator('.hr-work-modal').waitFor();
+  await page.locator('[data-applicant="'+B+'"] .hr-list-cta').click();await page.locator('.hr-work-modal').waitFor();
   const work=await page.locator('.hr-work-modal').boundingBox();assert.ok(Math.abs(work.x+work.width/2-width/2)<2,'NEXT uses the same centered dialog');
   assert.deepEqual(errors,[]);await context.close();console.log('HR consistent typography, navigation, primary actions and detail/NEXT dialogs '+width+'px PASS');
  }

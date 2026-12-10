@@ -43,15 +43,15 @@ try {
   assert.equal(await page.getByRole('columnheader',{name:'警告',exact:true}).count(),0);
   assert.equal(await page.locator('#rows select:not(.hr-next-choice)').count(),0,'no duplicate editable status in the row');
   assert.equal(await page.locator('#rows select').count(),0,'no tiny dropdowns in the row');assert.equal(await page.locator('#rows .hr-next-phase-trigger').count(),2,'editable stages use explicit dialog buttons');
-  assert.equal(await page.locator('.hr-pipeline-arrow').count(),8);
+  assert.equal(await page.locator('#stage-tabs button').count(),7);
   assert.match(await page.locator('[data-applicant="a3"] button.hr-list-cta').getAttribute('onclick'),/runListNext/);
-  if(width>=1280){const wrap=await page.locator('body > .wrap').boundingBox();assert.ok(Math.abs(wrap.width-1200)<2,'uses the same 1200px shell as Office');const row=await page.locator('[data-applicant="a1"]').boundingBox();assert.ok(row.height<=160,'readable name, category and job fit a compact row');}
+  if(width>=1280){const wrap=await page.locator('body > .wrap').boundingBox();assert.ok(Math.abs(wrap.width-1200)<2,'uses the same 1200px shell as Office');const row=await page.locator('[data-applicant="a1"]').boundingBox();assert.ok(row.height<=74,'readable name, category and job fit a compact row');}
   if(process.env.TEST_SHOTS==='1')await page.screenshot({path:shotPath(`pipeline-${width}.png`),fullPage:true});
   rows[1].status='ceo_decision_pending';rows[1].statusLabel='社長判断待ち';rows[1].nextActionKey='decide';rows[1].nextActionCta='採用判断をする';
   await page.evaluate(()=>load());await page.waitForFunction(()=>document.getElementById('hr-new-count').textContent==='1');
   await page.getByRole('button',{name:/^新着 1$/}).click();assert.equal(await page.locator('#rows tr.click').count(),1);
   await page.reload();await page.waitForFunction(()=>document.getElementById('hr-new-count').textContent==='1');
-  // 行・氏名のクリックは応募者詳細。対応モーダルは「現在の状態」ボタンで開く。
+  // 行・氏名のクリックは応募者詳細。対応モーダルは「次の対応」ボタンで開く。
   await page.locator('[data-applicant="a2"] .hr-nm').click();
   await page.locator('.hr-detail #hr-detail-tab').waitFor();
   assert.equal(await page.locator('.hr-work-modal').count(),0,'名前クリックでは対応モーダルを重ねない');
@@ -63,7 +63,7 @@ try {
   await page.locator('[data-applicant="a2"]').focus();await page.locator('[data-applicant="a2"]').press('Enter');
   await page.locator('.hr-detail #hr-detail-tab').waitFor();
   await page.evaluate(()=>closeModal());
-  await page.locator('[data-applicant="a2"] .hr-state-button').click();
+  await page.locator('[data-applicant="a2"] .hr-list-cta').click();
   await page.locator('.hr-work-modal .hr-work-task').waitFor();
   await page.getByRole('button',{name:'応募者情報',exact:true}).click();
   await page.locator('.hr-detail #hr-detail-tab').waitFor();

@@ -47,7 +47,7 @@ await ctx.route("**/api/**", (route) => {
   if (/\/api\/me\b/.test(url)) return send(ME);
   if (/\/api\/hr\/applicants\/bulk/.test(url)) {
     const b = JSON.parse(req.postData() || "{}"); calls.push(["bulk", b]);
-    for (const a of applicants) if (b.ids.includes(a.id)) Object.assign(a, { status: b.status, statusLabel: "社長判断待ち" });
+    for (const a of applicants) if (b.ids.includes(a.id)) Object.assign(a, { status: b.status, statusLabel: "代表面談調整" });
     return send({ updated: b.ids.length });
   }
   if (/\/api\/hr\/applicants\/detail/.test(url)) { calls.push(["detail"]); return send({ applicant: applicants[1], interviews: [], timeline: [] }); }
@@ -82,10 +82,10 @@ const tabText = async (key) => {
   return `${(await b.innerText()).replace(await b.locator(".n").innerText(), "").trim()} ${await b.locator(".n").innerText()}`;
 };
 check(await tabText("all") === "すべて 4", `すべて 4（いま ${await tabText("all")}）`);
-// 選考タブは現在の8段階（事前選考→…→OFFICE）。旧6段階（新規応募／社長推薦／社長面談／内定／入社予定）を置き換えた。
+// 選考タブは一覧用の6段階（事前選考→…→OFFICE）。旧6段階（新規応募／社長推薦／社長面談／内定／入社予定）を置き換えた。
 // 新規応募 → 事前選考、社長面談 → 代表面談 に数えられる
-for (const [key, label, n] of [["screening", "事前選考", 1], ["interview", "カジュアル面談", 0], ["final", "代表面談", 3],
-  ["offer", "合格通知", 0], ["trial", "トライアル", 0], ["terms", "条件通知書", 0], ["agreement", "合意", 0], ["office", "OFFICE", 0]]) {
+for (const [key, label, n] of [["screening", "事前選考", 1], ["interview", "面談", 0], ["final", "代表面談", 3],
+  ["trial", "トライアル", 0], ["offer", "内定・合意", 0], ["office", "OFFICE", 0]]) {
   check(await tabText(key) === `${label} ${n}`, `${label} ${n}（いま ${await tabText(key)}）`);
 }
 check(await page.locator('#stage-tabs button[data-stage="offer"].zero').count() === 1, "0人の段階は薄く（.zero）");
@@ -96,7 +96,7 @@ check(await page.locator(".hr-docs button").evaluateAll((as) => as.length > 0 &&
 const heights = await page.locator("#stage-tabs button").evaluateAll((bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().height)))]);
 check(heights.length === 1, `0人の段階でもボタンの高さがそろう（${heights.join(",")}px）`);
 const toolbar = await page.locator(".hr-toolbar").innerText();
-check(!/日程調整中|評価入力待ち|社長判断待ち|承諾待ち/.test(toolbar), "細かい状態（status）は上部に出さない");
+check(!/日程調整中|評価入力待ち|代表面談調整|承諾待ち/.test(toolbar), "細かい状態（status）は上部に出さない");
 
 await page.locator('#stage-tabs button[data-stage="final"]').click();
 await page.waitForTimeout(200);
@@ -113,7 +113,7 @@ check(await page.locator("#rows tr.click").count() === 4, "すべてに戻すと
 
 console.log("\n— 書類列 —");
 const heads = (await page.locator(".hr-table thead th").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
-check(heads.join("/") === "登録日時/応募者・職種/プロフィール/現在の状態/書類/社内メモ/NEXT/担当者", `列（いま ${heads.join("/")}）`);
+check(heads.join("/") === "応募日/応募者・職種/対応段階/面談・期限/書類/社内メモ/次の対応/担当者", `列（いま ${heads.join("/")}）`);
 const row = (id) => page.locator(`#rows tr.click[data-applicant="${id}"]`);
 const doc = (id, kind) => row(id).locator(`.hr-docs [data-doc-kind="${kind}"]`);
 // 書類列は「登録済みだけアイコン」ではなく、種類ごとのアイコンを常に出し、状態（未提出／確認待ち）で分ける形に変わった。
@@ -126,8 +126,8 @@ check(await doc("a1", "resume").evaluate((b) => b.classList.contains("uploaded")
 check(await doc("a3", "resume").evaluate((b) => b.classList.contains("uploaded")) && await doc("a3", "work_history").evaluate((b) => b.classList.contains("not-uploaded")),
   "履歴書だけ → 履歴書だけ登録済み・職務経歴書は未提出");
 const r1 = doc("a1", "resume");
-check(await r1.locator(".material-symbols-outlined").innerText() === "description"
-  && await doc("a1", "work_history").locator(".material-symbols-outlined").innerText() === "work_history", "Material Symbols：description / work_history");
+check(await r1.locator('svg[data-icon="description"] path').isVisible()
+  && await doc("a1", "work_history").locator('svg[data-icon="work_history"] path').isVisible(), "書類の種類別に線画を表示");
 check(await r1.getAttribute("title") === "履歴書：アップロード済み" && await r1.getAttribute("aria-label") === "履歴書：アップロード済み"
   && await doc("a1", "work_history").getAttribute("title") === "職務経歴書：アップロード済み", "ツールチップ：書類名と状態");
 // スキルシートのアイコン名（assignment_ind）が "sign" を含むので、URLそのもの（https / sign=）で見る
@@ -150,12 +150,12 @@ console.log("\n— 一括ステータス変更（これまでどおり） —");
 await row("a2").locator('input[type="checkbox"]').check();
 await page.locator("#bulkbar button", { hasText: "ステータス変更" }).click();
 await page.waitForTimeout(300);
-await page.selectOption("#bs-status", "ceo_decision_pending");
+await page.selectOption("#bs-status", "ceo_interview_pending");
 await page.locator(".hr-modal button", { hasText: "変更する" }).click();
 await page.waitForTimeout(800);
 const bulk = calls.find(([k]) => k === "bulk")?.[1];
-check(bulk?.action === "setStatus" && bulk.status === "ceo_decision_pending" && bulk.ids.join() === "a2", "一括ステータス変更が送られる");
-check((await row("a2").innerText()).includes("社長判断待ち"), "一覧に反映される");
+check(bulk?.action === "setStatus" && bulk.status === "ceo_interview_pending" && bulk.ids.join() === "a2", "一括ステータス変更が送られる");
+check((await row("a2").innerText()).includes("代表面談調整"), "一覧に反映される");
 
 check(!errs.length, `画面のエラーなし${errs.length ? `：${errs[0].slice(0, 120)}` : ""}`);
 await br.close();

@@ -98,9 +98,8 @@ async function open(viewport) {
   });
   await page.goto(`${BASE}/hr/applicants.html`);
   await page.waitForSelector("#rows tr.click", { timeout: 8000 });
-  // 行クリックで開くのは対応モーダル。書類・契約タブは、その補助リンク「書類・契約」から開く
-  await page.locator("#rows tr.click [data-current-state]").first().click();
-  await page.locator("#hr-detail-box.hr-work-modal #hr-work-link-docs").click();
+  await page.locator("#rows tr.click .hr-nm").first().click();
+  await page.locator("#hr-tab-docs").click();
   await page.waitForSelector(".hr-detail #hr-docs-app");
   return { page, errs };
 }

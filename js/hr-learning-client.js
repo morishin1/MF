@@ -15,7 +15,7 @@
   const x=rows.get(id),state=x?.participation||'unknown',label={on:'ON（参加中）',off:'OFF（参加なし）',unknown:'未確認'}[state];
   const checked=x?.source==='LMS'?x?.checkedAt:x?.updatedAt;
   const source=x?.source||'未確認',text='無限道場：'+label+'／確認元：'+source+(checked?'／確認：'+new Date(checked).toLocaleString('ja-JP'):'');
-  return '<button type="button" class="hr-learning-icon '+state+'" data-learning-id="'+esc(id)+'" aria-pressed="'+(state==='unknown'?'mixed':state==='on'?'true':'false')+'" aria-label="'+esc(text)+'" title="'+esc(text)+'"><span class="material-symbols-outlined" aria-hidden="true">school</span></button>';
+  return '<button type="button" class="hr-learning-icon '+state+'" data-learning-id="'+esc(id)+'" aria-pressed="'+(state==='unknown'?'mixed':state==='on'?'true':'false')+'" aria-label="'+esc(text)+'" title="'+esc(text)+'"><svg data-icon="school" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z M6 11v6l6 3 6-3v-6 M22 9v7"/></svg></button>';
  }
  async function toggle(button){
   const id=button.dataset.learningId;button.disabled=true;

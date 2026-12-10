@@ -77,7 +77,8 @@ console.log("\n=== 一覧 ===");
 await page.goto(`${BASE}/hr/applicants.html`);
 await page.waitForTimeout(1000);
 // 区分タブ（#cat-tabs）は6つの採用区分だけになり、「すべて／無限道場の受付」は表示範囲（#category-scope）で選ぶ
-check(await page.locator("#category-scope").inputValue() === "unassigned", "初めの表示は「すべての採用区分」");
+await page.locator("#filter-toggle").click();
+check(await page.locator("#category-scope").inputValue() === "active", "初めの表示は「すべての採用区分」");
 await page.selectOption("#category-scope", "unassigned");
 await page.waitForTimeout(300);
 {
@@ -93,18 +94,11 @@ check(!(await page.locator("#rows").innerText()).includes("講師 太郎"), "無
 console.log("\n=== 詳細 ===");
 await page.selectOption("#category-scope", "unassigned");
 await page.waitForTimeout(300);
-await page.locator(".hr-table tr.click", { hasText: "講師 太郎" }).first().locator("[data-current-state]").click();
+await page.locator(".hr-table tr.click", { hasText: "講師 太郎" }).first().locator(".hr-nm").click();
 await page.waitForTimeout(600);
-// 行クリックは対応モーダルを開く。応募内容は「応募者情報」から詳細を開いて見る
+// 氏名から直接詳細を表示する。
 {
-  const work = page.locator("#hr-detail-box.hr-work-modal");
-  check(await work.isVisible() && (await work.locator(".hr-work-heading h2").innerText()).includes("講師 太郎"), "行を押すと講師応募者の対応モーダルが開く");
-  const meta = await page.locator("#hr-work-meta").innerText();
-  check(meta.includes(INSTRUCTOR_JOB_TITLE) && meta.includes(INSTRUCTOR_SOURCE), `対応モーダルでも募集職種・応募元で判別できる（${meta.replace(/\s+/g, " ")}）`);
-  await page.locator("#hr-work-link-info").click();
-  await page.waitForTimeout(400);
-}
-{
+  await page.locator("#hr-panel-overview").waitFor();
   const d = await page.locator(".hr-detail").innerText();
   check(d.includes("講師・メンター応募の内容"), "「講師・メンター応募の内容」が出る");
   check(d.includes(INSTRUCTOR_SOURCE), `応募経路「${INSTRUCTOR_SOURCE}」が出る`);
@@ -117,7 +111,7 @@ await page.waitForTimeout(600);
   const tabNames = await page.locator('.hr-applicant-section > summary').allInnerTexts();
   await openHrSection(page,'docs');
   check(await page.locator("#hr-docs-app").isVisible(), "応募者情報内に応募書類を統合");
-  check(tabNames.length === 4, `採用の応募者のタブは4つ（無限道場リードの3タブではない。いま ${tabNames.length}）`);
+  check(tabNames.length === 7, `採用の応募者の項目は7つ（無限道場リードの3タブではない。いま ${tabNames.length}）`);
 }
 // 履歴は「連絡・履歴」タブの「選考・操作の履歴」（折りたたみ）に統合
 await openHrSection(page,'activity');
