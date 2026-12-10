@@ -19,7 +19,7 @@ const TEMPLATES = [{ id: "t-std", name: "応募受付", purpose: "application", 
 const row = (o) => ({ jobTitle: "エンジニア", source: "Wantedly", stage: "applied", stageLabel: "新規応募", status: "todo", statusLabel: "未対応",
   nextAction: "対応を進めてください", rank: null, leadCategory: "recruitment", ...o });
 
-async function openPage({ applicants, mailState, postMode = "sent", url = "/hr/applicants.html" }) {
+async function openPage({ applicants, mailState, postMode = "sent", url = "/hr/applicants.html?scope=all" }) {
   const page = await br.newPage({ viewport: { width: 1300, height: 1000 }, timezoneId: "Asia/Tokyo" });
   page.setDefaultTimeout(8000);
   await page.addInitScript(() => { try { localStorage.setItem("kp_session", JSON.stringify({ access_token: "x", email: "recruit@example.jp" })); } catch { /* sandbox付きiframe */ } });

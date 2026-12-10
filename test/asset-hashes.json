@@ -346,6 +346,10 @@
     "css/hr-applicant-queue.css": {
       "version": "20261210",
       "hash": "d929cb4428aab833"
+    },
+    "js/hr-applicant-analytics.js": {
+      "version": "20261211insights1",
+      "hash": "a3c5eaf2c3352b0a"
     }
   }
 }

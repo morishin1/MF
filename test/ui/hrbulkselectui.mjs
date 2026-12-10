@@ -68,7 +68,7 @@ console.log("\n=== 複数選択・一括操作 ===");
     return send({});
   });
 
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await page.waitForTimeout(1000);
 
   console.log("\n— 何も選んでいなければ、操作バーは出ない —");

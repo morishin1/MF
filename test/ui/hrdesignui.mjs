@@ -95,7 +95,7 @@ try {
    const shell=await page.locator('body > .wrap.hr-wrap,body > main').first().boundingBox();assert.ok(Math.abs(shell.width-Math.min(width,1200))<2,path+' matches Office width');
    if(width>1200)assert.ok(Math.abs(shell.x-(width-1200)/2)<2,path+' centered like Office');
   }
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('[data-applicant="'+A+'"] .hr-nm').waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('[data-applicant="'+A+'"] .hr-nm').waitFor();
   assert.equal(await page.locator('#rows select').count(),0,'Office-style row uses explicit buttons');
   assert.ok((await page.locator('#rows .hr-next-controls button').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).backgroundColor))).every(c=>c==='rgb(237, 242, 247)'),'row actions match Office pale buttons');
   await page.locator('[data-applicant="'+A+'"] .hr-nm').click();

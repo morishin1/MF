@@ -134,7 +134,7 @@ await ctxB.route("**/api/**", (route) => {
   return send({});
 });
 
-await page.goto(`${BASE}/hr/applicants.html`);
+await page.goto(`${BASE}/hr/applicants.html?scope=all`);
 await page.waitForTimeout(900);
 
 // アイコン（Material Symbols の名前）を除いた文字

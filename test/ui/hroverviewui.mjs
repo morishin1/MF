@@ -6,12 +6,12 @@ const browser=await launch();
 const me={userId:'overview-test',email:'owner@example.test',isAdmin:true,appRole:'admin',access:{recruit:true,officeHr:true},gw:{tenantId:'t',isAdmin:true,roles:['owner'],employee:{id:'owner',display_name:'架空 担当'}}};
 const base={stage:'applied',status:'todo',statusLabel:'未対応',source:'Wantedly',createdAt:'2026-11-16T02:36:00Z',docs:{resume:true},recruiterName:'架空 担当',nextActionKey:'registerEmail',nextActionCta:'メールアドレスを登録',note:''};
 const people=[
- {...base,id:'a',name:'ダッシュボード 確認太郎',jobTitle:'地域と企業をつなぐ営業・事業開発メンバー',offerType:'executive_employee'},
+ {...base,id:'a',createdAt:jstToday()+'T00:00:00+09:00',attribution:{first:{landing_page:'https://example.jp/jobs?token=private',utm_source:'search',source_url:'https://example.jp/form'}},name:'ダッシュボード 確認太郎',jobTitle:'地域と企業をつなぐ営業・事業開発メンバー',offerType:'executive_employee'},
  {...base,id:'b',name:'Alexandria Kobayashi',jobTitle:'AI・DX開発エンジニア',offerType:'contractor',status:'interview_scheduled',statusLabel:'面談予定'},
  {...base,id:'c',name:'架空 評価花子',jobTitle:'カスタマーサクセス',status:'eval_pending',statusLabel:'評価入力待ち',source:'ハローワーク'},
  {...base,id:'d',name:'架空 判断次郎',jobTitle:'事業開発',status:'ceo_decision_pending',statusLabel:'社長判断待ち',source:'ハローワーク'},
  {...base,id:'e',name:'架空 トライアル',jobTitle:'ITエンジニア',offerType:'trial_2weeks'},
- {...base,id:'z',name:'終了済み',status:'done'},
+ {...base,id:'z',createdAt:jstToday(-35)+'T00:00:00+09:00',name:'終了済み',status:'done'},
  {...base,id:'lead',name:'受講受付',leadCategory:'mugendojo'},
 ];
 try{
@@ -48,6 +48,14 @@ try{
   assert.equal(categoryTotal,5,'category breakdown includes unassigned exactly once');
   assert.equal(await page.locator('#count-today').innerText(),'1件');
   assert.equal(await page.locator('#today-interviews a').count(),1);
+  assert.equal(await page.locator('#hr-insights [data-month]').count(),6);
+  assert.match(await page.locator('.hi-routes').innerText(),/search → example.jp\/jobs → 申込 example.jp\/form/);
+  assert.doesNotMatch(await page.locator('#hr-insights').innerText(),/private/);
+  await page.locator('#hr-insights summary').first().click();
+  await noOverflow('LP list');
+  await page.locator('#hr-insights [data-month="'+jstToday(-35).slice(0,7)+'"]').click();
+  assert.doesNotMatch(await page.locator('.hi-routes').innerText(),/example.jp/);
+  await page.locator('#hr-insights [data-month]').last().click();
   await noOverflow('dashboard');
   if(process.env.TEST_SHOTS==='1'&&[1440,390].includes(width))await page.screenshot({path:shotPath('hr-overview-dashboard-'+width+'.png'),fullPage:true});
   // Saved list state must never corrupt a KPI's explicit filter link.

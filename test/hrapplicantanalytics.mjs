@@ -5,7 +5,7 @@ import { runInNewContext, Script } from "node:vm";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const js=read("js/hr-applicant-analytics.js");
 const window={};
-runInNewContext(js,{window,Date,Map,Set,Math,Number,String});
+runInNewContext(js,{window,URL,Date,Map,Set,Math,Number,String});
 const A=window.HRApplicantAnalytics;
 const people=[
  {createdAt:"2026-10-23T00:15:00+09:00",source:"Wantedly",jobTitle:"AIまち運営",status:"todo",stage:"applied",interviewCount:0},
@@ -27,6 +27,48 @@ assert.match(view.kpi,/対象期間の応募/);
 assert.match(view.outcomes,/見送り・不採用/);
 assert.doesNotMatch(JSON.stringify(view),/応募理由：.+確定/,"理由を創作しない");
 assert.equal(A.escapeText("<img onerror=alert(1)>"),"&lt;img onerror=alert(1)&gt;");
+// 締めた月と今月では比較範囲が異なる。新着・終了や既読状態に左右されない。
+const rec=(createdAt,extra={})=>({createdAt,source:"自社サイト",...extra});
+const entries=[
+  rec("2026-10-20T12:00:00Z"),
+  rec("2026-11-01T00:00:00+09:00"),
+  rec("2026-11-11T14:59:59Z"),
+  rec("2026-11-11T15:00:00Z"),
+  rec("2026-11-30T15:00:00Z",{status:"declined",attribution:{first:{
+    landing_page:"https://jobs.example.jp/lp/?utm_source=search&token=secret#id",source_url:"https://jobs.example.jp/apply?a=private",utm_medium:"cpc",utm_campaign:"design"}}}),
+  rec("2026-12-05T00:00:00Z",{attribution:{first:{referrer:"https://example.com/private",landing_page:"https://jobs.example.jp/lp"}}}),
+  rec("2026-12-07T00:00:00Z",{attribution:{last:{landing_page:"https://jobs.example.jp/sales"}}}),
+  rec("2026-12-10T00:00:00Z",{attribution:{first:{source_url:"https://example.jp/apply?token=private"}}}),
+  rec("2026-12-11T14:59:59Z",{status:"passed",source:"Wantedly"}),
+  rec("2026-12-11T15:00:00Z"),
+  rec("2026-12-01T00:00:00Z",{source:"TEST・動作確認（採用集計対象外）"}),
+  rec("2026-12-01T00:00:00Z",{leadCategory:"mugendojo",attribution:{first:{landing_page:"https://mugendojo.jp/",source_url:"https://mugendojo.jp/counseling"}}})
+];
+const now=A.insights(entries,"2026-12-11");
+assert.equal(now.count,5);
+assert.equal(now.total,9);
+assert.equal(now.known,3);
+assert.equal(now.leadCount,1);
+assert.equal(now.months.length,6);
+assert.equal(now.months[0].known,false);
+assert.equal(now.delta,"+3件（+150%）");
+assert.equal(A.insights(entries,"2026-12-11","2026-11").delta,"+2件（+200%）");
+assert.equal(A.summarize(entries,11,"2026-12-11").total,5);
+const paths=JSON.stringify(now.selectedPaths);
+assert.match(paths,/search \/ cpc \/ design → jobs.example.jp\/lp → 申込 jobs.example.jp\/apply/);
+assert.match(paths,/example.com → jobs.example.jp\/lp/);
+assert.match(paths,/最終記録 jobs.example.jp\/sales/);
+assert.match(paths,/LP未記録 → 申込 example.jp\/apply/);
+assert.doesNotMatch(paths,/secret|private|#id|mugendojo/);
+assert.match(now.leadPaths[0].path,/mugendojo.jp → 申込 mugendojo.jp\/counseling/);
+assert.equal(A.insights(entries,"2027-01-01").delta,"-1件（-100%）");
+assert.equal(A.insights(entries,"2027-02-01").delta,"0件");
+assert.equal(A.insights([],"2027-03-31").delta,"");
+assert.equal(A.insights([rec("2028-02-29T00:00:00Z")],"2028-03-31").delta,"-1件（-100%）");
+const el={};
+A.mount(el,[rec("2026-12-01T00:00:00Z",{source:"<img>",utmSource:"<script>"})],"2026-12-11");
+assert.doesNotMatch(el.innerHTML,/<img>|<script>/);
+assert.match(el.innerHTML,/&lt;img&gt;/);
 const page=read("hr/index.html"),nav=read("js/hr-nav-analytics.js"),apps=read("hr/applicants.html");
 for(const src of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))
  if(src[1].trim())new Script(src[1]);

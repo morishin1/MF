@@ -84,9 +84,9 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
       <h2>対象者を選択</h2>
       <p class="o-note">HRからの依頼と採用決定者を表示します。</p>
       <div class="o-tabs" role="group" aria-label="対象者の絞り込み">
-        <button type="button" id="office-all" aria-pressed="true">すべて</button>
-        <button type="button" id="office-new" aria-pressed="false">新着</button>
+        <button type="button" id="office-new" aria-pressed="true">新着</button>
         <button type="button" id="office-agreed" aria-pressed="false">入社準備</button>
+        <button type="button" id="office-all" aria-pressed="false">すべて</button>
       </div>
       <input id="office-hiring-search" type="search" placeholder="氏名で探す" aria-label="対象者を検索" style="width:100%">
       <div id="office-hiring-list" class="o-list" aria-live="polite">読み込み中…</div>
@@ -117,8 +117,9 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
   if(!auth.me?.access?.officeHr){el('office-hiring-alert').textContent='Office人事労務の権限が必要です。';return;}
   el('join-leave-checklist').hidden=false;
   const labels={terms:'労働条件通知書',employment_contract:'雇用契約書',contractor_contract:'業務委託契約書'};
-  let people=[],selected=null,activeKind=null,canManage=false,seq=0,view=new URLSearchParams(location.search).get('view')==='new'?'new':'all';
-  const requested=new URLSearchParams(location.search).get('applicantId');
+  const params=new URLSearchParams(location.search),requested=params.get('applicantId');
+  let people=[],selected=null,activeKind=null,canManage=false,seq=0;
+  let view=requested||params.get('view')==='all'?'all':params.get('view')==='agreed'?'agreed':'new';
   // 表示対象・主書類はサーバで決定し、UI側で推測しない。
   const kinds=a=>Array.isArray(a?.availableKinds)?a.availableKinds:[];
   const mainKind=a=>a?.primaryKind||null;
@@ -143,7 +144,7 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
       return '<button type="button" class="o-person" data-candidate="'+esc(a.id)+'" aria-selected="'+(selected===a.id)+'">'
         +'<b>'+(fresh(a)?'<span class="o-new">新着</span>':'')+esc(a.name)+(preparing(a)?'<span class="o-agreed">本人承諾済み</span>':'')+'</b><span>'+esc(a.plannedCategory)+' ／ '+state+'</span>'
         +(a.nextAction?'<span class="o-task">'+esc(a.nextAction)+'</span>':'')+'</button>';
-    }).join('')||'<p class="o-note">対象者がいません。</p>';
+    }).join('')||'<p class="o-note">'+(view==='new'&&!q?'未受取の依頼はありません。':'対象者がいません。')+'</p>';
   }
   function renderRequest(a){
     const panel=el('office-request');
@@ -253,7 +254,12 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
     if(matchMedia('(max-width:760px)').matches)el('office-hiring-person').scrollIntoView({block:'center'});
   });
   for(const tab of ['all','new','agreed'])el('office-'+tab).onclick=()=>{
-    view=tab;renderList();
+    view=tab;
+    if(!people.some(a=>a.id===selected&&inView(a))){
+      selected=people.find(a=>inView(a)&&normalized(a.name).includes(normalized(el('office-hiring-search').value)))?.id||null;
+      activeKind=null;renderDetail();
+    }
+    renderList();
   };
   el('office-hiring-search').addEventListener('input',renderList);
   el('office-hiring-docs').addEventListener('click',e=>{

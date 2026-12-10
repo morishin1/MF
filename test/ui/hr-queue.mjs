@@ -79,6 +79,9 @@ try {
     await page.goto(BASE+'/hr/applicants.html');
     const row=id=>page.locator('#rows [data-applicant="'+id+'"]');
     const choose=async value=>page.locator('#hr-row-menu [data-value="'+value+'"]').click();
+    await page.locator('[data-stage=new][aria-pressed=true]').waitFor();
+    assert.deepEqual(await page.locator('#stage-tabs button').evaluateAll(list=>list.map(b=>b.dataset.stage)),['new','screening','interview','final','trial','offer','office','all']);
+    await page.getByText('すべての応募者を見る').click();
     await row('a').waitFor();
     await page.waitForFunction(()=>document.querySelector('[data-stage=trial] .n').textContent==='1');
     assert.equal(await page.locator('#rows .hr-list-cta').count(),5);

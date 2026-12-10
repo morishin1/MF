@@ -188,7 +188,7 @@ console.log("\n=== 応募者一覧・対応モーダル・詳細：判断とは�
     status: "offer_draft_pending", statusLabel: "合格通知作成待ち", nextAction: "合格通知を作成してください", contact: { state: "done" } });
   const state = { posted: [], applicant: rejectedPending, list: [rejectedPending, hiredDone], interviews: [ceoInterview()], pending: [], mailConfigured: false };
   const page = await newPage(state);
-  await page.goto(`${BASE}/hr/applicants.html`);
+  await page.goto(`${BASE}/hr/applicants.html?scope=all`);
   await page.waitForTimeout(1000);
   // 既定は「すべての採用区分」（選考中）。見送り（passed）は「終了した人」に分かれる
   const active = await page.locator("#rows tr").allInnerTexts();

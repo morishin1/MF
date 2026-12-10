@@ -88,7 +88,7 @@ try {
   const {context,page,state,errors}=await open(staff,width);
   const openProfile=async id=>{await page.locator(`[data-profile="${id}"]`).click();await page.locator('#hr-profile-edit-url').waitFor();};
   const close=()=>page.locator('#hr-profile-modal').getByRole('button',{name:'閉じる',exact:true}).click();
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('[data-profile]').first().waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('[data-profile]').first().waitFor();
   const original=JSON.parse(JSON.stringify(state.rows));
   await openProfile(C);
   await page.locator('#hr-profile-edit-url').fill('https://www.wantedly.com/id/new_profile');

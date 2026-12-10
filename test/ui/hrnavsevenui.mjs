@@ -114,7 +114,7 @@ try{
  // ---- モバイル：横スクロールで全項目に届く・重複ナビなし ----
  {
   const {context,page,errors}=await open(owner,390,844);
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant]').first().waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('#rows [data-applicant]').first().waitFor();
   assert.deepEqual(await navLabels(page),LABELS);assert.equal(await page.locator('.hr-nav').count(),1);
   const m=await page.evaluate(()=>{const nav=document.querySelector('.hr-nav');return {scrolls:nav.scrollWidth>nav.clientWidth,overflowX:getComputedStyle(nav).overflowX,minTap:Math.min(...[...nav.querySelectorAll('a')].map(a=>a.getBoundingClientRect().height)),pageOverflow:[...document.querySelector('.hr-bar').children].some(n=>n!==nav&&n.getBoundingClientRect().right>window.innerWidth+1)||document.querySelector('.hr-bar').getBoundingClientRect().right>window.innerWidth+1};});
   assert.equal(m.scrolls,true);assert.equal(m.overflowX,'auto');assert.ok(m.minTap>=44,'タップ領域44px以上');assert.equal(m.pageOverflow,false,'ヘッダーの部品が画面の外へはみ出さない');
@@ -126,7 +126,7 @@ try{
  // ---- 採用担当者も育成・評価を利用できる。最終採否APIの権限は別のまま ----
  {
   const {context,page}=await open(staff,1280);
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant]').first().waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('#rows [data-applicant]').first().waitFor();
   assert.deepEqual(await navLabels(page),LABELS);
   await page.goto(BASE+'/hr/ceo-review.html');await page.waitForURL('**/hr/learning.html');
   await context.close();
@@ -134,7 +134,7 @@ try{
  // ---- 応募者一覧・NEXT・面談・プロフィール・登録 ----
  for(const width of [1440,390]){
   const {context,page,errors,state}=await open(owner,width,1000);
-  await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant]').first().waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await page.locator('#rows [data-applicant]').first().waitFor();
   assert.deepEqual(await page.locator('#thead th').allTextContents(),['','応募日','応募者・職種','対応段階','面談・期限','書類','社内メモ','次の対応','担当者','']);
   const row=id=>page.locator('#rows [data-applicant="'+id+'"]');
   assert.equal(await row(Z).count(),0,'終了者は通常一覧に出ない');
@@ -163,7 +163,7 @@ try{
   const meet=page.getByRole('link',{name:'Google Meetを開く'});assert.match(await meet.getAttribute('class'),/btn-secondary/);
   assert.equal(await page.getByRole('link',{name:'面談・記録を開く'}).getAttribute('href'),'/hr/interviews.html?applicantId='+A+'&interviewId=iv-a');
   assert.match(await page.locator('.hr-detail').innerText(),/実施確認待ち/,'予定日時が過去で記録がない場合は実施状態を断定しない');
-  await page.goto(BASE+'/hr/applicants.html');await row(A).waitFor();await row(A).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').click();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await row(A).waitFor();await row(A).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').click();
   await page.getByRole('link',{name:'面談・記録を開く'}).click();
   await page.waitForURL('**/hr/interviews.html?applicantId='+A+'&interviewId=iv-a');await page.locator('#iv-root').getByText('応募者A').first().waitFor();
   const navText=await page.locator('body').innerText();assert.ok(!navText.includes('応募者B'),'面談ナビにBの情報は出ない');
@@ -175,7 +175,7 @@ try{
   await page.goto(BASE+'/hr/interviews.html?applicantId='+D+'&interviewId=iv-d');await page.getByText('対象となる有効な面談がありません').waitFor();
 
   // B：メール未登録でも主ボタンは面談設定。メール登録は補助
-  await page.goto(BASE+'/hr/applicants.html');await row(B).waitFor();await row(B).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await row(B).waitFor();await row(B).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').waitFor();
   assert.ok((await page.locator('#hr-work-primary').innerText()).includes('面談を設定する'));
   assert.ok((await page.locator('#hr-work-secondary-action').innerText()).includes('メールアドレスを登録する'));
   assert.equal(await page.locator('.hr-work-modal a[href*="interviews.html"]').count(),0,'面談が無い人に開始は出さない');
@@ -193,7 +193,7 @@ try{
   assert.ok((await page.locator('#hr-work-primary').innerText()).includes('面談・評価を開く'));
   assert.equal(state.writes.filter(w=>w.path==='/api/hr/applicants/lms-trial').length,0,'非表示の体験案内に送信しない');
   // 体験案内は評価待ちの人だけ。面談前の人には出さない
-  await page.goto(BASE+'/hr/applicants.html');await row(A).waitFor();await row(A).locator('.hr-list-cta').click();await page.locator('#hr-work-links').waitFor();await page.waitForTimeout(400);
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await row(A).waitFor();await row(A).locator('.hr-list-cta').click();await page.locator('#hr-work-links').waitFor();await page.waitForTimeout(400);
   assert.equal(await page.locator('#hr-work-link-lms').count(),0);
   // G・H：Officeへの引継ぎの記録（誰が・いつ）。記録に無いものは「記録なし」
   await page.goto(BASE+'/hr/applicants.html?category=executive_employee');await row(G).waitFor();await row(G).locator('.hr-nm').click();await openHrSection(page,'activity');await page.locator('#hr-handoff-history').waitFor();
@@ -207,17 +207,17 @@ try{
   assert.match(unknown,/引継ぎ状況\s*引継ぎ済み/);assert.match(unknown,/引継ぎ日時\s*記録なし/);assert.match(unknown,/引継ぎ担当者\s*記録なし/);assert.ok(!unknown.includes('架空 人事'),'別の人の記録を出さない');
   assert.equal(await page.locator('#rows').count(),1);assert.ok(!(await page.locator('#thead').innerText()).includes('引継ぎ'),'一覧には出さない');
   // D・E：取消／記録なし → 開始を出さない
-  for(const id of [D,E]){await page.goto(BASE+'/hr/applicants.html');await row(id).waitFor();await row(id).locator('.hr-list-cta').click();await page.locator('.hr-work-modal .hr-work-task').waitFor();
+  for(const id of [D,E]){await page.goto(BASE+'/hr/applicants.html?scope=all');await row(id).waitFor();await row(id).locator('.hr-list-cta').click();await page.locator('.hr-work-modal .hr-work-task').waitFor();
    assert.ok(!(await page.locator('.hr-work-modal').innerText()).includes('面談を開始する'),id+' に開始を出さない');assert.equal(await page.locator('.hr-work-modal a[href*="interviews.html"]').count(),0);}
 
   // F：最終面談も、その人のその面談IDで開始。種類を区別し、案内メールは補助操作として残る
-  await page.goto(BASE+'/hr/applicants.html');await row(F).waitFor();assert.ok((await row(F).locator('.hr-list-cta').innerText()).includes('面談を確認'));
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await row(F).waitFor();assert.ok((await row(F).locator('.hr-list-cta').innerText()).includes('面談を確認'));
   await row(F).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').waitFor();
   assert.equal(await page.locator('#hr-work-primary').getAttribute('onclick'),"showApplicantInfo('interviews')");
   assert.match(await page.locator('.hr-work-task').innerText(),/実施状況を確認/);
   assert.ok((await page.locator('.hr-work-secondary').innerText()).includes('最終面談の案内を作る'),'最終面談の案内メールの入口を残す');
   // プロフィール：一覧から。Wantedly は埋め込まず別タブ
-  await page.goto(BASE+'/hr/applicants.html');await row(A).waitFor();
+  await page.goto(BASE+'/hr/applicants.html?scope=all');await row(A).waitFor();
   await row(A).locator('[data-profile]').click();await page.locator('#hr-profile-open').waitFor();
   assert.equal(await page.locator('#hr-profile-modal').getAttribute('data-applicant'),A);
   assert.equal(await page.locator('#hr-profile-open').getAttribute('href'),'https://www.wantedly.com/id/applicant_a');
@@ -253,8 +253,11 @@ try{
   await page.locator('#a-url').fill('javascript:alert(1)');await page.getByRole('button',{name:'追加する',exact:true}).click();
   assert.match(await page.locator('#a-msg').innerText(),/https:\/\//);assert.equal(state.created,null,'不正なURLでは登録しない');
   await page.locator('#a-url').fill('https://www.wantedly.com/id/new_person');
+  await page.getByText('応募LP・流入元（任意）').click();
+  await page.locator('#a-landing-page').fill('https://example.jp/jobs?utm_source=search');
   if(width===1440)await shot(page,'hr-register-1440.png');
   await page.getByRole('button',{name:'追加する',exact:true}).click();await page.locator('.hr-work-modal #hr-work-primary').waitFor();
+  assert.equal(state.created.landingPage,'https://example.jp/jobs?utm_source=search');
   assert.equal(state.created.jobTitle,'エンジニア');assert.equal(state.created.email,undefined,'メール空欄で登録できる');assert.equal(state.created.profileUrl,'https://www.wantedly.com/id/new_person');
   assert.ok((await page.locator('.hr-work-heading h2').innerText()).includes('新規 登録'));assert.ok((await page.locator('#hr-work-primary').innerText()).includes('面談を設定する'),'登録後は面談設定が前面');
   // その他の職種も入力できる（既存の自由入力を失わない）

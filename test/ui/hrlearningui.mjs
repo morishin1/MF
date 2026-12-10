@@ -35,7 +35,7 @@ try{for(const width of [1440,390]){
  await page.screenshot({path:shotPath('learning-'+width+'.png')});
  await page.keyboard.press('Escape');assert.equal(await page.locator('#learning-dialog').evaluate(d=>d.open),false);
  await page.getByRole('button',{name:item.name,exact:true}).click();await page.locator('#learning-dialog[open]').waitFor();assert.equal(await page.locator('#learning-dialog').evaluate(d=>d.scrollTop),0,'reopened details start at the learning overview');await page.keyboard.press('Escape');
- await page.goto(BASE+'/hr/applicants.html');const icon=page.locator('[data-learning-id="'+A+'"]').first();await icon.waitFor();
+ await page.goto(BASE+'/hr/applicants.html?scope=all');const icon=page.locator('[data-learning-id="'+A+'"]').first();await icon.waitFor();
  for(const checkWidth of width===1440?[1440,1280,1101,1024,768]:[390,320]){
   await page.setViewportSize({width:checkWidth,height:900});
   const geometry=await page.locator('.hr-doc-actions').first().evaluate(group=>{const bs=[...group.querySelectorAll('button')].map(b=>b.getBoundingClientRect()),cell=group.closest('td').getBoundingClientRect();return {count:bs.length,sameTop:Math.max(...bs.map(b=>b.top))-Math.min(...bs.map(b=>b.top)),sameWidth:Math.max(...bs.map(b=>b.width))-Math.min(...bs.map(b=>b.width)),sameHeight:Math.max(...bs.map(b=>b.height))-Math.min(...bs.map(b=>b.height)),inside:bs.every(b=>b.left>=cell.left&&b.right<=cell.right+1),pageOverflow:document.documentElement.scrollWidth>innerWidth+1};});
