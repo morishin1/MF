@@ -204,6 +204,7 @@ console.log("\n=== 応募者一覧・対応モーダル・詳細：判断とは�
   await page.locator('.hr-detail-close').click();
 
   // 「終了」は区分タブのボタンではなく、表示範囲のプルダウン（#category-scope）の「終了した人」
+  await page.locator("#filter-toggle").click();
   await page.selectOption("#category-scope", "closed");
   await page.waitForTimeout(300);
   const r1 = page.locator('#rows tr[data-applicant="a1"]');

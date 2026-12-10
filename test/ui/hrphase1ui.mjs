@@ -141,8 +141,9 @@ console.log("\n=== 一覧：採用区分タブ・表示範囲（すべて／終�
     `表示範囲と件数（いま ${scope.join(" | ")}）`);
   let rows = await page.locator("#rows").innerText();
   // 既定は「すべての採用区分」。業務委託も含めて選考中の人を出す（区分で分けるのは区分タブ）。終了は混ざらない
-  check(await page.locator("#category-scope").inputValue() === "unassigned" && rows.includes("正社員 一郎") && !rows.includes("委託 二郎")
+  check(await page.locator("#category-scope").inputValue() === "active" && rows.includes("正社員 一郎") && rows.includes("委託 二郎")
     && !rows.includes("見送り 三郎") && !rows.includes("辞退 四郎"), "既定はすべての採用区分（終了は混ざらない）");
+  await page.locator("#filter-toggle").click();
   await page.selectOption("#category-scope", "unassigned");
   await page.waitForTimeout(300);
   rows = await page.locator("#rows").innerText();

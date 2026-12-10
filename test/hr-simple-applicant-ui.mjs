@@ -21,8 +21,8 @@ assert.deepEqual([...rows].map(x=>x.text),['アップロード済み','未アッ
 assert.ok(rows.every(x=>['uploaded','not-uploaded'].includes(x.state)),'一覧は二値だけ');
 assert.equal(M.documents({...a,docs:null}).every(x=>x.state==='not-uploaded'),true);
 
-assert.match(html,/<th>社内メモ<\/th><th>NEXT<\/th><th>担当者<\/th>/,'メモの右隣にNEXTを一つ表示');
-assert.match(html,/standard:\s*\[[^\]]*"書類",\s*"社内メモ",\s*"NEXT",\s*"担当者"\]/);
+assert.match(html,/class="hr-row-more"/,'終了操作は行末のメニューにまとめる');
+assert.match(html,/standard:\s*\[[^\]]*"書類",\s*"社内メモ",\s*"次の対応",\s*"担当者",\s*""\]/);
 assert.match(html,/hr-next-phase-trigger/,'対応段階の変更は明示モーダルで確認する');
 assert.match(html,/onclick="runListNext\('/,'主ボタンは本人ごとのNEXTへ接続する');
 assert.doesNotMatch(html,/onpointer(?:move|enter|over)=/,'ホバーで詳細を開かない');

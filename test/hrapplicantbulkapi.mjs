@@ -131,6 +131,19 @@ function setup() {
 
 console.log("\n=== ステータス変更（setStatus） ===\n");
 
+await ok("本人承諾を手入力できず、承諾者を含む一括操作では全員を保護する", async () => {
+  setup();
+  const ids=["a1","a2"];
+  for(const status of ["accepted","done","offer_sent","ceo_decision_pending"]){
+    assert.equal((await call({ids,action:"setStatus",status})).statusCode,status==="ceo_decision_pending"?403:409);
+  }
+  db.rows.gw_hr_applicants[1].status="accepted";
+  assert.equal((await call({ids,action:"delete"})).statusCode,409);
+  assert.equal((await call({ids,action:"setStatus",status:"passed"})).statusCode,409);
+  assert.equal(db.rows.gw_hr_applicants[0].status,"todo");
+  assert.equal(db.rows.gw_hr_applicants.length,3);
+});
+
 await ok("選んだ全員のstatusが変わる", async () => {
   setup();
   const r = await call({ ids: ["a1", "a2"], action: "setStatus", status: "passed" });

@@ -18,6 +18,12 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
 .o-grid{display:grid;grid-template-columns:minmax(230px,350px) minmax(320px,1fr);gap:18px;margin-top:18px}
 .o-card{border:1px solid #d8e0ea;border-radius:12px;background:white;padding:18px;min-width:0}
 .o-card h2{font-size:17px;margin:0 0 8px}
+.o-tabs{display:flex;gap:14px;border-bottom:1px solid #dfe6ee;margin:0 0 12px}
+.o-tabs button{background:none;border:0;border-bottom:3px solid transparent;font:inherit;font-size:13px;font-weight:600;padding:9px 3px;color:#53647a;cursor:pointer}
+.o-tabs [aria-pressed=true]{color:#175da1;border-color:#2678c9}
+.o-person .o-agreed{display:inline-block;font-size:11px;font-weight:600;color:#126548;background:#e3f5ed;border-radius:5px;margin-left:8px;padding:2px 5px}
+#office-hiring-next{font-size:13px;color:#126548;margin-bottom:10px}
+#office-hiring-next a{display:inline-block;color:#175da1;font-weight:600}
 .o-list{display:grid;gap:6px;max-height:650px;overflow:auto;margin-top:12px}
 .o-person{border:1px solid #e0e6eb;border-radius:8px;background:white;text-align:left;padding:11px 12px;cursor:pointer;width:100%}
 .o-person[aria-selected=true]{border-color:#2875bf;background:#ecf4fc}
@@ -66,12 +72,17 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
     <section class="o-card" aria-label="内定者一覧">
       <h2>対象者を選択</h2>
       <p class="o-note">HRで採用決定した人が表示されます。</p>
+      <div class="o-tabs" role="group" aria-label="対象者の絞り込み">
+        <button type="button" id="office-all" aria-pressed="true">すべて</button>
+        <button type="button" id="office-agreed" aria-pressed="false">入社準備</button>
+      </div>
       <input id="office-hiring-search" type="search" placeholder="氏名で探す" aria-label="対象者を検索" style="width:100%">
       <div id="office-hiring-list" class="o-list" aria-live="polite">読み込み中…</div>
     </section>
     <section class="o-card" aria-label="契約書類の管理">
       <h2 id="office-hiring-person">対象者を選択してください</h2>
       <p id="office-hiring-category" class="o-note"></p>
+      <div id="office-hiring-next"></div>
       <p id="office-hiring-count" class="o-count"></p>
       <div id="office-hiring-docs" class="o-docs"></div>
       <div id="office-hiring-upload" class="o-upload" aria-live="polite"></div>
@@ -93,20 +104,29 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
   if(!auth.me?.access?.officeHr){el('office-hiring-alert').textContent='Office人事労務の権限が必要です。';return;}
   el('join-leave-checklist').hidden=false;
   const labels={terms:'労働条件通知書',employment_contract:'雇用契約書',contractor_contract:'業務委託契約書'};
-  let people=[],selected=null,activeKind=null,canManage=false,seq=0;
+  let people=[],selected=null,activeKind=null,canManage=false,seq=0,agreedOnly=false;
   const requested=new URLSearchParams(location.search).get('applicantId');
   // 表示対象・主書類はサーバで決定し、UI側で推測しない。
   const kinds=a=>Array.isArray(a?.availableKinds)?a.availableKinds:[];
   const mainKind=a=>a?.primaryKind||null;
   const uploaded=(a,kind)=>a?.uploadedKinds?.[kind]===true;
+  const preparing=a=>Boolean(a.agreementSource&&!a.workflow?.completed);
+  const normalized=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
   function renderList(){
-    const q=el('office-hiring-search').value.trim().toLowerCase();
-    const items=people.filter(a=>!q||a.name.toLowerCase().includes(q));
+    const q=normalized(el('office-hiring-search').value);
+    const items=people.filter(a=>(!agreedOnly||preparing(a))&&normalized(a.name).includes(q));
+    el('office-all').textContent='すべて '+people.length;
+    el('office-agreed').textContent='入社準備 '+people.filter(preparing).length;
+    el('office-all').setAttribute('aria-pressed',String(!agreedOnly));
+    el('office-agreed').setAttribute('aria-pressed',String(agreedOnly));
+    if(selected&&!items.some(a=>a.id===selected)){
+      selected=null;activeKind=null;renderDetail();
+    }
     el('office-hiring-list').innerHTML=items.map(a=>{
       const key=mainKind(a);
       const state=!key?'採用区分を確認':(uploaded(a,key)?'契約書：アップロード済み':'契約書：未アップロード');
       return '<button type="button" class="o-person" data-candidate="'+esc(a.id)+'" aria-selected="'+(selected===a.id)+'">'
-        +'<b>'+esc(a.name)+'</b><span>'+esc(a.plannedCategory)+' ／ '+state+'</span></button>';
+        +'<b>'+esc(a.name)+(preparing(a)?'<span class="o-agreed">本人承諾済み</span>':'')+'</b><span>'+esc(a.plannedCategory)+' ／ '+state+'</span></button>';
     }).join('')||'<p class="o-note">対象者がいません。</p>';
   }
   function replaceUpload(){
@@ -117,6 +137,19 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
     const a=people.find(x=>x.id===selected),docs=el('office-hiring-docs');
     el('office-hiring-person').textContent=a?a.name:'対象者を選択してください';
     el('office-hiring-category').textContent=a?'採用予定区分：'+a.plannedCategory:'';
+    const next=el('office-hiring-next');
+    next.replaceChildren();
+    if(a&&preparing(a)){
+      next.textContent='本人承諾済み　';
+      const pdf=a.agreementSource==='pdf';
+      if(pdf||mainKind(a)==='employment_contract'){
+        const link=document.createElement('a');
+        link.href=(pdf?'/hr/pdf-flow.html?applicantId=':'/office/onboarding-checklist.html?applicantId=')
+          +encodeURIComponent(a.id)+(pdf?'&scope=office':'');
+        link.textContent=pdf?'労働条件の手続きを確認 →':'入社チェックリストを開く →';
+        next.append(link);
+      }
+    }
     const upload=replaceUpload();
     if(!a){el('office-hiring-count').textContent='';docs.innerHTML='';upload.textContent='';return;}
     const targets=kinds(a),primary=mainKind(a),completed=a.workflow?.completed===true;
@@ -152,9 +185,11 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
       if(result.ready!==true)throw Error('書類の状態を取得できません。');
       people=result.candidates||[];
       canManage=result.canManageDocuments===true;
-      if(!selected&&requested&&people.some(a=>a.id===requested))selected=requested;
-      if(selected&&!people.some(a=>a.id===selected))selected=null;
-      if(!selected)selected=people[0]?.id||null;
+      if(n===1)selected=requested||people[0]?.id||null;
+      if(selected&&!people.some(a=>a.id===selected)){
+        selected=null;activeKind=null;
+        el('office-hiring-alert').textContent='指定された方は対象一覧にいません。氏名と手続き状況を確認してください。';
+      }
       renderList();renderDetail();
     }catch(e){
       if(n!==seq)return;
@@ -165,8 +200,11 @@ body{background:#f6f7f9;color:#1b2440;font-family:system-ui,sans-serif}
   }
   el('office-hiring-list').addEventListener('click',e=>{
     const btn=e.target.closest('[data-candidate]');if(!btn)return;
+    el('office-hiring-alert').textContent='';
     selected=btn.dataset.candidate;activeKind=null;renderList();renderDetail();
   });
+  el('office-all').onclick=()=>{agreedOnly=false;renderList();};
+  el('office-agreed').onclick=()=>{agreedOnly=true;renderList();};
   el('office-hiring-search').addEventListener('input',renderList);
   el('office-hiring-docs').addEventListener('click',e=>{
     const btn=e.target.closest('[data-kind]');if(!btn||!selected)return;

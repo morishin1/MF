@@ -1,4 +1,4 @@
-import { assertLegacyPdfFlowAbsent, readPdfFlowSummaries } from "../../../lib/hr-pdf-flow-guard.js";
+import { officeAgreementSource, assertLegacyPdfFlowAbsent, readPdfFlowSummaries } from "../../../lib/hr-pdf-flow-guard.js";
 // GET   /api/hr/applicants/detail?id=…  … 応募者1人ぶん（面談・タイムライン・合格通知つき）
 // PATCH /api/hr/applicants/detail { id, ... } … 応募者本体を更新
 // PATCH /api/hr/applicants/detail { id, action: "leadNextAction", nextAction, note? }
@@ -179,7 +179,7 @@ async function one(req, res, sb, ctx, salary) {
   const progressMoves = isMugendojo(a)?null:progressOptions(a,{offers:offers||[],canDecide:canDecideHire(ctx),ready:progressEvents.ready&&!timelineError&&!offersError&&pdfFlow.ready,pdfFlow:pdfFlow.byApplicant.get(a.id)||null});
   return json(res, 200, {
     // 警告（起きてはいけない状態。一覧と同じ lib/hr.js applicantAlerts）
-    applicant: { ...shaped, ...progress, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(shaped) },
+    applicant: { ...shaped, ...progress, agreementSource:officeAgreementSource(a,pdfFlow,current), pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(shaped) },
     progressMoves,
     stepMoves: moves && {
       current: moves.current, locked: moves.locked,
@@ -459,7 +459,7 @@ async function setStatus(res, sb, ctx, user, body) {
   const { data: before } = await sb.from("gw_hr_applicants").select(FIELDS)
     .eq("id", body.id).eq("tenant_id", ctx.tenantId).maybeSingle();
   if (!before) return json(res, 404, { error: "not_found" });
-  if (complete && (before.employee_id || ["accepted", "done"].includes(before.status) || ["accepted", "done"].includes(to))) {
+  if (before.employee_id || ["accepted", "done"].includes(before.status) || ["accepted", "done"].includes(to)) {
     return json(res, 409, { error: "completion_blocked", hint: "承諾・完了・社員登録済みの変更は専用の手続きから行ってください" });
   }
   if (complete && (before.status !== body.expectedStatus || (before.decision_due_on ?? null) !== body.expectedDecisionDueOn)) {

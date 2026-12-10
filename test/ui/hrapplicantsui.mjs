@@ -130,9 +130,9 @@ console.log("\n=== 採用担当：応募者一覧・追加・詳細 ===");
   check(!(await page.locator("#hr-detail-box").count()), "閉じると対応モーダルは消える");
 
   console.log("— 行クリックで対応モーダル → 「応募者情報」から詳細を開く —");
-  await page.locator(".hr-table tr.click [data-current-state]").first().click();
+  await page.locator(".hr-table tr.click .hr-list-cta").first().click();
   await page.waitForTimeout(500);
-  check(await work.isVisible(), "行を押すと対応モーダルが開く");
+  check(await work.isVisible(), "次の対応を押すと対応モーダルが開く");
   check((await work.locator(".hr-work-state").innerText()).includes("現在の状態") && (await work.locator(".hr-work-task").innerText()).includes("次にすること"),
     "対応モーダルに「現在の状態」と「次にすること」が出る");
   check(await work.locator("#hr-work-primary").count() <= 1, "対応モーダルの主ボタンは1つだけ");
@@ -142,8 +142,8 @@ console.log("\n=== 採用担当：応募者一覧・追加・詳細 ===");
   check(await page.locator(".hr-progress-detail summary").isVisible(), "詳細には現在の進捗が出る");
   check((await page.locator(".hr-detail").innerText()).includes("田中 一郎"), "本人の名前が出る");
   // 詳細タブは4つ（メールと履歴は「連絡・履歴」に統合）
-  const detailTabs = (await page.locator('.hr-applicant-section > summary .hr-section-title').evaluateAll((xs) => xs.map((x) => x.textContent.replace(/person|forum|history|folder_open/g,'').trim())));
-  check(detailTabs.join("|") === "応募者情報|書類・内定通知|面談・評価|連絡・履歴", `詳細タブを4つに整理（${detailTabs.join("|")}）`);
+  const detailTabs = (await page.locator('.hr-applicant-section > summary .hr-section-title').evaluateAll((xs) => xs.map((x) => x.textContent.replace(/person|forum|history|folder_open|date_range|school|business_center/g,'').trim())));
+  check(detailTabs.join("|") === "応募者情報|面談・評価|2週間トライアル|無限道場・学習進捗|内定通知・契約書類|OFFICE・入社準備|連絡・対応履歴", `詳細を7項目に整理（${detailTabs.join("|")}）`);
   // 選考タイムラインは「連絡・履歴」タブの中（選考・操作の履歴）
   await openHrSection(page,'activity');
   await page.waitForTimeout(300);

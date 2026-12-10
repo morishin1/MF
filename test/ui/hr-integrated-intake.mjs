@@ -43,15 +43,15 @@ try{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(7000);
  await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant]').waitFor();
- assert.deepEqual(await page.locator('#thead th').allTextContents(),['','登録日時','応募者・職種','プロフィール','現在の状態','書類','社内メモ','NEXT','担当者']);
- assert.match(await page.locator('#rows td').nth(1).textContent(),/2026\/11\/14 10:23/);
- const newBox=await page.locator('#hr-new-filter').boundingBox(),allBox=await page.locator('[data-stage="all"]').boundingBox();assert.ok(newBox.y+newBox.height<=allBox.y+1||newBox.x<allBox.x,'new filter precedes all');// 狭い画面では折り返して上の行に来る
+ assert.deepEqual(await page.locator('#thead th').allTextContents(),['','応募日','応募者・職種','対応段階','面談・期限','書類','社内メモ','次の対応','担当者','']);
+ assert.match(await page.locator('#rows td').nth(1).textContent(),/^2026\/11\/14$/);
+ const newBox=await page.locator('#hr-new-filter').boundingBox(),allBox=await page.locator('[data-stage="all"]').boundingBox();assert.ok(newBox.y>=allBox.y+allBox.height,'stage tabs above search');// 狭い画面では折り返して上の行に来る
  await page.locator('#rows [data-doc-kind="resume"]').click();await page.locator('#pdf-preview-root iframe').waitFor();assert.equal(await page.locator('#hr-detail-box').count(),0);await page.locator('#pdf-preview-root').getByRole('button',{name:'閉じる',exact:true}).click();
- await page.locator('#rows [data-applicant] .hr-nm').click();await page.locator('.hr-detail #hr-detail-tab').waitFor();assert.equal(await page.locator('.hr-applicant-section > summary').count(),4);await page.locator('.hr-detail-close').click();await page.locator('#rows [data-current-state]').click();await page.locator('.hr-work-modal').waitFor();// 行の中央は入力欄（社内メモ等）に当たることがあるので、氏名を押すassert.equal(await page.locator('.hr-detail-tabs').count(),0);await page.screenshot({path:shotPath('hr-task-'+width+'.png'),fullPage:true});
+ await page.locator('#rows [data-applicant] .hr-nm').click();await page.locator('.hr-detail #hr-detail-tab').waitFor();assert.equal(await page.locator('.hr-applicant-section > summary').count(),7);await page.locator('.hr-detail-close').click();await page.locator('#rows .hr-list-cta').click();await page.locator('.hr-work-modal').waitFor();// 行の中央は入力欄（社内メモ等）に当たることがあるので、氏名を押すassert.equal(await page.locator('.hr-detail-tabs').count(),0);await page.screenshot({path:shotPath('hr-task-'+width+'.png'),fullPage:true});
  await page.locator('#hr-work-status').click();await page.locator('#mv-to').waitFor();await page.getByRole('button',{name:'やめる',exact:true}).click();
  await page.getByRole('button',{name:'応募者情報',exact:true}).click();await openHrSection(page,'overview');
  assert.ok(writes.some(w=>w.path==='/api/hr/applicant-state'&&w.body.action==='read'));
- assert.equal(await page.locator('.hr-applicant-section > summary').count(),4);
+ assert.equal(await page.locator('.hr-applicant-section > summary').count(),7);
  assert.equal(await page.locator('#hr-detail-next').count(),0);
  await openHrSection(page,'docs');assert.equal(await page.locator('#hr-docs-app > .hr-file-row').count(),2);
  assert.equal(await page.locator('#hr-docs-optional').getAttribute('open'),null);
@@ -64,7 +64,7 @@ try{
  await page.locator('#reason').fill('原文と職種を確認しました');await page.locator('#correct').click();await page.locator('#detail[open]').waitFor({state:'hidden'});
  assert.ok(writes.some(w=>w.path==='/api/hr/intake'&&w.body.action==='correct'&&w.body.fields.name===person.name));
  await page.goto(BASE+'/hr/trials.html');await page.waitForURL('**/hr/applicants.html');
- person.offerType='trial_2weeks';await page.goto(BASE+'/hr/applicants.html?category=trial_2weeks');await page.locator('#rows .hr-nm').click();await openHrSection(page,'interviews');
+ person.offerType='trial_2weeks';await page.goto(BASE+'/hr/applicants.html?category=trial_2weeks');await page.locator('#rows .hr-nm').click();await openHrSection(page,'trial');
  await page.getByRole('button',{name:'相性を評価する',exact:true}).click();await page.locator('input[name=tf-communication]').check();assert.ok(await page.locator('input[name=tf-communication]').isChecked());
  assert.equal(await page.locator('#action-root input[type=radio]').count(),6,'5項目＋総合評価。採否は独立');
  await page.locator('#action-root').getByRole('button',{name:'閉じる',exact:true}).click();

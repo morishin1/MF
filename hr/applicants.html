@@ -583,44 +583,55 @@
 <link rel="stylesheet" href="../css/hr-applicant-compact.css?v=20261126live2">
 <link rel="stylesheet" href="../css/my-documents.css?v=20261114member3">
 <link rel="stylesheet" href="../css/hr-applicant-overview.css?v=20261116overview1">
-<link rel="stylesheet" href="../css/hr-design.css?v=20261117learning1"><link rel="stylesheet" href="../css/hr-applicant-icons.css?v=20261117icons1"></head>
+<link rel="stylesheet" href="../css/hr-design.css?v=20261117learning1"><link rel="stylesheet" href="../css/hr-applicant-icons.css?v=20261117icons1">
+<link rel="stylesheet" href="../css/hr-applicant-queue.css?v=20261210">
+</head>
 <body>
 
 <div class="wrap">
-  <h1 class="hr-title">応募者管理</h1>
-  <p class="hr-sub">応募内容・面談・採用判断・内定通知を確認します。契約書の保管はOfficeで行います。</p>
-
-  <nav class="hr-subnav" aria-label="応募者管理"><a aria-current="page" href="/hr/applicants.html">応募者一覧</a><a href="/hr/intake.html">応募受付 <span id="intake-count"></span></a></nav>
-  <div class="hr-catbar">
-    <div class="hr-cat-tabs" id="cat-tabs" role="tablist" aria-label="採用区分"></div>
-    <span id="category-tools"></span><span id="lead-tools"></span>
-  </div>
-  <section class="card hr-list-card" aria-label="応募者一覧と絞り込み"><h2>応募者一覧 <span class="hr-list-total" id="hr-list-total">—</span></h2>
-  <!-- 1行目：絞り込み・並び順・通知履歴／2行目：新着と選考の流れ（縦に間延びさせない） -->
+  <header class="hr-list-head">
+    <h1 class="hr-title">応募者管理 <span class="hr-list-total" id="hr-list-total">—</span></h1>
+    <nav class="hr-subnav" aria-label="応募者管理">
+      <a href="/hr/intake.html">応募受付 <span id="intake-count"></span></a>
+      <a href="/hr/inbox.html" class="slack-history-entry"><img src="../img/slack-mark.svg" width="15" height="15" alt="">Slack通知履歴</a>
+    </nav>
+  </header>
+  <section class="card hr-list-card" aria-label="応募者一覧と絞り込み">
+  <div class="hr-stage-tabs" id="stage-tabs" aria-label="応募から合意までの流れ"></div>
   <div class="hr-toolbar">
-    <input type="text" id="q" placeholder="氏名・職種で絞り込む" oninput="render();saveView()">
-    <select id="list-scope" aria-label="対応内容で絞り込む" onchange="setScope(this.value)"></select>
+    <label class="hr-find"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="text" id="q" placeholder="氏名・職種・担当者で検索" aria-label="氏名・職種・担当者で検索" oninput="render();saveView()">
+    </label>
+    <button class="hr-filter-toggle" id="filter-toggle" type="button" aria-controls="list-filters" aria-expanded="false" onclick="toggleFilters()">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 18h18"/><circle cx="8" cy="6" r="3" fill="white"/><circle cx="16" cy="18" r="3" fill="white"/></svg>絞り込み</button>
+    <button class="hr-new-filter" id="hr-new-filter" type="button" aria-pressed="false" onclick="toggleNewOnly()">新着 <b id="hr-new-count">0</b></button>
+    <span id="list-summary" role="status" aria-live="polite">読み込み中…</span>
+    <button id="clear-filters" type="button" onclick="resetListFilters()" hidden>絞り込みを解除</button>
     <select id="list-sort" aria-label="表示順" onchange="render();saveView()"><option value="new">新着順</option><option value="priority">対応優先順</option></select>
-    <a href="/hr/inbox.html" class="slack-history-entry"><img src="../img/slack-mark.svg" width="20" height="20" alt="">Slack通知履歴</a>
-    <div class="hr-toolbar-flow"><button class="hr-new-filter" id="hr-new-filter" type="button" aria-pressed="false" onclick="toggleNewOnly()">新着 <b id="hr-new-count">0</b></button><div class="hr-stage-tabs" id="stage-tabs" aria-label="応募から合意までの流れ"></div></div>
+    <label class="hr-select-all-cards"><input type="checkbox" id="chk-all-cards" onchange="toggleSelectAll(this.checked)">表示中をすべて選択</label>
   </div>
-  <div id="source-summary" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px;"></div>
-
-  <div class="hr-list-summary"><span id="list-summary" role="status" aria-live="polite">応募者を読み込んでいます…</span><label class="hr-select-all-cards"><input type="checkbox" id="chk-all-cards" onchange="toggleSelectAll(this.checked)">表示中をすべて選択</label><span class="hr-doc-legend">書類：緑＝アップロード済み ／ グレー＝未アップロード</span><button type="button" onclick="resetListFilters()">絞り込みを解除</button></div>
+  <div id="list-filters" hidden>
+    <div class="hr-catbar">
+      <span id="category-tools"></span>
+      <select id="list-scope" aria-label="対応内容で絞り込む" onchange="setScope(this.value)"></select>
+      <span id="lead-tools"></span>
+    </div>
+    <div class="hr-cat-tabs" id="cat-tabs" role="tablist" aria-label="採用区分"></div>
+    <div id="source-summary"></div>
+  </div>
   <div id="bulkbar"></div>
   <div id="note-save-summary" role="status" aria-live="polite"></div>
 
   <div class="hr-list-shell">
     <table class="hr-table" data-list-kind="standard" aria-label="応募者一覧">
-      <thead id="thead"><tr>
-        <th class="hr-check-col"><input type="checkbox" id="chk-all" aria-label="表示中の応募者をすべて選択" onchange="toggleSelectAll(this.checked)"></th>
-        <th>登録日時</th><th>応募者・職種</th><th>プロフィール</th><th>現在の状態</th><th>書類</th><th>社内メモ</th><th>NEXT</th><th>担当者</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="9" class="empty">読み込み中…</td></tr></tbody>
+      <thead id="thead"></thead>
+      <tbody id="rows"><tr><td colspan="10" class="empty">読み込み中…</td></tr></tbody>
     </table>
   </div>
 </section>
 </div>
 
+<div id="hr-row-menu" popover="auto" role="group"></div>
 <div id="modal-root"></div>
 <div id="action-root"></div>
 <div id="hr-modal-root"></div>
@@ -632,11 +643,11 @@
 <script src="../js/hr-layout.js?v=20261117learning1"></script>
 <script src="../js/hr-nav-analytics.js?v=20261114portal2"></script>
 <script src="../js/hr-materials-nav.js?v=20261114portal2"></script>
-<script src="../js/hr-learning-client.js?v=20261117learning1"></script>
+<script src="../js/hr-learning-client.js?v=20261210"></script>
 <script src="../js/hr-nav-v2.js?v=20261117learning1"></script>
 <script src="../js/jst.js?v=20261114portal2"></script>
 <script src="../js/hr-lms-trial.js?v=20261114consent1"></script>
-<script src="../js/hr-applicant-list.js?v=20261115next9"></script>
+<script src="../js/hr-applicant-list.js?v=20261210"></script>
 <script src="../js/hr-applicant-compact.js?v=20261126live2"></script>
 <script src="../js/hr-hiring-overview.js?v=20261116overview1"></script>
 <script src="../js/hr-modal-ui.js?v=20261114portal2"></script>
@@ -652,6 +663,17 @@
     {key:'trial',label:'トライアル'}, {key:'terms',label:'条件通知書'},
     {key:'agreement',label:'合意'}, {key:'office',label:'OFFICE'},
   ];
+  // 一覧は6段階に集約。通知・契約の細かい記録は詳細に残す。
+  const LIST_STAGES = [
+    {key:'screening', label:'事前選考'}, {key:'interview', label:'面談'},
+    {key:'final', label:'代表面談'}, {key:'trial', label:'トライアル'},
+    {key:'offer', label:'内定・合意'}, {key:'office', label:'OFFICE'}
+  ];
+  function toggleFilters() {
+    const panel=el('list-filters');
+    panel.hidden=!panel.hidden;
+    el('filter-toggle').setAttribute('aria-expanded',String(!panel.hidden));
+  }
   // 無限道場リードの段階（lib/hr-lead-flow.js の MUGENDOJO_STAGES と同じ並び）
   const MD_STAGES = [
     { key: "applied", label: "新規リード" }, { key: "casual_interview", label: "カジュアル面談" },
@@ -662,7 +684,7 @@
   const CATEGORIES = HRApplicantList.categories;
   const CATEGORY_KEYS = ['active','unassigned','mugendojo','closed',...CATEGORIES.map(c=>c.key)];
   // 古い URL（?category=recruitment / rejected / all）も開けるように
-  const CATEGORY_ALIAS = { all: "unassigned", active: "unassigned", recruitment: "unassigned", rejected: "closed" };
+  const CATEGORY_ALIAS = { all: "active", recruitment: "active", rejected: "closed" };
   const isLead = (a) => a?.leadCategory === "mugendojo";
   const tabOf = (a) => a?.listTab || (["passed", "declined", "position_closed"].includes(a?.status) ? "closed" : isLead(a) ? "mugendojo" : "active");
   const talentCategoryOf = a => a.talentCategory || ((a.listTab==='contractor'||['contractor','spot'].includes(a.offerType)||/業務委託|フリーランス|副業|スポット/.test(a.employmentType||''))?'contractor':'recruitment');
@@ -672,7 +694,7 @@
     if(isClosedApplicant(a))return false;
     if(key==='mugendojo')return isLead(a);
     if(isLead(a))return false;
-    if(key==='active')return !HRApplicantList.categoryOf(a);
+    if(key==='active')return true;
     const category=HRApplicantList.categoryOf(a);
     return key==='unassigned'?!category:category===key;
   };
@@ -713,7 +735,7 @@
   const recruiterOptions = (selected) => `<option value="">未定</option>` + employees.map((e) =>
     `<option value="${esc(e.id)}" ${e.id === selected ? "selected" : ""}>${esc(e.display_name)}</option>`).join("");
   let stageFilter = "";
-  let categoryFilter = "unassigned";
+  let categoryFilter = "active";
   let scopeFilter = "all";
   let spotCount = null;
   let leadReady = true;      // db/118（リードの列）が入っているか。無ければ無限道場の欄を出さない
@@ -760,7 +782,7 @@
     // Explicit dashboard links override saved search/stage so the KPI opens exactly its population.
     const requestedScope = new URLSearchParams(location.search).get("scope");
     if (HRHiringOverview.scopes.some(x=>x.key===requestedScope)) {
-      scopeFilter=requestedScope; if(!cat)categoryFilter="unassigned"; stageFilter=""; newOnly=false; el("q").value=""; restoreScrollY=0;
+      scopeFilter=requestedScope; if(!cat)categoryFilter="active"; stageFilter=""; newOnly=false; el("q").value=""; restoreScrollY=0;
     }
     el("list-scope").innerHTML=HRHiringOverview.scopes.map(x=>`<option value="${x.key}">${x.label}</option>`).join("");
     el("list-scope").value=scopeFilter;
@@ -810,7 +832,7 @@
     }).join(''));
     const count=key=>applicants.filter(a=>inCategory(a,key)).length;
     const selected=CATEGORIES.find(c=>c.key===categoryFilter);
-    el('category-tools').innerHTML=`<label class="hr-category-scope">表示<select id="category-scope" aria-label="採用区分の表示範囲" onchange="selectCategoryScope(this.value)">${selected?`<option value="${esc(selected.key)}" selected disabled>${esc(selected.label)}</option>`:''}<optgroup label="採用応募"><option value="unassigned" ${categoryFilter==='unassigned'?'selected':''}>未分類（${count('unassigned')}）</option><option value="closed" ${categoryFilter==='closed'?'selected':''}>終了した人（${count('closed')}）</option></optgroup><optgroup label="専用の受付"><option value="mugendojo" ${categoryFilter==='mugendojo'?'selected':''}>無限道場の受付（${count('mugendojo')}）</option><option value="spot_register">スポット登録（${spotCount===null?'—':spotCount}）</option></optgroup></select></label>`;
+    el('category-tools').innerHTML=`<label class="hr-category-scope">表示<select id="category-scope" aria-label="採用区分の表示範囲" onchange="selectCategoryScope(this.value)">${selected?`<option value="${esc(selected.key)}" selected disabled>${esc(selected.label)}</option>`:''}<optgroup label="採用応募"><option value="active" ${categoryFilter==='active'?'selected':''}>全区分（${count('active')}）</option><option value="unassigned" ${categoryFilter==='unassigned'?'selected':''}>未分類（${count('unassigned')}）</option><option value="closed" ${categoryFilter==='closed'?'selected':''}>終了した人（${count('closed')}）</option></optgroup><optgroup label="専用の受付"><option value="mugendojo" ${categoryFilter==='mugendojo'?'selected':''}>無限道場の受付（${count('mugendojo')}）</option><option value="spot_register">スポット登録（${spotCount===null?'—':spotCount}）</option></optgroup></select></label>`;
     el('lead-tools').innerHTML=categoryFilter==='mugendojo'?`<button class="btn btn-secondary btn-sm" onclick="openLeadWatchers()"><span class="material-symbols-outlined icon-inline">notifications</span>通知先（運営担当）</button>${leadReady?'':'<span class="muted">受付の設定を確認してください</span>'}`:'';
   }
   function selectCategoryScope(key){if(key==='spot_register'){location.href='/hr/spot.html';return;}setCategory(key);}
@@ -845,7 +867,7 @@
     if (key === "status:done") return a.status === "done" || a.pdfFlow?.phase === "joined";
     if (key === "status:cancelled") return a.pdfFlow?.phase === "cancelled";
     if (key === "status:position_closed") return a.status === "position_closed";
-    return isLead(a) ? a.stage === key : HRApplicantList.pipeline(a).stage === key;
+    return isLead(a) ? a.stage === key : HRApplicantList.queueStage(a) === key;
   }
   function renderStageTabs() {
     const pool = catList();
@@ -854,13 +876,12 @@
       const n = count(key);
 
       return `<button class="${stageFilter === key ? "on" : ""}${n ? "" : " zero"}" data-stage="${esc(key || "all")}"
-        onclick="setStage('${esc(key)}')">${esc(label)}<span class="n">${n}</span></button>`;
+        aria-pressed="${stageFilter===key}" onclick="setStage('${esc(key)}')">${esc(label)}<span class="n">${n}</span></button>`;
     };
     const stages = categoryFilter === "closed"
       ? [{ key: "status:passed", label: "見送り・不採用" }, { key: "status:declined", label: "辞退" }, { key: "status:position_closed", label: "募集終了" }, {key:"status:done",label:"完了"}, {key:"status:cancelled",label:"案内取消"}]
-      : categoryFilter === "mugendojo" ? MD_STAGES : STAGES;
-    const arrows = !['closed', 'mugendojo'].includes(categoryFilter);
-    API.morph(el("stage-tabs"), tab("", "すべて") + stages.map((s, i) => `${arrows ? '<span class="hr-pipeline-arrow" aria-hidden="true">→</span>' : ''}${tab(s.key, s.label)}`).join(""));
+      : categoryFilter === "mugendojo" ? MD_STAGES : LIST_STAGES;
+    API.morph(el("stage-tabs"), tab("", "すべて") + stages.map(s=>tab(s.key,s.label)).join(""));
   }
   function setStage(key) { stageFilter = key; saveView(); renderStageTabs(); render(); }
   function toggleNewOnly() { newOnly = !newOnly; render(); saveView(); }
@@ -870,7 +891,7 @@
     if(!openId)history.replaceState({},'',listUrl());
   }
   function resetListFilters() {
-    categoryFilter='unassigned'; stageFilter=''; scopeFilter='all'; newOnly=false;
+    categoryFilter='active'; stageFilter=''; scopeFilter='all'; newOnly=false;
     el('q').value=''; el('list-scope').value='all'; selectedIds.clear();
     renderCategoryTabs(); renderStageTabs(); render(); saveView();
     if(!openId)history.replaceState({},'',listUrl());
@@ -894,7 +915,7 @@
     try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null"); } catch { v = null; }
     if (!v) return;
     // URL で区分を指定して開いたときは URL を優先。段階・検索は、同じ区分のときだけ戻す
-    // A fresh applicants URL always opens the unclassified queue. Explicit category URLs retain their own view.
+    // ダッシュボードからの区分指定は保存済みの絞り込みより優先する。
     if (v.version===3 && v.category === categoryFilter) {
       stageFilter = typeof v.stage === "string" ? v.stage : "";
       if(!['mugendojo','closed'].includes(categoryFilter)){
@@ -902,7 +923,8 @@
         if (stageFilter === "casual_interview") stageFilter = "interview";
         if (stageFilter === "applied") stageFilter = "screening";
         if (stageFilter === "joining_scheduled") stageFilter = "office";
-        if(!STAGES.some(s=>s.key===stageFilter))stageFilter='';
+        if (['terms','agreement'].includes(stageFilter)) stageFilter='offer';
+        if(!LIST_STAGES.some(s=>s.key===stageFilter))stageFilter='';
       }
       if (HRHiringOverview.scopes.some(x=>x.key===v.scope)) scopeFilter=v.scope;
       if (["new","priority"].includes(v.sort)) el("list-sort").value=v.sort;
@@ -952,8 +974,18 @@
   }
 
   // 書類列の各アイコンから、その種類の最新版を直接表示する。URLは表示時に権限を確認して取得する。
+  // 外部フォントの読み込み中でも書類を識別できるよう、一覧では線画を使う。
+  const listIconPaths={
+    account_box:'M3 3h18v18H3z M8.8 9a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0 M6 19c0-6 12-6 12 0',
+    description:'M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8 M8 16h6',
+    work_history:'M3 7h18v6 M3 7v13h9 M8 7V4h8v3 M3 12h10 M14 17.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M18 15.5v2l1.5 1',
+    assignment_ind:'M8 5H4v16h16V5h-4 M9 3h6v4H9z M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0 M7.5 18.5c0-4 9-4 9 0',
+    article:'M3 4h18v16H3z M7 8h10 M7 12h10 M7 16h6',
+    contract:'M17 7V3H4v18h6 M8 8h5 M8 12h3 M13 17l7-7 2 2-7 7-3 1z',
+  };
+  const listIcon=key=>`<svg data-icon="${key}" viewBox="0 0 24 24" aria-hidden="true"><path d="${listIconPaths[key]}"/></svg>`;
   function docsCell(a) {
-    return `<span class="hr-doc-actions" role="group" aria-label="書類と無限道場の参加状況"><span class="hr-docs">${HRApplicantList.documents(a).map(d => `<button type="button" class="hr-doc-state ${d.state}" title="${esc(d.label)}：${esc(d.text)}" aria-label="${esc(d.label)}：${esc(d.text)}" data-doc-kind="${esc(d.key)}" onclick="event.stopPropagation();openListDocument('${esc(a.id)}','${esc(d.key)}')"><span class="material-symbols-outlined">${d.icon}</span></button>`).join('')}</span><span class="hr-learning-divider" aria-hidden="true"></span>${HRLearning.icon(a.id)}</span>`;
+    return `<span class="hr-doc-actions" role="group" aria-label="書類と無限道場の参加状況"><span class="hr-docs">${HRApplicantList.documents(a).map(d => `<button type="button" class="hr-doc-state ${d.state}" title="${esc(d.label)}：${esc(d.text)}" aria-label="${esc(d.label)}：${esc(d.text)}" data-doc-kind="${esc(d.key)}" onclick="event.stopPropagation();openListDocument('${esc(a.id)}','${esc(d.key)}')">${listIcon(d.icon)}</button>`).join('')}</span><span class="hr-learning-divider" aria-hidden="true"></span>${HRLearning.icon(a.id)}</span>`;
   }
   document.addEventListener('hr-learning-updated',()=>render());
   // プロフィール：登録したURLと応募書類を、その応募者のものだけ中央モーダルで見せる。
@@ -961,7 +993,7 @@
     const has=Boolean(HRApplicantList.profileLink(a.profileUrl)), d=a.docs||{};
     const files=Boolean(d.resume||d.workHistory||d.skillSheet);
     const text=has?'プロフィールを見る':files?'応募書類を見る':'プロフィール未登録';
-    return `<button type="button" class="hr-profile-btn ${has?'has':files?'files':'none'}" data-profile="${esc(a.id)}" title="${esc(text)}" aria-label="${esc(a.name)}：${esc(text)}" onclick="event.stopPropagation();openProfilePreview('${esc(a.id)}')"><span class="material-symbols-outlined" aria-hidden="true">account_box</span></button>`;
+    return `<button type="button" class="hr-profile-btn ${has?'has':files?'files':'none'}" data-profile="${esc(a.id)}" title="${esc(text)}" aria-label="${esc(a.name)}：${esc(text)}" onclick="event.stopPropagation();openProfilePreview('${esc(a.id)}')">${listIcon('account_box')}</button>`;
   }
   let profileRequest=0;
   async function openProfilePreview(applicantId) {
@@ -1107,7 +1139,7 @@
   const leadInterests = (a) => (a.leadProfile?.interests || []);
 
   const THEAD = {
-    standard: ["登録日時", "応募者・職種", "プロフィール", "現在の状態", "書類", "社内メモ", "NEXT", "担当者"],
+    standard: ["応募日", "応募者・職種", "対応段階", "面談・期限", "書類", "社内メモ", "次の対応", "担当者", ""],
     mugendojo: ["氏名", "流入元", "興味・目的", "適性診断", "状態", "面談日時", "担当", "登録日", "最終接触", ""],
   };
   let theadKind = "standard";
@@ -1164,18 +1196,24 @@
   function render() {
     renderThead();
     renderNewCount();
-    const q = (el("q").value || "").trim().toLowerCase();
-    const list = catList().filter((a) =>
+    const q = normalizeSearch(el('q').value);
+    const list = catList().filter(a =>
       stageMatch(a, stageFilter) && HRHiringOverview.matches(a,scopeFilter) && (!newOnly || changeTracker?.has(a.id))
-      && (!q || `${a.name} ${a.jobTitle} ${a.source || ""}`.toLowerCase().includes(q)));
+      && (!q || [a.name,a.jobTitle,a.recruiterName,a.source].some(value=>normalizeSearch(value).includes(q))));
     // 毎日の確認順（期限超過 → 今日対応 → 新規応募 → その他 → 終わったもの。サーバの priority。lib/hr.js）。
     // 同じ順位の中は、いままでどおり新しい応募が上
     list.sort((x,y) => (el("list-sort")?.value === "priority" ? (x.priority ?? 3)-(y.priority ?? 3) : 0) || String(y.createdAt||"").localeCompare(String(x.createdAt||"")));
     visibleIds = list.map((a) => a.id);
+    // 検索・段階切替・再取得で非表示になった人を一括操作に残さない。
+    const visible=new Set(visibleIds);
+    for(const id of selectedIds) if(!visible.has(id)) selectedIds.delete(id);
     renderSourceSummary(list);
+    const category=CATEGORIES.find(c=>c.key===categoryFilter)?.label ||
+      ({unassigned:'未分類',closed:'終了した人',mugendojo:'無限道場の受付'})[categoryFilter];
+    const scope=scopeFilter!=='all'&&HRHiringOverview.scopes.find(x=>x.key===scopeFilter)?.label;
     el('hr-list-total').textContent=catList().length+'名';
-    el('list-summary').innerHTML=`<strong>${list.length}名を表示</strong> ／ ${catList().length}名${scopeFilter==='all'?'':' ・ '+esc(HRHiringOverview.scopes.find(x=>x.key===scopeFilter)?.label||'')}`;
-
+    el('list-summary').textContent=[category,scope,list.length+'名を表示'].filter(Boolean).join(' ・ ');
+    el('clear-filters').hidden=!(q||scope||category||stageFilter||newOnly);
     if (!list.length) {
       API.morph(el("rows"), `<tr><td colspan="${colCount()}" class="empty">対象がありません。</td></tr>`);
       renderBulkBar();
@@ -1190,23 +1228,29 @@
     API.morph(el("rows"), list.map((a) => {
       const current = HRApplicantList.view(a);
       const fresh = changeTracker?.has(a.id);
-      const color = current.tone === 'done' ? '#2f6f3a' : current.tone === 'muted' ? '#6b7080' : '#1b2440';
+      const locked=HRApplicantList.isClosed(a)||isWorkflowLocked(a);
+      const category=recruitingCategoryLabel(a);
+      const editable=!locked&&!['hold','rejected'].includes(a.decision);
+      const id=esc(a.id),name=esc(a.name);
+
+      const state=HRApplicantList.queueLabel(a,current);
+      const badge=fresh?`<span class="hr-change-dot" title="${changeTracker.kind(a.id)==='application'?'新規応募':'状態変更'}" aria-label="新着"></span>`:'';
       return `
-      <tr class="click${fresh ? ' is-new' : ''}" data-applicant="${esc(a.id)}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(a.name)}の応募者詳細を開く" title="${esc(a.name)} ／ 採用予定区分：${esc(recruitingCategoryLabel(a))} ／ 状態：${esc(current.label)}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${esc(a.id)}')}" onclick="openDetail('${esc(a.id)}')">
-        <td onclick="event.stopPropagation()"><input type="checkbox" ${selectedIds.has(a.id) ? "checked" : ""}
-          onchange="toggleSelect('${esc(a.id)}', this.checked)"></td>
-        <td class="hr-registered"><time datetime="${esc(a.createdAt||'')}">${esc(JST.date(a.createdAt))} <span>${esc(JST.time(a.createdAt))}</span></time></td>
-        <td><span class="hr-nm" title="${esc(a.name)}">${esc(a.name)}</span><div class="hr-person-badges"><span class="hr-category-chip">${esc(recruitingCategoryLabel(a))}</span>${fresh ? `<span class="hr-new">${changeTracker.kind(a.id) === 'application' ? '新規応募' : '状態変更'}</span>` : ''}</div><span class="hr-sub2" title="${esc(a.jobTitle)}">${esc(a.jobTitle||'職種未登録')}</span><span class="hr-source-label">${esc(a.source||'応募元未登録')}</span></td>
-        <td class="hr-profile-col" onclick="event.stopPropagation()">${profileCell(a)}</td>
-        <td><button type="button" class="hr-pill hr-state-button" onclick="event.stopPropagation();openWorkModal('${esc(a.id)}')" aria-label="${esc(a.name)}の次にすることを確認する" data-current-state style="background:${current.tone === 'done' ? '#e5f1e2' : '#eef0f6'};color:${color};">${esc(current.label)}</button>${deadlineIcon(a)}</td>
-        <td>${docsCell(a)}</td>
+      <tr class="click${fresh?' is-new':''}" data-applicant="${id}" data-id="${id}" tabindex="0" aria-haspopup="dialog" aria-label="${name}の応募者詳細を開く" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${esc(a.id)}')}" onclick="openDetail('${esc(a.id)}')">
+        <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="${name}を選択" ${selectedIds.has(a.id)?'checked':''} onchange="toggleSelect('${id}',this.checked)"></td>
+        <td class="hr-registered"><time datetime="${esc(a.createdAt||'')}">${esc(JST.date(a.createdAt)||'—')}</time></td>
+        <td><div class="hr-row-person">${badge}<span class="hr-nm" title="${name}">${name}</span>
+          <button type="button" class="hr-category-chip hr-row-choice" title="${esc(category)}" aria-label="${name}の採用区分（${esc(category)}）" ${editable?'':'disabled'} onclick="event.stopPropagation();openRowMenu(this,'category')">${esc(category)}</button></div>
+          <span class="hr-sub2" title="${esc(a.jobTitle)}">${esc(a.jobTitle||'職種未登録')}</span></td>
+        <td><button type="button" class="hr-state-button hr-row-choice ${locked?'':'hr-next-phase-trigger'}" data-current-state data-tone="${current.tone}" title="${esc(current.label)}" aria-label="${name}の対応段階（${esc(state)}）" ${locked?'disabled':''} onclick="event.stopPropagation();openNextPhaseModal('${id}')">${esc(state)}</button></td>
+        <td class="hr-dates">${scheduleCell(a)}</td>
+        <td><div class="hr-row-files">${profileCell(a)}${docsCell(a)}</div></td>
         <td onclick="event.stopPropagation()">${listNoteCell(a)}</td>
         <td onclick="event.stopPropagation()"><div class="hr-next-controls">
-          <button type="button" class="btn btn-secondary hr-list-cta" onclick="runListNext('${esc(a.id)}')" title="${esc(mainListNextLabel(a,current))}"><span>${esc(mainListNextLabel(a,current))} →</span></button>
-          ${HRApplicantList.nextStageChoices(a).length?`<button type="button" class="btn btn-secondary hr-next-phase-trigger" onclick="openNextPhaseModal('${esc(a.id)}')" aria-label="${esc(a.name)}の対応段階を変更">対応段階を変更</button>`:''}
-        </div><small class="hr-next-action-result" id="hr-next-result-${esc(a.id)}" role="status" aria-live="polite">${esc(nextChoiceMessages.get(a.id)||'')}</small></td>
-        <td>${esc(a.recruiterName || "未定")}</td>
-
+          <button type="button" class="btn btn-secondary hr-list-cta" onclick="runListNext('${id}')" title="${esc(mainListNextLabel(a,current))}"><span>${esc(mainListNextLabel(a,current))}</span></button>
+        </div><small class="hr-next-action-result" id="hr-next-result-${id}" role="status" aria-live="polite">${esc(nextChoiceMessages.get(a.id)||'')}</small></td>
+        <td><button type="button" class="hr-recruiter-choice hr-row-choice" aria-label="${name}の担当者（${esc(a.recruiterName||'未定')}）" onclick="event.stopPropagation();openRowMenu(this,'recruiter')">${esc(a.recruiterName||'未定')}</button></td>
+        <td><button type="button" class="hr-row-more" aria-label="${name}のその他の操作" onclick="event.stopPropagation();openRowMenu(this,'more')">…</button></td>
       </tr>`;
     }).join(""));
     // Card labels come from the same headings as the desktop table.
@@ -1219,36 +1263,133 @@
     }
   }
 
-  // メモに未対応の通知書が書かれていれば、青いNEXT自体もその候補を示す。
+  const normalizeSearch=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const isWorkflowLocked=a=>Boolean(a.pdfFlow||(a.pdfFlowEnabled&&a.pdfFlowReady===false)
+    ||a.employeeId||a.handoffState==='done'||['accepted','done'].includes(a.status));
+  function scheduleCell(a) {
+    if(isClosedApplicant(a))return '—';
+    const at=a.nextInterviewAt, date=at?JST.ymd(at):null, due=a.decisionDueOn;
+    const today=JST.ymd();
+    const short=day=>day===today?'本日':day.slice(0,4)===today.slice(0,4)?day.slice(5).replace('-','/'):day.replaceAll('-','/');
+    const interview=date?`<time datetime="${esc(at)}" title="面談予定 ${esc(JST.dateTime(at))}">面談 ${esc(short(date))} ${esc(JST.time(at))}</time>`:'';
+    const over=a.overdue||due<today;
+    const deadline=due?`<time datetime="${esc(due)}" class="hr-due${over?' over':due===today?' today':''}" aria-label="${over?'期限超過':'対応期限'} ${esc(due)}">${over?'超過':'期限'} ${esc(short(due))}</time>`:'';
+    return interview+deadline||'—';
+  }
+
+  // 選択肢は開いた1人分だけ。再描画で別人に操作が移らないよう、対象を固定する。
+  const rowMenu=el('hr-row-menu'),rowSaving=new Set();
+  let menuScrollY=0;
+  function openRowMenu(button,kind) {
+    const id=button.closest('[data-applicant]').dataset.applicant;
+    const a=applicants.find(x=>x.id===id);
+    if(!a||rowSaving.has(id))return;
+    if(rowMenu.matches(':popover-open'))rowMenu.hidePopover();
+    const locked=isWorkflowLocked(a);
+    const options=kind==='recruiter'
+      ? [['','未定'],...employees.map(e=>[e.id,e.display_name])]
+      : kind==='category'?CATEGORIES.map(c=>[c.key,c.label])
+      : [['declined','辞退にする'],['passed','不採用にする'],['delete','削除する']];
+    const title={category:'採用区分',recruiter:'担当者',more:'その他の操作'}[kind];
+    rowMenu.setAttribute('aria-label',a.name+'の'+title);
+    rowMenu.innerHTML='<strong>'+esc(a.name)+' ／ '+title+'</strong>';
+    if(kind==='recruiter'&&options.length>8){
+      const search=document.createElement('input');
+      search.type='search';search.placeholder='担当者を検索';search.setAttribute('aria-label',search.placeholder);
+      search.oninput=()=>{for(const b of rowMenu.querySelectorAll('button'))b.hidden=!normalizeSearch(b.textContent).includes(normalizeSearch(search.value));};
+      rowMenu.append(search);
+    }
+    for(const [value,label] of options) {
+      const item=document.createElement('button');
+      item.type='button';item.dataset.value=value;item.textContent=label;
+      if(kind==='more'){
+        item.disabled=locked||(value!=='delete'&&isClosedApplicant(a));
+        if(value==='delete')item.className='hr-delete';
+      } else {
+        const current=kind==='category'?a.offerType:a.recruiterId;
+        if(value===(current||''))item.setAttribute('aria-current','true');
+      }
+      item.onclick=()=>{
+        rowMenu.hidePopover();button.focus({preventScroll:true});
+        if(!visibleIds.includes(id))return;
+        if(kind==='more')return value==='delete'?openBulkDeleteModal(id):openListEdit(id,'status',value);
+        if(!item.hasAttribute('aria-current'))saveRowChoice(a,kind,value);
+      };
+      rowMenu.append(item);
+    }
+    if(kind==='more'&&locked)rowMenu.insertAdjacentHTML('beforeend','<p>通知書・合意・入社の記録は専用の手続きで確認してください。</p>');
+    const rect=button.getBoundingClientRect();
+    menuScrollY=scrollY;
+    rowMenu.showPopover();
+    const w=rowMenu.offsetWidth,h=rowMenu.offsetHeight;
+    rowMenu.style.left=Math.max(8,Math.min(rect.left,innerWidth-w-8))+'px';
+    rowMenu.style.top=Math.max(8,rect.bottom+h+12<=innerHeight?rect.bottom+4:rect.top-h-4)+'px';
+    (rowMenu.querySelector('input,button:not(:disabled)')||rowMenu).focus({preventScroll:true});
+  }
+  function closeRowMenu(){if(rowMenu.matches(':popover-open'))rowMenu.hidePopover();}
+  window.addEventListener('resize',closeRowMenu);
+  window.addEventListener('scroll',()=>{if(Math.abs(scrollY-menuScrollY)>6)closeRowMenu();},{passive:true});
+  async function saveRowChoice(a,kind,value) {
+    const id=a.id;
+    if(rowSaving.has(id))return;
+    const message=(msg,error=false)=>{
+      const node=el('hr-next-result-'+id);
+      if(node){node.textContent=msg;node.style.color=error?'#b3261e':'';}
+    };
+    const editor=noteEditors.get(id);
+    if(editor&&(noteDirty(editor)||editor.inFlight||editor.error))return message('メモの保存後にもう一度お試しください。',true);
+    rowSaving.add(id);message('保存中…');
+    try{
+      const payload=kind==='category'?{id,action:'classifyRecruitment',offerType:value,expectedOfferType:a.offerType||null,expectedUpdatedAt:a.updatedAt}
+        :{id,recruiterId:value||null};
+      await API.updateHrApplicant(payload);
+      if(kind==='category')selectedIds.delete(id);
+      await load();
+    }catch(error){
+      message(error.hint||error.detail||error.message||'保存できませんでした。',true);
+    }finally{rowSaving.delete(id);}
+  }
+
   // クリック時に更新するのは「社内の対応段階」のみで、採用判断や通知は確定しない。
   function mainListNextLabel(a,current=HRApplicantList.view(a)){
+    if(HRApplicantList.officeTarget(a))return canOfficeHr?'OFFICEを開く':'引継ぎを確認';
     const pdf=HRApplicantList.pdfUploadTarget(a);
     if(pdf)return pdf.cta;
-    return HRApplicantList.listInterview(a)?'面談・評価を開く':current.cta;
+    if(current.stage==='trial')return '評価する';
+    if(HRApplicantList.listInterview(a))return '面談を確認';
+    if(current.tab==='interviews')return '面談を確認';
+    return ({evaluate:'評価する',recommend:'推薦する',decide:'採否を判断',schedule:'面談を設定',registerEmail:'面談を設定',sendSchedulingLink:'日程を案内',checkInterviews:'面談を確認'})[current.key]||current.cta;
   }
   // 次にすることの選択は「既定の操作」または「管理用の対応段階」。
   // 社長面談・評価・採用判断・本人の合意を偽って登録しない。
   const nextChoiceMessages=new Map(),nextChoiceBusy=new Set();
   function nextChoiceHtml(a) {
     const phases=HRApplicantList.nextStageChoices(a);
-    return '<option value="" selected>対応段階を選択してください</option>'
+    return '<option value="" selected>変更先を選択してください</option>'
       +(phases.length?'<optgroup label="対応段階を変更（本人への送信なし）">'
         +phases.map(p=>'<option value="'+esc(p.value)+'">'+esc((p.recommended?'★ メモからの候補：':'')+p.label)+'</option>').join('')+'</optgroup>':'');
   }
   function openNextPhaseModal(id) {
     const a=applicants.find(x=>x.id===id);
-    if(!a||!HRApplicantList.nextStageChoices(a).length)return;
+    if(!a||isWorkflowLocked(a)||isClosedApplicant(a))return;
+    const statuses=manualStatusKeys.filter(k=>k!==a.status&&!['passed','declined'].includes(k)
+      &&(canDecide||![k,a.status].includes('ceo_decision_pending')));
     openHrModal(`<section class="hr-next-phase-modal"><div class="hr-work-heading"><h2>対応段階を変更</h2><button type="button" class="btn btn-secondary" onclick="closeHrModal()">閉じる</button></div>
       <p><b>${esc(a.name)}</b> ／ 現在：${esc(HRApplicantList.view(a).label)}</p>
-      <p class="hr-phase-help">社内で確認する対応段階だけを変更します。面談の実施・採用判断・本人の合意を確定する操作ではありません。</p>
-      <label for="hr-next-phase">変更先</label><select id="hr-next-phase" data-next-select="${esc(id)}" aria-label="変更先の対応段階" onchange="clearNextPhaseMessage()">${nextChoiceHtml(a)}</select>
-      <p class="hr-phase-help">本人へのメール送信は行いません。</p><p id="hr-phase-message" role="status" aria-live="polite"></p>
-      <div class="hr-phase-footer"><button class="btn btn-secondary" type="button" onclick="closeHrModal()">キャンセル</button><button class="btn btn-primary" type="button" onclick="confirmNextPhase('${esc(id)}',this)">変更を保存</button></div></section>`);
+      <p class="hr-phase-help">面談の実施・採否・本人の合意は、各手続きで記録します。</p>
+      <label for="hr-next-phase">変更先</label><select id="hr-next-phase" data-next-select="${esc(id)}" aria-label="変更先の対応段階" onchange="clearNextPhaseMessage()">${nextChoiceHtml(a)}
+        ${statuses.length?`<optgroup label="対応状況を変更">${statuses.map(k=>`<option value="status:${k}">${esc(STATUS_LABEL[k])}</option>`).join('')}</optgroup>`:''}</select>
+      <p class="hr-phase-help">対応状況を選ぶと、保存前に変更内容を確認できます。本人へのメールは送信されません。</p><p id="hr-phase-message" role="status" aria-live="polite"></p>
+      <div class="hr-phase-footer"><button class="btn btn-secondary" type="button" onclick="closeHrModal()">キャンセル</button><button class="btn btn-primary" type="button" id="hr-phase-confirm" onclick="confirmNextPhase('${esc(id)}',this)">変更を保存</button></div></section>`);
   }
-  function clearNextPhaseMessage(){const message=el('hr-phase-message');if(message)message.textContent='';}
+  function clearNextPhaseMessage(){
+    el('hr-phase-message').textContent='';
+    el('hr-phase-confirm').textContent=el('hr-next-phase').value.startsWith('status:')?'変更を確認':'変更を保存';
+  }
   async function confirmNextPhase(id,button) {
     const select=el('hr-next-phase'),message=el('hr-phase-message');
     if(!select?.value){if(message)message.textContent='変更先を選択してください。';return;}
+    if(select.value.startsWith('status:'))return openListEdit(id,'status',select.value.slice(7));
     button.disabled=true;
     try{const ok=await chooseListNext(id,select);if(ok)closeHrModal();else if(message?.isConnected)message.textContent=el('hr-next-result-'+id)?.textContent||'変更できませんでした。現在の状態を確認してください。';}
     finally{if(button.isConnected)button.disabled=false;}
@@ -1294,6 +1435,21 @@
   async function runListNext(id,forceDefault=false) {
     const a=applicants.find(x=>x.id===id);
     if(!a)return;
+    if(HRApplicantList.officeTarget(a)) {
+      if(canOfficeHr){location.href=HRApplicantList.officeTarget(a);return;}
+      return openDetail(id,{section:'office'});
+    }
+    const current=HRApplicantList.view(a);
+    if(current.stage==='trial')return openDetail(id,{section:'trial'});
+    if(['evaluate','recommend'].includes(current.key)&&!HRApplicantList.listInterview(a)) {
+      if(!await openDetail(id,{section:'interviews'})||openId!==id)return;
+      const latest=workGuidance(detail.applicant);
+      if(latest.key!==current.key||workPermission(latest.key)||pendingInterviewFor(detail.applicant))return;
+      if(latest.key==='recommend')return openRecommendForm();
+      const iv=targetInterview('evaluate');
+      if(iv?.done&&!iv.canceled&&!iv.rank)return openEvaluateForm(iv.id);
+      return;
+    }
     return openDetail(id,{mode:HRApplicantList.pdfUploadTarget(a)?'upload':'work'});
   }
   async function openWorkModal(id) { return openDetail(id,{mode:'work'}); }
@@ -1304,7 +1460,9 @@
     return '';
   }
   function workGuidance(a) {
+    if(!officeWorkspace&&HRApplicantList.officeTarget(a))return {stage:'office',key:'detail',tab:'office',label:'OFFICE対応',instruction:'OFFICEで契約・入社準備を進めます。',cta:'引継ぎを確認'};
     const guide=HRApplicantList.guidance(withContactAction(a));
+    if(guide.stage==='trial')return {...guide,tab:'trial'};
     if(guide.key==='conduct'&&a.stage==='ceo_interview'&&(detail.interviews||[]).some(iv=>iv.id===a.nextInterviewId&&iv.kind==='ceo'&&!iv.canceled&&!iv.done))return {...guide,key:'finalInterviewInvite',cta:'最終面談の案内を作る',instruction:'面談日時と案内文を確認して、本人への送信を進めてください。'};
     return guide;
   }
@@ -1572,9 +1730,9 @@
   }
   function listNoteCell(a) {
     const s = noteEditor(a);
-    return `<textarea class="hr-inline-note" id="list-note-${esc(a.id)}" rows="2" maxlength="2000" aria-label="${esc(a.name)}の社内メモ"
+    return `<textarea class="hr-inline-note" id="list-note-${esc(a.id)}" rows="1" maxlength="2000" aria-label="${esc(a.name)}の社内メモ"
       aria-describedby="list-note-state-${esc(a.id)}" placeholder="メモを入力"
-      oninput="editListNote('${esc(a.id)}',this,event)" onblur="flushListNote('${esc(a.id)}')">${esc(s.draft)}</textarea>
+      oninput="editListNote('${esc(a.id)}',this,event)" onblur="this.scrollTop=0;this.scrollLeft=0;flushListNote('${esc(a.id)}')">${esc(s.draft)}</textarea>
       <div class="hr-note-state${s.error ? " error" : !noteDirty(s) && !s.inFlight ? ' is-idle' : ''}" id="list-note-state-${esc(a.id)}" role="status" aria-live="polite">${esc(noteStateText(s))}</div>
       <div id="list-note-controls-${esc(a.id)}">${noteControls(s)}</div>`;
   }
@@ -1625,7 +1783,7 @@
     try {
       const r = await API.updateHrApplicant({ id, action: "saveNote", note: draft, expectedNote });
       s.baseNote = r.applicant.note ?? null; s.savedRevision = revision; s.phase = "saved";
-      const a = applicants.find((x) => x.id === id); if (a) { a.note = s.baseNote; const cell=el('rows')?.querySelector('[data-applicant="'+CSS.escape(id)+'"]');const choice=cell?.querySelector('.hr-next-choice'); if(choice&&!nextChoiceBusy.has(id))choice.innerHTML=nextChoiceHtml(a);const btn=cell?.querySelector('.hr-list-cta');if(btn){const label=mainListNextLabel(a);btn.title=label;btn.innerHTML='<span>'+esc(label)+' →</span>';}}
+      const a = applicants.find((x) => x.id === id); if (a) { a.note = s.baseNote; if(r.applicant.updatedAt)a.updatedAt=r.applicant.updatedAt; const cell=el('rows')?.querySelector('[data-applicant="'+CSS.escape(id)+'"]');const choice=cell?.querySelector('.hr-next-choice'); if(choice&&!nextChoiceBusy.has(id))choice.innerHTML=nextChoiceHtml(a);const btn=cell?.querySelector('.hr-list-cta');if(btn){const label=mainListNextLabel(a);btn.title=label;btn.innerHTML='<span>'+esc(label)+'</span>';}}
     } catch (e) {
       s.conflict = e.code === "note_conflict" || e.status === 409;
       s.error = s.conflict ? "他の担当者が変更しました。入力は保持しています。最新を確認してください。"
@@ -1777,11 +1935,12 @@
   }
   function openBulkStatusModal() {
     const n = selectedIds.size;
+    if(applicants.some(a=>selectedIds.has(a.id)&&isWorkflowLocked(a)))return openHrModal('<h2>変更できません</h2><p>通知書・合意・入社の記録がある方を選択から外してください。</p><button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>');
     openHrModal(`
       <h2 style="font-size:17px;font-weight:700;color:#1b2440;margin:0 0 6px;">ステータス変更</h2>
       <p class="hr-sub" style="margin:0 0 14px;">${n}名のステータスを変更します。</p>
       <label>変更後のステータス</label>
-      <select id="bs-status">${Object.entries(STATUS_LABEL).map(([k, l]) =>
+      <select id="bs-status"><option value="">選択してください</option>${Object.entries(STATUS_LABEL).filter(([k])=>manualStatusKeys.includes(k)&&(canDecide||k!=="ceo_decision_pending")).map(([k, l]) =>
         `<option value="${esc(k)}">${esc(l)}</option>`).join("")}</select>
       <div id="bs-msg" class="err-text" style="margin:10px 0;"></div>
       <div style="display:flex;gap:8px;margin-top:14px;">
@@ -1792,6 +1951,7 @@
 
   async function submitBulkStatus(btn) {
     const msg = el("bs-msg"); msg.textContent = "";
+    if(!el("bs-status").value){msg.textContent="変更先を選択してください。";return;}
     const ids = [...selectedIds];
     try {
       await KPLayout.busy(btn, "変更中…", () => API.setHrApplicantsStatus(ids, el("bs-status").value));
@@ -1807,7 +1967,7 @@
       <h2 style="font-size:17px;font-weight:700;color:#1b2440;margin:0 0 6px;">担当変更</h2>
       <p class="hr-sub" style="margin:0 0 14px;">${n}名の採用担当を変更します。</p>
       <label>担当者</label>
-      <select id="br-recruiter">
+      <select id="br-recruiter"><option value="__choose__" selected disabled>担当者を選択してください</option>
         <option value="">（未定にする）</option>
         ${employees.map((e) => `<option value="${esc(e.id)}">${esc(e.display_name)}</option>`).join("")}
       </select>
@@ -1820,6 +1980,7 @@
 
   async function submitBulkRecruiter(btn) {
     const msg = el("br-msg"); msg.textContent = "";
+    if(el("br-recruiter").value==="__choose__"){msg.textContent="担当者を選択してください。";return;}
     const ids = [...selectedIds];
     try {
       await KPLayout.busy(btn, "変更中…", () => API.setHrApplicantsRecruiter(ids, el("br-recruiter").value || null));
@@ -1830,8 +1991,12 @@
   }
 
   // 削除は選考終了（見送り・辞退）とは別の操作。応募者レコードそのものを消す（README §2・§6）
-  function openBulkDeleteModal() {
-    const picked = applicants.filter((a) => selectedIds.has(a.id));
+  let deleteTargets=[];
+  function openBulkDeleteModal(singleId=null) {
+    const picked = applicants.filter(a=>visibleIds.includes(a.id)&&(singleId?a.id===singleId:selectedIds.has(a.id)));
+    if(!picked.length)return;
+    deleteTargets=picked.map(a=>a.id);
+    if(picked.some(isWorkflowLocked))return openHrModal('<h2>削除できません</h2><p>通知書・合意・入社の記録がある方は、専用の手続きで確認してください。</p><button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>');
     openHrModal(`
       <h2 style="font-size:17px;font-weight:700;color:#1b2440;margin:0 0 10px;">
         ${picked.length === 1 ? "この応募者を削除しますか？" : `${picked.length}名の応募者を削除します`}</h2>
@@ -1851,11 +2016,12 @@
 
   async function submitBulkDelete(btn) {
     const msg = el("bd-msg"); msg.textContent = "";
-    const ids = [...selectedIds];
+    const ids = deleteTargets.slice();
+    if(!ids.length)return;
     try {
       await KPLayout.busy(btn, "削除中…", () => API.deleteHrApplicants(ids));
       closeHrModal();
-      selectedIds.clear();
+      ids.forEach(id=>selectedIds.delete(id));
       await load();
     } catch (e) { msg.textContent = e.hint || e.detail || e.message || "削除できませんでした"; }
   }
@@ -2150,11 +2316,12 @@
       ${s.ended ? `<div class="hr-steps-ended">選考は終了しました（${esc(s.ended)}）</div>` : ""}`;
   }
 
-  async function openDetail(id,{mode="details"}={}) {
+  async function openDetail(id,{mode="details",section=null}={}) {
     // 同じ応募者を開き直す場合（各操作後の再読み込み）は、いま見ているタブを保つ。
     // 呼び出し側が detailTab = "interviews" を先に指定してから呼ぶケースがあるため
     // （openIdはcloseModal()内でnullに戻るため、判定にはdetailの中身を使う）
     if (detail?.applicant?.id !== id) { detailTab = "overview"; emailEditing = false; }
+    if(section)detailTab=section;
     const returnFocus=document.activeElement;
     closeModal();applicantReturnFocus=returnFocus;
     detailMode=mode;
@@ -2201,6 +2368,7 @@
       const [d] = await Promise.all([API.getHrApplicant(id), loadDocs(id)]);
       if(request!==detailRequest||openId!==id)return false;
       detail = d;
+      detail.applicant.currentTrial=applicants.find(a=>a.id===id)?.currentTrial;
       takeOfferTypes(d);
       await loadContract(id);
       await loadPdfNotice(id);
@@ -2324,6 +2492,8 @@
     const a=detail.applicant,g=workGuidance(a);
     const result=HRApplicantCompact.describe({applicant:a,guide:g,pipeline:HRApplicantList.pipeline(a),notice:pdfNoticeState,legacy:currentOffer(),candidateDocuments:candidateDocumentState?.documents||[],docsError,missingDocuments:docMissingLabels(),pdfError:pdfNoticeError,blocked:workPermission(g.key)});
     if(result.action==='notice'&&detail.salaryVisible===false)result.blocked='通知書の確認・送付は、書類を管理できる採用担当者に依頼してください。';
+    if(HRApplicantList.officeTarget(a))return {...result,step:'office',status:'OFFICE対応',title:'OFFICEで契約・入社準備を進めます',description:'',cta:'引継ぎを確認',action:'officePanel',blocked:'',waiting:true,guide:g};
+    if(g.stage==='trial')return {...result,action:'trial',cta:'トライアルを確認',guide:g};
     return {...result,guide:g};
   }
   function compactProgressHtml(m){
@@ -2342,6 +2512,8 @@
     if(m.action!==action||(m.guide.key||'')!==key){if(message)message.textContent='状態が更新されました。現在の課題と次の操作を確認してください。';return;}
     if(m.blocked){if(message)message.textContent=m.blocked;return;}
     if(action==='reload')return;
+    if(action==='officePanel')return setDetailTab('office');
+    if(action==='trial')return setDetailTab('trial');
     if(['overview','docs','interviews','activity'].includes(action))return setDetailTab(action);
     if(action==='notice')return openNoticeDelivery();
     if(action==='office'&&m.guide.href){location.href=m.guide.href;return;}
@@ -2420,21 +2592,25 @@
     box.className='hr-detail';box.setAttribute('aria-label',a.name+'の応募者情報');
     box.classList.toggle('hr-detail--compact', !isLead(a));
     // 無限道場リードには書類（履歴書・職務経歴書）が無い
-    const TABS = isLead(a)
-      ? [["overview", "概要"], ["interviews", "面談"], ["history", "履歴"]]
-      : [["overview", "応募者情報", "person"], ["interviews", "面談・評価", "forum"], ["activity", "連絡・履歴", "history"]];
-    if (!TABS.some(([k]) => k === detailTab) && (isLead(a) || detailTab!=="docs")) detailTab = "overview";
+    const TABS = [["overview","概要"],["interviews","面談"],["history","履歴"]];
+    if (isLead(a)&&!TABS.some(([k])=>k===detailTab))detailTab='overview';
     if (!isLead(a)) {
-      const same=box.dataset.applicantId===a.id;
-      const opened=same?[...box.querySelectorAll('.hr-applicant-section[open]')].map(n=>n.dataset.section):[];
-      const active=['overview','docs','interviews','activity'].includes(detailTab)?detailTab:'overview';
-      if(!opened.includes(active))opened.push(active);
-      box.dataset.applicantId=a.id;box.classList.add('hr-detail--accordion');
       const m=compactFacts(),missing=docMissingLabels();
-      const sections=[['overview','応募者情報','person',''],['docs','書類・内定通知','folder_open',docsError?'取得できません':missing.length?'未提出 '+missing.length+'件':''],['interviews','面談・評価','forum',pendingInterviewFor(a)?.scheduledAt?fmtDate(pendingInterviewFor(a).scheduledAt):(detail.interviews||[]).some(i=>i.done&&!i.canceled)?'実施記録あり':''],['activity','連絡・履歴','history','']];
+      const sections=[
+        ['overview','応募者情報','person',''],
+        ['interviews','面談・評価','forum',pendingInterviewFor(a)?.scheduledAt?fmtDate(pendingInterviewFor(a).scheduledAt):(detail.interviews||[]).some(i=>i.done&&!i.canceled)?'実施記録あり':''],
+        ['trial','2週間トライアル','date_range',a.currentTrial?.status==='active'?'実施中':a.currentTrial?.status==='planned'?'予定あり':''],
+        ['learning','無限道場・学習進捗','school',''],
+        ['docs','内定通知・契約書類','folder_open',docsError?'取得できません':missing.length?'応募書類 未提出 '+missing.length+'件':''],
+        ['office','OFFICE・入社準備','business_center',HRApplicantList.officeTarget(a)?'OFFICE対応':''],
+        ['activity','連絡・対応履歴','history','']
+      ];
+      const active=sections.some(([k])=>k===detailTab)?detailTab:'overview';
+      const opened=[active];
+      box.dataset.applicantId=a.id;box.classList.add('hr-detail--accordion');
       box.innerHTML=`<header class="hr-person-head" id="hr-dr-person"><div class="hr-person-title"><h2>${esc(a.name)}</h2><span class="hr-compact-current">${esc(m.status)}</span></div><button type="button" class="hr-detail-close" aria-label="応募者詳細を閉じる" title="閉じる" onclick="closeModal()">×</button><p class="hr-person-meta">${esc(a.jobTitle||'応募職種未登録')}</p></header>
         ${compactProgressHtml(m)}
-        <div class="hr-detail-body" id="hr-detail-tab">${compactIssueHtml(m)}<div class="hr-detail-accordions">${sections.map(([key,label,icon,meta])=>`<details class="hr-applicant-section" id="hr-section-${key}" data-section="${key}" ${opened.includes(key)?'open':''} ontoggle="toggleApplicantSection(this)"><summary id="hr-tab-${key}" class="${opened.includes(key)?'on':''}" aria-expanded="${opened.includes(key)}" aria-controls="hr-panel-${key}"><span class="hr-section-title"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${label}</span>${meta?'<span class="hr-section-meta">'+esc(meta)+'</span>':''}<span class="hr-section-chevron" aria-hidden="true"></span></summary><div class="hr-section-content" id="hr-panel-${key}"></div></details>`).join('')}</div></div>`;
+        <div class="hr-detail-body" id="hr-detail-tab">${compactIssueHtml(m)}<div class="hr-detail-accordions">${sections.map(([key,label,icon,meta])=>`<details class="hr-applicant-section" name="hr-applicant-detail" id="hr-section-${key}" data-section="${key}" ${opened.includes(key)?'open':''} ontoggle="toggleApplicantSection(this)"><summary id="hr-tab-${key}" class="${opened.includes(key)?'on':''}" aria-expanded="${opened.includes(key)}" aria-controls="hr-panel-${key}"><span class="hr-section-title"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${label}</span>${meta?'<span class="hr-section-meta">'+esc(meta)+'</span>':''}<span class="hr-section-chevron" aria-hidden="true"></span></summary><div class="hr-section-content" id="hr-panel-${key}"></div></details>`).join('')}</div></div>`;
       for(const key of opened){const panel=el('hr-panel-'+key);if(panel){detailTab=key;panel.dataset.loaded='true';renderDetailTab();}}
       detailTab=active;
       return;
@@ -2754,7 +2930,7 @@
       if(detail?.applicant?.id!==id)return;
       trialFitCache.delete(id);
       closeAction();
-      await refreshDetail('interviews');
+      await refreshDetail('trial');
     } catch(error) {
       if(el('tf-error'))el('tf-error').textContent=error.hint||error.message||'評価を保存できませんでした。';
     }
@@ -2825,8 +3001,9 @@
     const evText = ev ? `${esc(ev.kindLabel)}：${esc(ev.rank)}${evLine ? `<br><small class="muted">${evLine}</small>` : ""}` : null;
     // [見出し, 表示（HTML。null は未登録）, 常に通常表示に出すか]
     const items = [
+      ["応募日時", esc(JST.dateTime(a.createdAt)||"—"), true],
       ["応募経路", a.source ? esc(a.source) : null],
-      ["応募職種", a.jobTitle ? esc(a.jobTitle) : null],
+      ["応募職種", a.jobTitle ? esc(a.jobTitle) : null, true],
       ["プロフィール", `<button type="button" class="btn btn-secondary btn-sm" id="hr-detail-profile" onclick="openProfilePreview('${esc(a.id)}')"><span class="material-symbols-outlined icon-inline" aria-hidden="true">account_box</span>${a.profileUrl ? 'プロフィールを見る' : 'プロフィールを登録'}</button>`, Boolean(a.profileUrl)],
       ["担当", `<span id="hr-recruiter">${esc(a.recruiterName || "未定")}
         <button class="btn btn-secondary btn-sm" style="margin-left:6px;padding:2px 10px;" onclick="openRecruiterModal()">変更</button></span>`, true],
@@ -2916,6 +3093,43 @@
       <button class="btn btn-secondary btn-sm" style="margin-left:auto;padding:2px 12px;" onclick="setDetailTab('interviews')">見る</button></div>`;
   }
 
+  async function renderLearningSummary(box,a,trial) {
+    const node=box.querySelector('[data-learning-summary]');
+    const link=`<a class="hr-queue-link" href="/hr/learning.html?id=${encodeURIComponent(a.id)}">育成・評価を開く →</a>`;
+    try {
+      let x=HRLearning.rows.get(a.id);
+      if(!x){
+        const res=await API.api('/api/hr/learning?id='+encodeURIComponent(a.id));
+        x=res.items?.find(r=>r.id===a.id);
+      }
+      if(!node.isConnected||openId!==a.id)return;
+      if(!x)throw Error('学習情報を取得できませんでした。');
+      let html;
+      if(trial){
+        const plan=x.plan;
+        html=plan?`<p><b>${esc(plan.startOn)} 〜 ${esc(plan.endOn)}</b>　${esc(x.evaluationStatus)}　${x.goalPercent==null?'':'達成率 '+esc(x.goalPercent)+'%'}</p>
+          <ul>${(plan.goals||[]).map(g=>`<li>${esc(g.label)}　${esc(g.current)} / ${esc(g.target)}</li>`).join('')}</ul>`:'<p>トライアルの目標は未登録です。</p>';
+      }else{
+        const state=({on:'参加中',off:'参加なし'})[x.participation]||'未確認';
+        const courses=(x.courses||[]).map(c=>`<li>${esc(c.title)}　${c.progressPercent==null?'進捗未確認':esc(c.progressPercent)+'%'}${c.lessonsTotal!=null&&c.lessonsDone!=null?'（'+esc(c.lessonsDone)+' / '+esc(c.lessonsTotal)+'講）':''}</li>`).join('');
+        html=`<p>参加状況　<b>${state}</b></p>`+(courses?'<ul>'+courses+'</ul>':'<p>'+(x.lmsStatus==='verified'?'受講中の講座はありません。':'学習進捗は未確認です。')+'</p>');
+      }
+      node.innerHTML=html+link;
+    }catch(e){node.innerHTML='<p>'+esc(e.hint||e.message||'読み込めませんでした。')+'</p>'+link;}
+  }
+  function officeSection(a) {
+    if(a.offerType==='training')return '<p>育成枠は「無限道場・学習進捗」で確認してください。</p>';
+    if(isClosedApplicant(a))return '<p>対応は終了しています。連絡・対応履歴で経緯を確認できます。</p>';
+    const url=HRApplicantList.officeTarget(a);
+    const status=a.employeeId?'社員登録済みです。入社手続きの状況はOFFICEで確認できます。':
+      url?'本人の承諾を確認しました。契約・入社準備はOFFICEで進めます。':
+      a.status==='accepted'||a.pdfFlowReady===false?'本人の回答記録を確認してください。':
+      a.decision==='hired'?'本人の合意待ちです。OFFICEで契約書類の準備ができます。':'本人の合意後、OFFICEの入社準備に自動で表示されます。';
+    const target=url||(a.decision==='hired'?'/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id):null);
+    return '<p>'+status+'</p>'+(a.joinDate?'<p>入社予定日　'+esc(a.joinDate)+'</p>':'')
+      +(target?canOfficeHr?'<a class="hr-queue-link" href="'+esc(target)+'">OFFICEで確認する →</a>':'<p>詳細はOFFICE担当者に確認してください。</p>':'');
+  }
+
   function renderDetailTab() {
     const a = detail.applicant;
     const box = !isLead(a)&&el('hr-panel-'+detailTab) || el("hr-detail-tab");
@@ -2932,6 +3146,13 @@
         ${instructorApplication(a)}
         ${basicInfo(a, ev, evLine)}
         ${ceoEvalBrief(detail)}`;
+    } else if (detailTab==='trial'||detailTab==='learning') {
+      const trial=detailTab==='trial';
+      box.innerHTML='<div data-learning-summary role="status">読み込み中…</div>'+(trial?trialFitSection(a):'');
+      renderLearningSummary(box,a,trial);
+      if(trial&&isTrialFitApplicant(a))loadTrialFit(a.id);
+    } else if (detailTab==='office') {
+      box.innerHTML=officeSection(a);
     } else if (detailTab === "interviews" || detailTab === "eval") {
       // 旧URL/状態の eval は互換のため残し、画面上は「選考」に面談＋評価をまとめる。
       if (detailTab === "eval") detailTab = "interviews";
@@ -2941,7 +3162,6 @@
         return aa - bb;
       });
       box.innerHTML = `
-        ${trialFitSection(a)}
         <h4 style="font-size:13px;color:#1b2440;margin:0 0 10px;">面談</h4>
         <button class="btn btn-secondary btn-sm" onclick="openScheduleForm()" style="margin:0 0 12px;">
           <span class="material-symbols-outlined icon-inline">add</span>面談を予定する</button>
@@ -2949,7 +3169,6 @@
           : `<p class="muted">まだ面談の記録がありません。</p>`}
         <h4 style="font-size:13px;color:#1b2440;margin:20px 0 10px;">評価</h4>
         ${evalTab(a)}`;
-      if (isTrialFitApplicant(a)) loadTrialFit(a.id);
     } else if (detailTab === "activity") {
       box.innerHTML = `${handoffHistory(a)}<div class="hr-activity-heading"><h3><span class="material-symbols-outlined" aria-hidden="true">mail</span>メールの記録</h3><button class="btn btn-secondary btn-sm" onclick="openMailForm()">メールを送る</button></div><div id="hr-mail-history" data-mail-tab><p class="muted">読み込み中…</p></div><details class="hr-doc-fold"><summary><span class="material-symbols-outlined" aria-hidden="true">history</span>選考・操作の履歴（${(detail.timeline||[]).length}件）</summary><div class="hr-tl">${(detail.timeline||[]).map(t=>`<div class="row"><div class="d">${esc(fmtDate(t.occurredAt))}${timelineWho(t)?'・'+esc(timelineWho(t)):''}</div><div class="l">${esc(t.label)}${t.detail?'　'+esc(t.detail):''}</div></div>`).join('')||'<p class="muted">まだ記録がありません。</p>'}</div></details>`;
       loadMailTab(a.id);

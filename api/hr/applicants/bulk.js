@@ -18,7 +18,7 @@ import { checkRecruiter, notifyAssigned } from "../../../lib/hr-recruiter.js";
 import { notify } from "../../../lib/notify.js";
 import { json, readJson, methodNotAllowed, dbSetupHint } from "../../../lib/http.js";
 import { requireUser } from "../../../lib/auth.js";
-import { gwContext, canRecruit } from "../../../lib/gw.js";
+import { gwContext, canRecruit, canDecideHire } from "../../../lib/gw.js";
 import { userClient, admin } from "../../../lib/supabase.js";
 import { gwLog } from "../../../lib/gw-audit.js";
 import { STATUSES } from "../../../lib/hr.js";
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
 
   const sb = userClient(req);
   // 自テナント内に実在する行だけに絞る（他テナントのidが混ざっていても弾く）
-  const { data: rows, error: selErr } = await sb.from("gw_hr_applicants").select("id, name")
+  const { data: rows, error: selErr } = await sb.from("gw_hr_applicants").select("id, name, status, employee_id")
     .in("id", ids).eq("tenant_id", ctx.tenantId);
   if (selErr) {
     const hint = dbSetupHint(selErr, SQL);
@@ -55,6 +55,13 @@ export default async function handler(req, res) {
   if (!(rows || []).length) return json(res, 404, { error: "not_found" });
 
   if (["delete", "setStatus"].includes(body.action)) {
+    if (rows.some(r => r.employee_id || ["accepted", "done"].includes(r.status))
+        || (body.action === "setStatus" && (["accepted", "done"].includes(body.status) || String(body.status).startsWith("offer_")))) {
+      return json(res, 409, { error: "completion_blocked", hint: "承諾・完了・社員登録済みの変更は専用の手続きから行ってください" });
+    }
+    if ((rows.some(r => r.status === "ceo_decision_pending") || body.status === "ceo_decision_pending") && !canDecideHire(ctx)) {
+      return json(res, 403, { error: "forbidden", hint: "代表判断待ちの変更は代表・管理者に依頼してください" });
+    }
     const gate = await assertLegacyPdfFlowAbsent(admin(), ctx.tenantId, rows.map(r => r.id));
     if (!gate.ok) return json(res, gate.status, gate.body);
   }

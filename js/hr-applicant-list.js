@@ -5,9 +5,28 @@
   const categories=[{key:'executive_employee',label:'正社員・幹部候補',icon:'badge'},{key:'trial_2weeks',label:'2週間トライアル',icon:'date_range'},{key:'training',label:'育成枠',icon:'eco'},{key:'contractor',label:'業務委託',icon:'handshake'},{key:'part_time',label:'パート・アルバイト',icon:'schedule'},{key:'spot',label:'スポット・副業',icon:'bolt'}];
   const categoryOf=a=>categories.some(c=>c.key===a?.offerType)?a.offerType:null;
   const isTraining = a => a?.leadCategory === 'mugendojo' || a?.offerType === 'training';
-  const isClosed = a => ended.has(a?.status) || a?.status === 'done' || ['declined', 'cancelled', 'joined'].includes(a?.pdfFlow?.phase);
+  const rejected = a => a?.decision==='rejected' && a?.leadCategory!=='mugendojo';
+  const isClosed = a => rejected(a) || ended.has(a?.status) || a?.status === 'done' || ['declined', 'cancelled', 'joined'].includes(a?.pdfFlow?.phase);
   const accepted = a => Boolean(a?.pdfFlow?.acceptedAt || a?.status === 'accepted' || a?.employeeId) && !ended.has(a?.status) && !['cancelled','declined'].includes(a?.pdfFlow?.phase);
   const officeUrl = a => `/admin-hr.html#agreement-${encodeURIComponent(a.id)}`;
+  // 受付の表示先だけを決める。手動の進捗・PDFの公開だけで本人合意や入社を確定しない。
+  function officeTarget(a) {
+    if(!a?.id||isClosed(a)||isTraining(a)||a.decision==='rejected')return null;
+    if(a.employeeId&&!['contractor','spot'].includes(a.offerType))return '/office/onboarding-checklist.html?employeeId='+encodeURIComponent(a.employeeId);
+    if(a.decision!=='hired'||!a.agreementSource)return null;
+    return '/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id);
+  }
+  function queueStage(a) {
+    if(officeTarget(a))return 'office';
+    const stage=pipeline(a).stage;
+    return ['terms','agreement','office'].includes(stage)?'offer':stage;
+  }
+  function queueLabel(a,current=view(a)) {
+    if(officeTarget(a))return 'OFFICE対応';
+    if(a.status==='accepted'&&!a.employeeId&&!isTraining(a)&&!a.agreementSource)return '回答記録を確認';
+    if(a.manualProgress||a.pdfFlow||isClosed(a)||a.decision==='hold'||current.stage==='trial')return current.label;
+    return ({eval_pending:'評価待ち',ceo_recommend_pending:'推薦待ち',ceo_interview_pending:'代表面談調整',ceo_decision_pending:'代表判断待ち'})[a.status]||current.label;
+  }
   const manualLabels={screening:'事前選考',interview:'カジュアル面談',final:'代表面談',offer:'合格通知の準備',trial:'トライアルの準備・確認',terms:'条件通知書の準備・確認',agreement:'合意内容の確認',office:'OFFICEへの引継ぎ準備'};
   function manualView(a,p) {
     if(!a.manualProgress||p.stage!==a.manualProgress.phase||!manualLabels[p.stage]||a.employeeId||a.handoffState==='done')return null;
@@ -85,6 +104,7 @@
   function pipeline(a) {
     const f=a.pdfFlow;
     if(a.status==='done'||f?.phase==='joined')return {stage:'complete',label:isTraining(a)?'対応完了':'採用完了'};
+    if(rejected(a)&&!ended.has(a.status))return {stage:'closed',label:'不採用'};
     if(ended.has(a.status)||['declined','cancelled'].includes(f?.phase))return {stage:'closed',label:f?.phase==='cancelled'?'案内取消':f?.phase==='declined'?'辞退':a.statusLabel||'選考終了'};
     if(a.employeeId||a.handoffState==='done')return {stage:'office',label:'OFFICE'};
     if(manualLabels[a.manualProgress?.phase])return {stage:a.manualProgress.phase,label:manualLabels[a.manualProgress.phase]};
@@ -220,5 +240,5 @@
     (options || []).forEach(add); (rows || []).forEach(a => add(a?.jobTitle));
     return out;
   }
-  root.HRApplicantList = { pdfUploadTarget, memoSuggestedPhase, nextStageChoices, listInterview, detailInterview, interviewUrl, interviewKindLabel:kindLabel, safeUrl, profileLink, jobTitleOptions, view, accepted, isClosed, fingerprint, tracker, deadline, documents, pipeline, guidance, resolveDocument, categories, categoryOf };
+  root.HRApplicantList = { queueStage, queueLabel, officeTarget, pdfUploadTarget, memoSuggestedPhase, nextStageChoices, listInterview, detailInterview, interviewUrl, interviewKindLabel:kindLabel, safeUrl, profileLink, jobTitleOptions, view, accepted, isClosed, fingerprint, tracker, deadline, documents, pipeline, guidance, resolveDocument, categories, categoryOf };
 })(globalThis);

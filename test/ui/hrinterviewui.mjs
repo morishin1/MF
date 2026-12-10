@@ -188,15 +188,10 @@ console.log("\n=== 面談 → 評価 → 社長推薦 まで、一続きで通�
   check(await page.locator('#hr-detail-tab button',{hasText:'評価を入力'}).count()===1,'実施後は評価の入力へ進む');
 
   console.log("\n— 5項目評価・ランクA —");
-  // 一覧NEXT → 対応モーダル → 面談・評価 → 評価を入力。主ボタンは1つ。
   await page.locator('.hr-detail-close').click();
-  await page.locator("#rows button.hr-list-cta").first().click();
-  await page.waitForSelector("#hr-work-primary");
-  check((await page.locator(".hr-work-task").innerText()).includes("面談結果と評価を確認してください")
-    && (await page.locator("#hr-work-primary").innerText()).includes("面談・評価を開く"), "対応モーダル：面談・評価を開く");
-  await page.locator("#hr-work-primary").click();
-  await page.locator("#hr-tab-interviews").waitFor();
-  await page.locator("#hr-detail-tab button", { hasText: "評価を入力" }).click();
+  await page.locator("#rows button.hr-list-cta").filter({hasText:"評価する"}).first().click();
+  await page.locator('#ev-rank').waitFor();
+  check(await page.locator('#hr-tab-interviews[aria-expanded=true]').count()===1,'面談・評価を開いて評価を直接入力');
   check(await page.locator("#action-root .hr-modal").isVisible(), "評価フォームが開く");
   const labels = await page.locator("#action-root .hr-modal label").allInnerTexts();
   for (const l of ["コミュニケーション", "経験・スキル", "志向性", "カルチャーフィット", "期待値／ポテンシャル"]) {
@@ -214,11 +209,8 @@ console.log("\n=== 面談 → 評価 → 社長推薦 まで、一続きで通�
   await page.locator("#rows button.hr-list-cta").first().click();
 
   console.log("\n— Aランク：社長推薦する —");
-  // 現在のUI：保存後は対応モーダルへ戻り、主ボタンが「社長推薦する」に変わる（文言は「最終判断を依頼」）
-  check((await page.locator(".hr-work-task").innerText()).includes("最終判断を依頼してください"), "次にすること：Aランク（最終判断を依頼）");
-  check((await page.locator("#hr-work-primary").innerText()).includes("社長推薦する"), "主ボタン：社長推薦する");
-  await page.locator("#hr-work-primary").click();
-  await page.waitForTimeout(400);
+  await page.locator('#rc-note').waitFor();
+  check(await page.locator('#hr-work-primary').count()===0,'推薦の入力まで確認画面を挟まない');
   check(await page.locator("#action-root .hr-modal").isVisible(), "推薦理由を書く欄が開く");
   await page.fill("#rc-note", "営業経験が強く、事業立ち上げ経験あり。報酬条件のみ社長面談で確認したい。");
   await page.locator("#action-root .hr-modal button", { hasText: "社長推薦する" }).click();

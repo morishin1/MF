@@ -114,7 +114,7 @@ const scope = await page.locator("#category-scope option").evaluateAll((xs) => x
 check(scope.some((t) => /^unassigned=未分類（1）/.test(t))
   && scope.some((t) => /^closed=終了した人（2）/.test(t)) && scope.some((t) => /^mugendojo=無限道場の受付（1）/.test(t)),
   `表示範囲：すべての採用区分1／未設定1／終了した人2／無限道場の受付1（いま ${scope.join(" | ")}）`);
-check(await page.locator("#category-scope").inputValue() === "unassigned", "初めは「すべての採用区分」");
+check(await page.locator("#category-scope").inputValue() === "active", "初めは「すべての採用区分」");
 {
   const rows = await page.locator("#rows").innerText();
   check(rows.includes("田中 一郎") && !rows.includes("山田 太郎"), "デフォルトの選考中には通常採用の対応中の応募者だけ出る（無限道場リードは出ない）");
@@ -126,10 +126,11 @@ check(await page.locator("#category-scope").inputValue() === "unassigned", "初�
 await page.goto(`${BASE}/hr/applicants.html?category=recruitment`);
 await page.waitForTimeout(800);
 // 旧「選考中」は表示範囲・区分タブとも「すべて」（active）を選ぶ
-check(await page.locator("#category-scope").inputValue() === "unassigned" && (await page.locator("#cat-tabs button.on").getAttribute("data-category")) === "unassigned"
+check(await page.locator("#category-scope").inputValue() === "active" && await page.locator("#cat-tabs button.on").count() === 0
   && (await page.locator("#rows").innerText()).includes("田中 一郎"), "旧URL ?category=recruitment は選考中（すべての採用区分）で開く");
 
 console.log("\n=== 終了タブ（見送り・辞退） ===");
+await page.locator("#filter-toggle").click();
 await page.selectOption("#category-scope", "closed");
 await page.waitForTimeout(300);
 {

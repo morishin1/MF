@@ -135,12 +135,12 @@ try{
  for(const width of [1440,390]){
   const {context,page,errors,state}=await open(owner,width,1000);
   await page.goto(BASE+'/hr/applicants.html');await page.locator('#rows [data-applicant]').first().waitFor();
-  assert.deepEqual(await page.locator('#thead th').allTextContents(),['','登録日時','応募者・職種','プロフィール','現在の状態','書類','社内メモ','NEXT','担当者']);
+  assert.deepEqual(await page.locator('#thead th').allTextContents(),['','応募日','応募者・職種','対応段階','面談・期限','書類','社内メモ','次の対応','担当者','']);
   const row=id=>page.locator('#rows [data-applicant="'+id+'"]');
   assert.equal(await row(Z).count(),0,'終了者は通常一覧に出ない');
-  assert.match(await row(A).locator('td').nth(1).textContent(),/2026\/11\/14 10:23/,'登録日時');
+  assert.equal(await row(A).locator('td').nth(1).textContent(),'2026/11/14','応募日だけを表示');
   assert.equal(await row(A).locator('[data-current-state]').count(),1,'現在の状態は1つ');
-  for(const [id,label] of [[A,'面談・評価を開く'],[B,'面談を設定する'],[C,'評価を入力'],[D,'手動で面談を設定'],[E,'面談タブを確認'],[F,'面談・評価を開く']]){
+  for(const [id,label] of [[A,'面談を確認'],[B,'面談を設定'],[C,'評価する'],[D,'面談を設定'],[E,'面談を確認'],[F,'面談を確認']]){
    assert.equal(await row(id).locator('.hr-list-cta').count(),1,'NEXTは1つ');
    assert.ok((await row(id).locator('.hr-list-cta').innerText()).includes(label),id+' のNEXT：'+label);
   }
@@ -186,7 +186,7 @@ try{
   await page.locator('#hr-work-secondary-action').click();await page.locator('#work-email').waitFor();await page.locator('#action-root').getByRole('button',{name:'戻る',exact:true}).click();
 
   // C：実施済み → 面談記録を確認する（開始は出さない）
-  await page.goto(BASE+'/hr/applicants.html');await row(C).waitFor();await row(C).locator('.hr-list-cta').click();await page.locator('#hr-work-record').waitFor();
+  await page.goto(BASE+'/hr/applicants.html?id='+C);await page.locator('#hr-work-record').waitFor();
   assert.equal(await page.locator('#hr-work-record').getAttribute('href'),'/hr/interviews.html?applicantId='+C+'&interviewId=iv-c');
   assert.ok(!(await page.locator('.hr-work-modal').innerText()).includes('面談を開始する'));
   assert.equal(await page.locator('#hr-work-link-lms,[data-lms-trial]').count(),0,'体験案内は非表示');
@@ -211,7 +211,7 @@ try{
    assert.ok(!(await page.locator('.hr-work-modal').innerText()).includes('面談を開始する'),id+' に開始を出さない');assert.equal(await page.locator('.hr-work-modal a[href*="interviews.html"]').count(),0);}
 
   // F：最終面談も、その人のその面談IDで開始。種類を区別し、案内メールは補助操作として残る
-  await page.goto(BASE+'/hr/applicants.html');await row(F).waitFor();assert.ok((await row(F).locator('.hr-list-cta').innerText()).includes('面談・評価を開く'));
+  await page.goto(BASE+'/hr/applicants.html');await row(F).waitFor();assert.ok((await row(F).locator('.hr-list-cta').innerText()).includes('面談を確認'));
   await row(F).locator('.hr-list-cta').click();await page.locator('#hr-work-primary').waitFor();
   assert.equal(await page.locator('#hr-work-primary').getAttribute('onclick'),"showApplicantInfo('interviews')");
   assert.match(await page.locator('.hr-work-task').innerText(),/実施状況を確認/);

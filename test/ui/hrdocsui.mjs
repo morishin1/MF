@@ -155,11 +155,11 @@ console.log("— 一覧：書類のそろい具合 —");
     "登録済み（確認待ち・確認済み）の印は1つも出さない");
 }
 
-console.log("\n— 行を押すと対応モーダル1枚。応募者詳細のタブは4つ —");
-await page.locator("#rows tr.click [data-current-state]").first().click();
+console.log("\n— 個別リンクで対応モーダル1枚。詳細は7項目 —");
+await page.goto(BASE+"/hr/applicants.html?id=a1");
 await workModal.locator("#hr-work-primary").waitFor();
 {
-  // 行クリックで開くのは右ドロワーではなく対応モーダル。主ボタンは1つ
+  // 個別リンクの対応モーダルには主ボタンが1つ
   check(await workModal.count() === 1 && await page.locator(".hr-detail").count() === 0, "対応モーダルが開く（詳細は重ねない）");
   check(await workModal.locator(".hr-work-primary").count() === 1 && (await page.locator("#hr-work-primary").innerText()).includes("面談・評価を開く"),
     "対応モーダルの主ボタンは「面談・評価を開く」1つ");
@@ -171,7 +171,7 @@ await workModal.locator("#hr-work-primary").waitFor();
   await page.locator(".hr-detail #hr-detail-tab").waitFor();
   check(await page.locator(".hr-detail").count() === 1 && await page.locator(".hr-work-modal").count() === 0, "応募者詳細が1枚で開く");
   const tabs = await plain(page.locator('.hr-applicant-section > summary .hr-section-title'));
-  check(tabs.join("/") === "応募者情報/書類・内定通知/面談・評価/連絡・履歴", `タブ（いま ${tabs.join("/")}）`);
+  check(tabs.join("/") === "応募者情報/面談・評価/2週間トライアル/無限道場・学習進捗/内定通知・契約書類/OFFICE・入社準備/連絡・対応履歴", `タブ（いま ${tabs.join("/")}）`);
   const ov = await page.locator("#hr-detail-tab").innerText();
   // 概要は値のある項目だけ（空欄は［詳細を表示］の中。応募者ドロワー改善 §6）。メールは未登録でも出す（送信に直結）
   for (const x of ["応募経路", "担当", "メール", "詳細を表示"]) {
@@ -192,10 +192,7 @@ await workModal.locator("#hr-work-primary").waitFor();
 
 console.log("\n— 評価の入力は中央モーダル（モーダルは同時に1枚） —");
 await page.locator("#rows tr.click .hr-list-cta").first().click();
-await workModal.locator("#hr-work-primary").waitFor();
-await page.locator("#hr-work-primary").click();
-await page.locator("#hr-tab-interviews[aria-expanded='true']").waitFor();
-await page.locator("#hr-detail-tab").getByRole("button", { name: "評価を入力", exact: true }).click();
+await page.locator("#hr-tab-interviews[aria-expanded='true']").waitFor({state:"attached"});
 await page.locator("#ev-rank").waitFor();
 {
   check(await page.locator(".hr-drawer").count() === 0, "右ドロワーを重ねない");
@@ -232,7 +229,7 @@ await page.locator("#ev-rank").waitFor();
   const before = detailFetches;
   await page.locator("#action-root .hr-modal button", { hasText: "保存する" }).click();
   await page.locator('.hr-detail-close').click();
-  await page.locator("#rows tr.click [data-current-state]").first().click();
+  await page.goto(BASE+"/hr/applicants.html?id=a1");
   await page.locator("#hr-work-primary", { hasText: "社長推薦する" }).waitFor();
   check(calls.some((c) => c.rank === "A" && c.scores?.communication === "great"), "評価を保存（既存の API のまま）");
   check(await page.locator("#action-root .hr-modal").count() === 0, "保存後にモーダルを閉じる");

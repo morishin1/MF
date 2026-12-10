@@ -118,25 +118,24 @@ console.log("\n=== 一覧：対応期限と、毎日の確認順 ===");
   const { page, errs } = await openPage();
   await page.goto(`${BASE}/hr/applicants.html`);
   await page.locator(".hr-table tr.click").first().waitFor({ timeout: 15000 });
-  // 対応期限・警告の独立した列は無くなった。期限は「現在の状態」の横の時計アイコン、
-  // 毎日の確認順は並び順（#list-sort）の「対応優先順」で見る。旧「期限・警告の列がある」を置き換えた
+  // 面談予定・対応期限は日付で表示し、対応優先順にも並べ替えられる。
   const heads = (await page.locator("#thead th").allInnerTexts()).map((h) => h.trim()).filter(Boolean);
-  check(heads.join("/") === "登録日時/応募者・職種/プロフィール/現在の状態/書類/社内メモ/NEXT/担当者", `一覧の列（${heads.join(" / ")}）`);
+  check(heads.join("/") === "応募日/応募者・職種/対応段階/面談・期限/書類/社内メモ/次の対応/担当者", `一覧の列（${heads.join(" / ")}）`);
   const nameList = async () => (await page.locator(".hr-table tr.click .hr-nm").allInnerTexts()).map((n) => n.trim()).join("|");
   check(await nameList() === "その他 太郎|新規 次郎|推薦 四郎|今日 三郎|期限超過 花子", `既定は新着順（${await nameList()}）`);
   await page.selectOption("#list-sort", "priority");
   check(await nameList() === "期限超過 花子|今日 三郎|新規 次郎|その他 太郎|推薦 四郎",
     `対応優先順：期限超過 → 今日対応 → 新規応募 → その他（${await nameList()}）`);
   const row = page.locator(".hr-table tr.click", { hasText: "期限超過 花子" });
-  check((await row.locator(".hr-clock").getAttribute("title")).includes("2026-10-01"), "行に対応期限（時計アイコンの説明）");
-  check(await row.locator(".hr-clock.over").count() === 1 && (await row.locator(".hr-clock.over").getAttribute("aria-label")).includes("期限超過"), "期限超過は赤（.over）");
+  check((await row.locator(".hr-due").getAttribute("datetime")).includes("2026-10-01"), "行に対応期限の日付");
+  check(await row.locator(".hr-due.over").count() === 1 && (await row.locator(".hr-due.over").getAttribute("aria-label")).includes("期限超過"), "期限超過は赤（.over）");
   const today = page.locator(".hr-table tr.click", { hasText: "今日 三郎" });
-  check(await today.locator(".hr-clock").count() === 1 && await today.locator(".hr-clock.over").count() === 0
-    && (await today.locator(".hr-clock").getAttribute("title")) === `対応期限：${TODAY}`, "今日が期限の人は、超過ではない期限の印");
-  check(await page.locator(".hr-table tr.click", { hasText: "その他 太郎" }).locator(".hr-clock").count() === 0, "期限の無い人には印を出さない");
+  check(await today.locator(".hr-due").count() === 1 && await today.locator(".hr-due.over").count() === 0
+    && (await today.locator(".hr-due").getAttribute("datetime")) === TODAY, "今日が期限の人は、超過ではない期限の印");
+  check(await page.locator(".hr-table tr.click", { hasText: "その他 太郎" }).locator(".hr-due").count() === 0, "期限の無い人には印を出さない");
   // 警告の列（評価未入力・メール未登録）は無くなった。同じことは「現在の状態」と NEXT で分かる
-  check((await row.locator("[data-current-state]").innerText()).trim() === "評価入力待ち" && (await row.locator(".hr-list-cta").innerText()).includes("評価を入力"),
-    "評価が未入力の人：現在の状態「評価入力待ち」・NEXT「評価を入力」");
+  check((await row.locator("[data-current-state]").innerText()).trim() === "評価待ち" && (await row.locator(".hr-list-cta").innerText()).includes("評価する"),
+    "評価が未入力の人：現在の状態「評価待ち」・NEXT「評価する」");
   // メール未登録は、対応モーダルの補助操作（メールアドレスを登録する）で分かる
   await page.locator(".hr-table tr.click", { hasText: "新規 次郎" }).locator(".hr-list-cta").click();
   await page.locator("#hr-detail-box.hr-work-modal #hr-work-secondary-action").waitFor();
@@ -219,7 +218,7 @@ console.log("\n=== 対応モーダル・応募者詳細の順番・進捗・面�
   check((await page.locator(".hr-agreement-flow li.now").innerText()).includes("代表面談")
     && await page.locator('.hr-agreement-flow li[aria-current="step"]').count() === 1, "いまは代表面談（社長推薦の段階）");
   const tabs = await plain(page.locator('.hr-applicant-section > summary .hr-section-title'));
-  check(tabs.join("/") === "応募者情報/書類・内定通知/面談・評価/連絡・履歴", `タブ（${tabs.join("/")}）`);
+  check(tabs.join("/") === "応募者情報/面談・評価/2週間トライアル/無限道場・学習進捗/内定通知・契約書類/OFFICE・入社準備/連絡・対応履歴", `タブ（${tabs.join("/")}）`);
   check((await page.locator("#hr-basic").innerText()).includes("Wantedly"), "詳細にも応募媒体が見える");
   check(await page.locator("#hr-detail-next, #hr-detail-tab .hr-next").count() === 0, "応募者情報にNEXTを重複表示しない（主操作は対応モーダルのみ）");
 
@@ -236,18 +235,16 @@ console.log("\n=== 対応モーダル・応募者詳細の順番・進捗・面�
   check((await page.locator("#hr-detail-tab .hr-doc-fold summary").innerText()).includes("履歴（1件）"), "連絡・履歴タブに選考・操作の履歴");
 
   // NEXT ACTION は詳細のどのタブにも出すのではなく、対応モーダルが受け持つ（旧「タブを変えても NEXT ACTION は見える」を置き換え）。
-  // 詳細を閉じて、一覧の NEXT から対応モーダルを開き、主ボタンで社長推薦する
+  // 詳細を閉じて、一覧から直接推薦理由を入力する
   await page.locator('.hr-detail-close').click();
   await page.locator('#rows tr[data-applicant="a5"] .hr-list-cta').click();
-  await page.locator("#hr-detail-box.hr-work-modal #hr-work-primary").waitFor();
-  await page.locator("#hr-work-primary").click();
   await page.locator("#rc-note").waitFor({ timeout: 5000 });
   await page.fill("#rc-note", "ぜひ会ってほしい");
   await page.locator("#action-root .btn-primary").last().click();
   await page.waitForTimeout(800);
   check(posted.some((p) => p.id === "a5" && p.stage === "ceo_interview" && p.status === "ceo_interview_pending" && p.recommendNote === "ぜひ会ってほしい"),
     "社長推薦すると 選考：社長面談・状態：社長面談設定待ち");
-  check(await page.locator("#rc-note").count() === 0 && await page.locator("#hr-detail-box.hr-work-modal").count() === 1, "推薦のフォームが閉じて、対応モーダルに戻る");
+  check(await page.locator("#rc-note").count() === 0 && await page.locator("#hr-detail-box.hr-detail #hr-section-interviews[open]").isVisible(), "推薦のフォームが閉じて、面談・評価へ戻る");
   check(!errs.length, `JSエラーなし ${errs.join(" / ")}`);
 
   await page.setViewportSize({ width: 390, height: 800 });
