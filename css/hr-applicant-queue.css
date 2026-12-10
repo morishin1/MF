@@ -2,6 +2,8 @@
 .hr-list-head,.hr-row-person,.hr-row-files,.hr-find,.hr-filter-toggle {display:flex;align-items:center}
 .hr-list-head {justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .hr-list-head h1.hr-title,.hr-list-head .hr-subnav {margin:0}
+.hr-list-title {font-size:24px;font-weight:700}
+.hr-list-title h1 {display:inline}
 .hr-list-head .hr-list-total {vertical-align:middle;margin-left:5px}
 .hr-list-head .slack-history-entry {display:inline-flex;align-items:center;gap:5px;margin:0}
 body.hr-app .hr-list-card {padding:0 16px 10px}
@@ -109,7 +111,7 @@ body.hr-app .hr-table[data-list-kind=standard] #thead th:last-child {width:34px}
   .hr-table[data-list-kind=standard] tbody {grid-template-columns:minmax(0,1fr)}
   body.hr-app .hr-list-card {padding:0 9px 10px}
   .hr-list-head {margin-bottom:10px}
-  .hr-list-head h1.hr-title {font-size:20px}
+  .hr-list-title,.hr-list-head h1.hr-title {font-size:20px}
   .hr-list-card .hr-stage-tabs button {height:36px;padding:6px 3px;font-size:12px}
   .hr-list-card .hr-stage-tabs button .n {margin-left:3px;padding:0 3px}
   .hr-find {flex:1 1 215px;min-width:0}

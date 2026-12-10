@@ -120,8 +120,8 @@
       "hash": "27498365cd684b6f"
     },
     "js/hr-applicant-list.js": {
-      "version": "20261115next9",
-      "hash": "9fc6709626bdb9a2"
+      "version": "20261210",
+      "hash": "5c50dc441a745eec"
     },
     "js/hr-pdf-flow-ui.js": {
       "version": "20261114autopdf1",
@@ -180,8 +180,8 @@
       "hash": "821ded46507c224c"
     },
     "js/hr-learning-client.js": {
-      "version": "20261117learning1",
-      "hash": "4c130dcf2121b08d"
+      "version": "20261210",
+      "hash": "4f6134dd262db2e0"
     },
     "js/hr-learning.js": {
       "version": "20261117learning2",
@@ -342,6 +342,10 @@
     "css/work-task-list.css": {
       "version": "worklist1",
       "hash": "5879f758d20d9022"
+    },
+    "css/hr-applicant-queue.css": {
+      "version": "20261210",
+      "hash": "d929cb4428aab833"
     }
   }
 }
