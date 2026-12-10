@@ -647,7 +647,7 @@
 <script src="../js/hr-nav-v2.js?v=20261117learning1"></script>
 <script src="../js/jst.js?v=20261114portal2"></script>
 <script src="../js/hr-lms-trial.js?v=20261114consent1"></script>
-<script src="../js/hr-applicant-list.js?v=20261210"></script>
+<script src="../js/hr-applicant-list.js?v=20261211office1"></script>
 <script src="../js/hr-applicant-compact.js?v=20261126live2"></script>
 <script src="../js/hr-hiring-overview.js?v=20261116overview1"></script>
 <script src="../js/hr-modal-ui.js?v=20261114portal2"></script>
@@ -1363,26 +1363,65 @@
   // 次にすることの選択は「既定の操作」または「管理用の対応段階」。
   // 社長面談・評価・採用判断・本人の合意を偽って登録しない。
   const nextChoiceMessages=new Map(),nextChoiceBusy=new Set();
-  function nextChoiceHtml(a) {
-    const phases=HRApplicantList.nextStageChoices(a);
-    return '<option value="" selected>変更先を選択してください</option>'
-      +(phases.length?'<optgroup label="対応段階を変更（本人への送信なし）">'
-        +phases.map(p=>'<option value="'+esc(p.value)+'">'+esc((p.recommended?'★ メモからの候補：':'')+p.label)+'</option>').join('')+'</optgroup>':'');
+  // タブと同じ順序・名称を使い、採否や本人の回答とは独立した担当段階として扱う。
+  function stageAllowed(a,key) {
+    if(isWorkflowLocked(a)||isClosedApplicant(a)||a.leadCategory==='mugendojo')return false;
+    if(['office','offer'].includes(key)&&['hold','rejected'].includes(a.decision))return false;
+    if(key==='office'&&a.offerType==='training')return false;
+    return !['office','trial'].includes(key)||canDecide||a.decision==='hired';
+  }
+  function stageOptions(rows,prefix=''){
+    return '<option value="">選択してください</option>'+LIST_STAGES.map(({key,label})=>{
+      const disabled=rows.some(a=>!stageAllowed(a,key))||rows.every(a=>HRApplicantList.queueStage(a)===key);
+      return `<option value="${prefix}${key}" ${disabled?'disabled':''}>${label}</option>`;
+    }).join('');
+  }
+  function officeFields(id) {
+    return `<div id="${id}-office" hidden style="margin-top:12px">
+      <label for="${id}-message">OFFICEへの依頼内容（任意）</label>
+      <textarea id="${id}-message" maxlength="300" rows="2" style="width:100%;box-sizing:border-box" placeholder="例　契約開始日と契約条件を確認してください"></textarea>
+      <p class="hr-phase-help">OFFICEに新着として届きます。空欄でも次の作業が表示されます。採否や本人の承諾は変わりません。</p></div>`;
+  }
+  function statusMode(id,rows,prefix,keys) {
+    const sel=el(id),link=el(id+'-fine'),fine=sel.dataset.fine==='true';
+    sel.dataset.fine=String(!fine);
+    sel.innerHTML=fine?stageOptions(rows,prefix):'<option value="">選択してください</option>'+keys.map(k=>
+      `<option value="${prefix?'status:':''}${esc(k)}">${esc(STATUS_LABEL[k])}</option>`).join('');
+    link.textContent=fine?'細かい対応状況を変更':'タブの段階に戻る';
+    sel.onchange();sel.focus();
+  }
+  async function saveListStage(row,key,officeMessage){
+    const id=row.id;
+    const editor=noteEditors.get(id);
+    if(editor&&(noteDirty(editor)||editor.inFlight||editor.error))throw Error('メモを保存してから変更してください。');
+    const payload={id,to:key,expectedUpdatedAt:row.updatedAt};
+    const check=await API.api('/api/hr/progress',{method:'POST',body:{...payload,dryRun:true}});
+    if(!check?.token||check?.warnings?.length)throw Error('応募者詳細で現在の状態を確認してください。');
+    const result=await API.api('/api/hr/progress',{method:'POST',body:{
+      ...payload,token:check.token,method:'other',confirmedOn:jstYmd(),
+      ...(key==='office'?{officeMessage}:{}),note:'応募者一覧で対応段階を変更'
+    }});
+    if(!result?.ok)throw Error('更新を確認できませんでした。再読み込みしてください。');
   }
   function openNextPhaseModal(id) {
     const a=applicants.find(x=>x.id===id);
     if(!a||isWorkflowLocked(a)||isClosedApplicant(a))return;
     const statuses=manualStatusKeys.filter(k=>k!==a.status&&!['passed','declined'].includes(k)
       &&(canDecide||![k,a.status].includes('ceo_decision_pending')));
+    const hint=HRApplicantList.nextStageChoices(a).find(p=>p.recommended);
     openHrModal(`<section class="hr-next-phase-modal"><div class="hr-work-heading"><h2>対応段階を変更</h2><button type="button" class="btn btn-secondary" onclick="closeHrModal()">閉じる</button></div>
-      <p><b>${esc(a.name)}</b> ／ 現在：${esc(HRApplicantList.view(a).label)}</p>
+      <p><b>${esc(a.name)}</b> ／ 現在：${esc(HRApplicantList.queueLabel(a))}</p>
       <p class="hr-phase-help">面談の実施・採否・本人の合意は、各手続きで記録します。</p>
-      <label for="hr-next-phase">変更先</label><select id="hr-next-phase" data-next-select="${esc(id)}" aria-label="変更先の対応段階" onchange="clearNextPhaseMessage()">${nextChoiceHtml(a)}
-        ${statuses.length?`<optgroup label="対応状況を変更">${statuses.map(k=>`<option value="status:${k}">${esc(STATUS_LABEL[k])}</option>`).join('')}</optgroup>`:''}</select>
-      <p class="hr-phase-help">対応状況を選ぶと、保存前に変更内容を確認できます。本人へのメールは送信されません。</p><p id="hr-phase-message" role="status" aria-live="polite"></p>
+      <label for="hr-next-phase">変更先</label><select id="hr-next-phase" data-next-select="${esc(id)}" aria-label="変更先の対応段階" onchange="clearNextPhaseMessage()">${stageOptions([a],'phase:')}</select>
+      ${officeFields('hr-next-phase')}
+      ${hint?`<p class="hr-phase-help">★ メモからの候補：${esc(hint.label)}</p>`:''}
+      ${statuses.length?'<button class="hr-text-button" type="button" id="hr-next-phase-fine">細かい対応状況を変更</button>':''}
+      <p id="hr-phase-message" role="status" aria-live="polite"></p>
       <div class="hr-phase-footer"><button class="btn btn-secondary" type="button" onclick="closeHrModal()">キャンセル</button><button class="btn btn-primary" type="button" id="hr-phase-confirm" onclick="confirmNextPhase('${esc(id)}',this)">変更を保存</button></div></section>`);
+    if(el('hr-next-phase-fine'))el('hr-next-phase-fine').onclick=()=>statusMode('hr-next-phase',[a],'phase:',statuses);
   }
   function clearNextPhaseMessage(){
+    el('hr-next-phase-office').hidden=el('hr-next-phase').value!=='phase:office';
     el('hr-phase-message').textContent='';
     el('hr-phase-confirm').textContent=el('hr-next-phase').value.startsWith('status:')?'変更を確認':'変更を保存';
   }
@@ -1391,33 +1430,25 @@
     if(!select?.value){if(message)message.textContent='変更先を選択してください。';return;}
     if(select.value.startsWith('status:'))return openListEdit(id,'status',select.value.slice(7));
     button.disabled=true;
-    try{const ok=await chooseListNext(id,select);if(ok)closeHrModal();else if(message?.isConnected)message.textContent=el('hr-next-result-'+id)?.textContent||'変更できませんでした。現在の状態を確認してください。';}
-    finally{if(button.isConnected)button.disabled=false;}
+    const toggle=el('hr-next-phase-fine');
+    if(toggle)toggle.disabled=true;
+    try{const ok=await chooseListNext(id,select);if(ok&&message?.isConnected)closeHrModal();else if(message?.isConnected)message.textContent=el('hr-next-result-'+id)?.textContent||'変更できませんでした。現在の状態を確認してください。';}
+    finally{if(button.isConnected)button.disabled=false;if(toggle)toggle.disabled=false;}
   }
   // 保存ボタンで明示確認した後だけ、最新状態と権限を検証して社内の対応段階を保存する。
   async function chooseListNext(id,select) {
-    const selected=select.value;select.value='';
+    const selected=select.value;
     if(!selected||nextChoiceBusy.has(id))return;
     if(selected==='open')return runListNext(id,true);
     if(!selected.startsWith('phase:'))return;
     const key=selected.slice(6),row=applicants.find(a=>a.id===id);
-    if(!row||!HRApplicantList.nextStageChoices(row).some(c=>c.key===key))return;
-    const editor=noteEditors.get(id);
+    if(!row||!stageAllowed(row,key)||!LIST_STAGES.some(c=>c.key===key))return;
     const msg=el('hr-next-result-'+id);
-    if(editor&&(noteDirty(editor)||editor.inFlight||editor.error)) {
-      if(msg){msg.textContent='メモを保存してから変更してください。';msg.style.color='#b3261e';}
-      return;
-    }
     nextChoiceBusy.add(id);select.disabled=true;
     if(msg){msg.textContent='変更中…';msg.style.color='#386a47';}
     try{
-      const check=await API.api('/api/hr/progress',{method:'POST',body:{id,to:key,dryRun:true}});
-      if(!check?.token||check?.warnings?.length)throw new Error('状態の確認が必要です。応募者詳細から確認してください。');
-      const result=await API.api('/api/hr/progress',{method:'POST',body:{
-        id,to:key,token:check.token,method:'other',confirmedOn:jstYmd(),
-        note:'NEXTの選択から対応段階を更新（本人への通知・採用判断の確定なし）'
-      }});
-      if(!result?.ok)throw new Error('更新を確認できませんでした。再読み込みしてください。');
+      await saveListStage(row,key,el('hr-next-phase-message').value);
+      if(select.isConnected&&stageFilter&&LIST_STAGES.some(s=>s.key===stageFilter)){stageFilter=key;saveView();}
       nextChoiceMessages.set(id,'対応段階を変更しました');
       await load();
       return true;
@@ -1460,7 +1491,7 @@
     return '';
   }
   function workGuidance(a) {
-    if(!officeWorkspace&&HRApplicantList.officeTarget(a))return {stage:'office',key:'detail',tab:'office',label:'OFFICE対応',instruction:'OFFICEで契約・入社準備を進めます。',cta:'引継ぎを確認'};
+    if(!officeWorkspace&&HRApplicantList.officeTarget(a))return {stage:'office',key:'detail',tab:'office',label:'OFFICE',instruction:a.agreementSource?'OFFICEで契約・入社準備を進めます。':'OFFICEに依頼済みです。本人の承諾は未確認です。',cta:'引継ぎを確認'};
     const guide=HRApplicantList.guidance(withContactAction(a));
     if(guide.stage==='trial')return {...guide,tab:'trial'};
     if(guide.key==='conduct'&&a.stage==='ceo_interview'&&(detail.interviews||[]).some(iv=>iv.id===a.nextInterviewId&&iv.kind==='ceo'&&!iv.canceled&&!iv.done))return {...guide,key:'finalInterviewInvite',cta:'最終面談の案内を作る',instruction:'面談日時と案内文を確認して、本人への送信を進めてください。'};
@@ -1504,7 +1535,7 @@
     const task=['formalContract','openContract'].includes(g.key)?'正式な労働条件通知書・契約書はOffice人事労務で準備します。':pdfTarget?'ローカルで作成したPDFをアップロードして内容を確認してください。アップロードだけでは本人に送信・公開されません。':pendingInterview?'面談の実施状況を確認し、必要に応じて記録・評価を行ってください。':g.key==='evaluate'?'面談結果と評価を確認してください。':g.instruction;
     const statusOptions=workStatusOptions(a);
     const stateControl=statusOptions.length? `<select id="hr-work-status" class="hr-work-state-select" aria-label="${esc(a.name)}の現在の状態と変更先" onchange="chooseWorkStatus(this.value,this)">
-        <option value="">${esc(g.label)}（現在）</option><optgroup label="対応中の段階を変更">${statusOptions.map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join('')}</optgroup>
+        <option value="">${esc(HRApplicantList.queueLabel(a))}（現在）</option><optgroup label="対応中の段階を変更">${statusOptions.map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join('')}</optgroup>
         <option value="__response_status__">保留・見送りなどの対応状況…</option></select>`
       : `<b>${esc(g.label)}</b><button class="hr-text-button" id="hr-work-status" onclick="openStatusChange()"><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>状態を変更する</button>`;
     const primary=pendingInterview
@@ -1533,12 +1564,11 @@
   function workStatusOptions(a) {
     const m=detail?.progressMoves;
     if(!m||m.locked||a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status))return [];
-    const current=a.manualProgress?.phase||HRApplicantList.pipeline(a).stage;
-    // 合格通知は正式な採用判断後、合意とOffice引継ぎは専用の手続き後だけ。
-    // 対応中の表示段階の変更で、未確定の採用事実を確定済みに見せない。
-    return (m.options||[]).filter(o=>o.state==='allowed'&&o.key!==current
-      && !['agreement','office'].includes(o.key)
-      && (!['offer','trial','terms'].includes(o.key)||a.decision==='hired'));
+    // 採用決定時の自動依頼は重ねて出さない。詳細からの内定準備は従来の権限を維持する。
+    return LIST_STAGES.filter(s=>s.key!==HRApplicantList.queueStage(a)&&stageAllowed(a,s.key)
+      &&!(s.key==='office'&&a.decision==='hired'&&!a.manualProgress)
+      &&!(s.key==='offer'&&!canDecide&&a.decision!=='hired')
+      &&m.options.some(o=>o.key===s.key&&o.state==='allowed'));
   }
   function chooseWorkStatus(key,select) {
     if(select)select.value='';
@@ -1549,9 +1579,9 @@
   }
   function detailStatusPicker(a) {
     const choices=workStatusOptions(a);
-    if(!choices.length)return '<span class="hr-pill">'+esc(HRApplicantList.view(a).label)+'</span>';
+    if(!choices.length)return '<span class="hr-pill">'+esc(HRApplicantList.queueLabel(a))+'</span>';
     return '<select class="hr-detail-state-select" id="hr-detail-status" aria-label="現在の状態・変更先を選択" onchange="chooseWorkStatus(this.value,this)">'
-      +'<option value="">'+esc(HRApplicantList.view(a).label)+'（現在）</option>'
+      +'<option value="">'+esc(HRApplicantList.queueLabel(a))+'（現在）</option>'
       +choices.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.label)+'</option>').join('')
       +'<option value="__response_status__">保留・見送りなど…</option></select>';
   }
@@ -1588,14 +1618,14 @@
     const a=detail.applicant;
     if(detail.progressMoves)return openStepMove(null);
     if(a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status)||!detail.stepMoves){
-      openActionModal(`<h2>状態を変更する</h2><p>${esc(a.name)}：${esc(HRApplicantList.view(a).label)}</p><p class="muted">${a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status)?'本人の合意・契約の記録に合わせて進む状態です。専用の手続きで確認してください。':'変更できる状態を取得できませんでした。応募者情報から確認してください。'}</p><div class="hr-of-actions"><button class="btn btn-primary" onclick="closeAction();showApplicantInfo('docs')">書類・契約を確認する</button><button class="btn btn-secondary" onclick="closeAction()">戻る</button></div>`);return;
+      openActionModal(`<h2>状態を変更する</h2><p>${esc(a.name)}：${esc(HRApplicantList.queueLabel(a))}</p><p class="muted">${a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status)?'本人の合意・契約の記録に合わせて進む状態です。専用の手続きで確認してください。':'変更できる状態を取得できませんでした。応募者情報から確認してください。'}</p><div class="hr-of-actions"><button class="btn btn-primary" onclick="closeAction();showApplicantInfo('docs')">書類・契約を確認する</button><button class="btn btn-secondary" onclick="closeAction()">戻る</button></div>`);return;
     }
     openStepMove(null);
   }
   function openManualStatusModal() {
     const a=detail.applicant;
     const options=(detail.statusOptions||[]).filter(o=>manualStatusKeys.includes(o.key)&&o.key!==a.status);
-    openActionModal(`<h2>対応状況を変更する</h2><p class="hr-sub">${esc(a.name)} ／ 現在：${esc(HRApplicantList.view(a).label)}</p><label for="work-status">変更後の対応状況</label><select id="work-status" onchange="el('work-status-confirm').disabled=!this.value"><option value="">選んでください</option>${options.map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join('')}</select><div class="hr-of-actions"><button class="btn btn-primary" id="work-status-confirm" disabled onclick="confirmManualStatus()">変更内容を確認する</button><button class="btn btn-secondary" onclick="openStatusChange()">戻る</button></div>`);
+    openActionModal(`<h2>対応状況を変更する</h2><p class="hr-sub">${esc(a.name)} ／ 現在：${esc(HRApplicantList.queueLabel(a))}</p><label for="work-status">変更後の対応状況</label><select id="work-status" onchange="el('work-status-confirm').disabled=!this.value"><option value="">選んでください</option>${options.map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join('')}</select><div class="hr-of-actions"><button class="btn btn-primary" id="work-status-confirm" disabled onclick="confirmManualStatus()">変更内容を確認する</button><button class="btn btn-secondary" onclick="openStatusChange()">戻る</button></div>`);
   }
   function confirmManualStatus() { const value=el('work-status')?.value;if(!value)return;const id=detail.applicant.id;closeAction();openListEdit(id,'status',value); }
 
@@ -1934,31 +1964,56 @@
     }finally{if(btn.isConnected)btn.disabled=false;}
   }
   function openBulkStatusModal() {
-    const n = selectedIds.size;
-    if(applicants.some(a=>selectedIds.has(a.id)&&isWorkflowLocked(a)))return openHrModal('<h2>変更できません</h2><p>通知書・合意・入社の記録がある方を選択から外してください。</p><button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>');
+    const rows=applicants.filter(a=>selectedIds.has(a.id));
+    if(!rows.length)return;
+    if(rows.some(isWorkflowLocked))return openHrModal('<h2>変更できません</h2><p>通知書・合意・入社の記録がある方を選択から外してください。</p><button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>');
     openHrModal(`
       <h2 style="font-size:17px;font-weight:700;color:#1b2440;margin:0 0 6px;">ステータス変更</h2>
-      <p class="hr-sub" style="margin:0 0 14px;">${n}名のステータスを変更します。</p>
-      <label>変更後のステータス</label>
-      <select id="bs-status"><option value="">選択してください</option>${Object.entries(STATUS_LABEL).filter(([k])=>manualStatusKeys.includes(k)&&(canDecide||k!=="ceo_decision_pending")).map(([k, l]) =>
-        `<option value="${esc(k)}">${esc(l)}</option>`).join("")}</select>
-      <div id="bs-msg" class="err-text" style="margin:10px 0;"></div>
+      <p class="hr-sub" style="margin:0 0 14px;">${rows.length}名のステータスを変更します。</p>
+      <label for="bs-status">変更後のステータス</label>
+      <select id="bs-status">${stageOptions(rows)}</select>
+      ${officeFields('bs-status')}
+      <button type="button" class="hr-text-button" id="bs-status-fine">細かい対応状況を変更</button>
+      <div id="bs-msg" role="status" class="err-text" style="margin:10px 0;"></div>
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <button class="btn btn-primary" onclick="submitBulkStatus(this)">変更する</button>
+        <button class="btn btn-primary" id="bs-submit">変更する</button>
         <button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>
       </div>`);
+    const select=el('bs-status'),btn=el('bs-submit'),fine=el('bs-status-fine');
+    select.onchange=()=>{
+      el('bs-status-office').hidden=select.value!=='office';
+      el('bs-msg').textContent='';
+    };
+    fine.onclick=()=>statusMode('bs-status',rows,'',manualStatusKeys.filter(k=>canDecide||k!=='ceo_decision_pending'));
+    btn.onclick=()=>submitBulkStatus(btn,rows);
   }
 
-  async function submitBulkStatus(btn) {
-    const msg = el("bs-msg"); msg.textContent = "";
-    if(!el("bs-status").value){msg.textContent="変更先を選択してください。";return;}
-    const ids = [...selectedIds];
+  async function submitBulkStatus(btn,rows) {
+    const msg=el('bs-msg'),sel=el('bs-status'),key=sel.value,fine=el('bs-status-fine');
+    if(!key){msg.textContent='変更先を選択してください。';return;}
+    const ids=rows.map(a=>a.id),specific=sel.dataset.fine==='true',errors=[];
+    const message=el('bs-status-message').value;
+    sel.disabled=fine.disabled=true;
     try {
-      await KPLayout.busy(btn, "変更中…", () => API.setHrApplicantsStatus(ids, el("bs-status").value));
-      closeHrModal();
-      selectedIds.clear();
+      await KPLayout.busy(btn,'変更中…',async()=>{
+        if(specific)return API.setHrApplicantsStatus(ids,key);
+        const targets=rows.filter(a=>HRApplicantList.queueStage(a)!==key);
+        if(!targets.length||targets.some(a=>!stageAllowed(a,key)))throw Error('変更できない対象者が含まれています。');
+        for(let i=0;i<targets.length;i+=4){
+          await Promise.all(targets.slice(i,i+4).map(async a=>{
+            try{await saveListStage(a,key,message);}
+            catch(e){errors.push({id:a.id,reason:a.name+'　'+(e.hint||e.detail||e.message||'変更できませんでした')});}
+          }));
+        }
+      });
+      ids.forEach(id=>selectedIds.delete(id));
+      errors.forEach(e=>selectedIds.add(e.id));
+      if(msg.isConnected&&!errors.length&&!specific&&stageFilter&&LIST_STAGES.some(s=>s.key===stageFilter)){stageFilter=key;saveView();}
+      if(msg.isConnected)closeHrModal();
       await load();
-    } catch (e) { msg.textContent = e.hint || e.detail || e.message || "変更できませんでした"; }
+      if(errors.length)openHrModal(`<h2>${errors.length}名を変更できませんでした</h2><p>未変更の方を選択したままにしています。</p>${errors.map(e=>'<p>'+esc(e.reason)+'</p>').join('')}<button class="btn btn-secondary" onclick="closeHrModal()">閉じる</button>`);
+    } catch (e) { msg.textContent=e.hint||e.detail||e.message||'変更できませんでした'; }
+    finally{sel.disabled=fine.disabled=false;}
   }
 
   function openBulkRecruiterModal() {
@@ -2177,18 +2232,23 @@
   let stepMoveFlow = null;   // { key, seq, check:{warnings,notes,from,to}|null, error }
   function openStepMove(preselect) {
     const manual=Boolean(detail?.progressMoves);
-    const m = detail?.progressMoves||detail?.stepMoves;
+    const moves=detail?.progressMoves||detail?.stepMoves;
+    const m=manual?{...moves,options:LIST_STAGES.flatMap(s=>{
+      const option=moves.options.find(o=>o.key===s.key);
+      return option?[{...option,label:s.label,...(HRApplicantList.queueStage(detail.applicant)===s.key?{state:'current'}:{})}]:[];
+    })}:moves;
     if (!m) return;
     const a = detail.applicant;
     const pick = preselect && m.options.find(o=>o.key===preselect)?.state === "allowed" ? preselect : null;
     stepMoveFlow = { key: null, seq: 0, check: null, error: null, manual, applicantId:a.id };
     openActionModal(`
       <h2 style="font-size:17px;margin:0 0 8px;">状態を変更する</h2>
-      <p class="hr-sub">${esc(a.name)} ／ 現在：${esc(HRApplicantList.view(a).label)}</p>
+      <p class="hr-sub">${esc(a.name)} ／ 現在：${esc(HRApplicantList.queueLabel(a))}</p>
       ${m.locked?`<p class="banner warn" id="mv-locked">${esc(m.locked)}</p>`:''}
       
       <label for="mv-to">変更後の状態</label><select id="mv-to" onchange="pickStepMove(this.value)"><option value="">選んでください</option>${m.options.map(o=>`<option value="${esc(o.key)}" ${o.state==='allowed'?'':'disabled'}>${esc(manual?o.label:({applied:'事前選考',casual_interview:'カジュアル面談',ceo_recommend:'代表面談への推薦',ceo_interview:'代表面談',offer:'合格通知',joining_scheduled:'OFFICE'})[o.key]||o.label)}${o.state==='current'?'（現在）':o.state==='blocked'?'（変更不可）':''}</option>`).join('')}</select>${m.options.some(o=>o.state==='blocked'&&o.reason)?`<details class="hr-doc-fold" id="mv-blocked-details"><summary>変更できない項目の理由</summary><ul class="hr-move-reasons" id="mv-reasons">${m.options.filter(o=>o.state==='blocked'&&o.reason).map(o=>`<li><b>${esc(o.label)}</b>：${esc(o.reason)}</li>`).join('')}</ul></details>`:''}
       ${manual?`<details class="hr-progress-confirmation" id="mv-extra"><summary>確認方法・日付を変更（任意）</summary><div><label for="mv-method">確認方法</label><select id="mv-method" onchange="syncStepMove()"><option value="other" selected>管理上の更新（連絡なし）</option><option value="phone">電話で確認</option><option value="interview">面談で確認</option><option value="email">メールで確認</option></select></div><div><label for="mv-date">確認・更新日</label><input id="mv-date" type="date" value="${jstYmd()}" max="${jstYmd()}" onchange="syncStepMove()"></div></details>`:''}
+      ${manual?officeFields('mv-to'):''}
       <div id="mv-check"></div>
       ${manual?'':`<label for="mv-reason-choice" style="margin-top:10px;">確認・変更の理由</label><select id="mv-reason-choice" onchange="selectMoveReason(this.value)"><option value="">選んでください</option><option value="電話で確認済み">電話で確認</option><option value="面談で確認済み">面談で確認</option><option value="応募内容を確認済み">応募内容を確認</option><option value="選考の進捗を訂正">進捗を訂正</option><option value="前の状態へ戻す">前の状態へ戻す</option><option value="__other__">その他（入力）</option></select><textarea id="mv-reason" rows="2" maxlength="500" hidden placeholder="変更の理由を入力してください" aria-label="その他の変更理由" oninput="syncStepMove()"></textarea>`}
       <div id="mv-msg" class="err-text" style="margin:8px 0 0;"></div>
@@ -2206,6 +2266,7 @@
   async function pickStepMove(key) {
     const f = stepMoveFlow;
     if (!f) return;
+    if(f.manual)el('mv-to-office').hidden=key!=='office';
     f.key = key; f.check = null; f.error = null;
     if(!key){el("mv-check").innerHTML="";syncStepMove();return;}
     const seq = ++f.seq;
@@ -2230,7 +2291,7 @@
     const c = f.check;
     if (!c) return;
     box.innerHTML = `
-      <div class="hr-mv-notes" id="mv-diff"><b>変更前</b> ${esc(c.from)}　→　<b>変更後</b> ${esc(c.to)}
+      <div class="hr-mv-notes" id="mv-diff"><b>変更前</b> ${esc(f.manual?HRApplicantList.queueLabel(detail.applicant):c.from)}　→　<b>変更後</b> ${esc(f.manual?LIST_STAGES.find(s=>s.key===f.key)?.label||c.to:c.to)}
         ${f.manual ? `<p class="muted" style="margin:6px 0 0;">対応中の段階だけを変更します。通知・契約・合意は変更しません。</p>${(c.notes||[]).length?`<details class="hr-doc-fold" id="mv-note-details"><summary>詳しい確認事項</summary><ul id="mv-notes">${c.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}` : (c.notes || []).length ? `<ul id="mv-notes">${c.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}</div>
       ${(c.warnings || []).length ? `<div class="banner warn" id="mv-warnings" style="display:block;margin:8px 0 0;">
         <b>確認してください</b><ul style="margin:4px 0 0;padding-left:18px;">${c.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
@@ -2262,7 +2323,7 @@
     const ack = (f.check.warnings || []).length > 0;
     if (ack && !el("mv-ack")?.checked) { msg.textContent = "注意を確認してから移動してください"; return; }
     try {
-      await KPLayout.busy(btn, "変更中…", () => f.manual?API.api('/api/hr/progress',{method:'POST',body:{id:f.applicantId,to:f.key,token:f.check.token,method:el('mv-method').value,confirmedOn:el('mv-date').value,note:reason}}):API.updateHrApplicant({
+      await KPLayout.busy(btn, "変更中…", () => f.manual?API.api('/api/hr/progress',{method:'POST',body:{id:f.applicantId,to:f.key,token:f.check.token,method:el('mv-method').value,confirmedOn:el('mv-date').value,note:reason,...(f.key==='office'?{officeMessage:el('mv-to-message').value}:{})}}):API.updateHrApplicant({
         id: f.applicantId, action: "moveStep", to: f.key, reason, ...(ack ? { acknowledgeWarnings: true } : {}),
       }));
     } catch (e) {
@@ -2492,7 +2553,7 @@
     const a=detail.applicant,g=workGuidance(a);
     const result=HRApplicantCompact.describe({applicant:a,guide:g,pipeline:HRApplicantList.pipeline(a),notice:pdfNoticeState,legacy:currentOffer(),candidateDocuments:candidateDocumentState?.documents||[],docsError,missingDocuments:docMissingLabels(),pdfError:pdfNoticeError,blocked:workPermission(g.key)});
     if(result.action==='notice'&&detail.salaryVisible===false)result.blocked='通知書の確認・送付は、書類を管理できる採用担当者に依頼してください。';
-    if(HRApplicantList.officeTarget(a))return {...result,step:'office',status:'OFFICE対応',title:'OFFICEで契約・入社準備を進めます',description:'',cta:'引継ぎを確認',action:'officePanel',blocked:'',waiting:true,guide:g};
+    if(HRApplicantList.officeTarget(a))return {...result,step:'office',status:'OFFICE',title:a.agreementSource?'OFFICEで契約・入社準備を進めます':'OFFICEに依頼済みです',description:'',cta:'引継ぎを確認',action:'officePanel',blocked:'',waiting:true,guide:g};
     if(g.stage==='trial')return {...result,action:'trial',cta:'トライアルを確認',guide:g};
     return {...result,guide:g};
   }
@@ -2666,8 +2727,8 @@
 
   /** NEXT ACTION と、その1つの CTA（原則1つ） */
   function nextActionBox(a) {
-    if (HRApplicantList.view(a).key === 'office' && !officeWorkspace) return `<div class="hr-na"><b>本人の合意を確認しました</b><p>採用HRの手続きは完了です。契約・入社準備はOfficeで進めてください。</p><a class="btn btn-primary" href="${esc(HRApplicantList.view(a).href)}">Officeを開く →</a></div>${handoffHistory(a)}`;
-    if (a.pdfFlow) return `<div class="hr-na"><b>${esc(HRApplicantList.view(a).label)}</b><p>通知書を確認・送付し、本人の合意を確認します。</p><a class="btn btn-primary" href="/hr/pdf-flow.html?applicantId=${encodeURIComponent(a.id)}">${esc(HRApplicantList.view(a).cta)} →</a></div>`;
+    if (a.agreementSource && HRApplicantList.view(a).key === 'office' && !officeWorkspace) return `<div class="hr-na"><b>本人の合意を確認しました</b><p>採用HRの手続きは完了です。契約・入社準備はOfficeで進めてください。</p><a class="btn btn-primary" href="${esc(HRApplicantList.view(a).href)}">Officeを開く →</a></div>${handoffHistory(a)}`;
+    if (a.pdfFlow) return `<div class="hr-na"><b>${esc(HRApplicantList.queueLabel(a))}</b><p>通知書を確認・送付し、本人の合意を確認します。</p><a class="btn btn-primary" href="/hr/pdf-flow.html?applicantId=${encodeURIComponent(a.id)}">${esc(HRApplicantList.view(a).cta)} →</a></div>`;
     a = withContactAction(a);
     if(a.nextActionKey==='createOffer')a={...a,nextAction:'採用条件を入力して、通知書のPDFを作成してください。',nextActionCta:'通知書PDFを作成する'};
     // 「面談を実施済みにする」は、実施する面談（nextInterviewId）があるときだけ出す。
@@ -2752,7 +2813,7 @@
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     return `<section class="hr-handoff" id="hr-handoff-history" aria-label="Officeへの引継ぎ">
       <h3><span class="material-symbols-outlined" aria-hidden="true">move_up</span>Officeへの引継ぎ</h3>
-      <dl class="hr-grid2">${row("引継ぎ状況", h.done ? "引継ぎ済み" : "未引継ぎ")}${row("引継ぎ先", "Office")}${row("引継ぎ日時", h.at ? esc(JST.dateTime(h.at)) : "記録なし")}${row("引継ぎ担当者", h.by ? esc(h.by) : "記録なし")}</dl>
+      <dl class="hr-grid2">${row("引継ぎ状況", h.done ? "引継ぎ済み" : a.officeRequestSource ? "OFFICEに依頼済み" : "未引継ぎ")}${row("引継ぎ先", "Office")}${row("引継ぎ日時", h.at ? esc(JST.dateTime(h.at)) : "記録なし")}${row("引継ぎ担当者", h.by ? esc(h.by) : "記録なし")}</dl>
     </section>`;
   }
   function acceptedPanel(a) {
@@ -3122,11 +3183,14 @@
     if(isClosedApplicant(a))return '<p>対応は終了しています。連絡・対応履歴で経緯を確認できます。</p>';
     const url=HRApplicantList.officeTarget(a);
     const status=a.employeeId?'社員登録済みです。入社手続きの状況はOFFICEで確認できます。':
-      url?'本人の承諾を確認しました。契約・入社準備はOFFICEで進めます。':
+      url&&a.agreementSource?'本人の承諾を確認しました。契約・入社準備はOFFICEで進めます。':
+      url?'OFFICEに依頼済みです。本人の承諾は未確認です。':
       a.status==='accepted'||a.pdfFlowReady===false?'本人の回答記録を確認してください。':
-      a.decision==='hired'?'本人の合意待ちです。OFFICEで契約書類の準備ができます。':'本人の合意後、OFFICEの入社準備に自動で表示されます。';
-    const target=url||(a.decision==='hired'?'/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id):null);
-    return '<p>'+status+'</p>'+(a.joinDate?'<p>入社予定日　'+esc(a.joinDate)+'</p>':'')
+      a.decision==='hired'?'本人の合意待ちです。書類準備の依頼は対応段階からOFFICEを選んでください。':'本人の合意後、OFFICEの入社準備に自動で表示されます。';
+    const target=url||(a.decision==='hired'&&!a.manualProgress?'/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id):null);
+    const notice=a.officeRequestSource==='hired'&&HRApplicantList.pdfUploadTarget(a);
+    const upload=notice?'<p><button type="button" class="btn btn-secondary" onclick="openCandidateDocuments(&quot;offer&quot;)">'+esc(notice.cta)+'</button></p>':'';
+    return '<p>'+status+'</p>'+upload+(a.manualProgress?.officeMessage?'<p>依頼内容　'+esc(a.manualProgress.officeMessage)+'</p>':'')+(a.joinDate?'<p>入社予定日　'+esc(a.joinDate)+'</p>':'')
       +(target?canOfficeHr?'<a class="hr-queue-link" href="'+esc(target)+'">OFFICEで確認する →</a>':'<p>詳細はOFFICE担当者に確認してください。</p>':'');
   }
 

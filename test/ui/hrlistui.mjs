@@ -150,6 +150,7 @@ console.log("\n— 一括ステータス変更（これまでどおり） —");
 await row("a2").locator('input[type="checkbox"]').check();
 await page.locator("#bulkbar button", { hasText: "ステータス変更" }).click();
 await page.waitForTimeout(300);
+  await page.locator("#bs-status-fine").click();
 await page.selectOption("#bs-status", "ceo_interview_pending");
 await page.locator(".hr-modal button", { hasText: "変更する" }).click();
 await page.waitForTimeout(800);

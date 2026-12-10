@@ -1,4 +1,5 @@
 import { officeAgreementSource, readPdfFlowSummaries } from "../../../lib/hr-pdf-flow-guard.js";
+import {officeRequestSource} from '../../../lib/hr-office-queue.js';
 import { readProgressEvents, progressRecord } from "../../../lib/hr-progress.js";
 // GET  /api/hr/applicants          … 応募者一覧（ダッシュボード・応募者一覧・CEO REVIEWで共通利用）
 //      ?category=recruitment（既定）| mugendojo | internship | other | all
@@ -144,7 +145,7 @@ async function list(req, res, sb, ctx, salary) {
   const conditions=new Map(), currentOffers=new Map();
   const offerIds=(data||[]).filter(a=>['offer','joining_scheduled'].includes(a.stage)||a.decision==='hired').map(a=>a.id);
   if(offerIds.length)try {
-    const r=await sb.from('gw_hr_offers').select('applicant_id,notice_pdf_path,sent_at,accepted_at,declined_at,revoked_at,created_at,version').eq('tenant_id',ctx.tenantId).in('applicant_id',offerIds).order('version',{ascending:false});
+    const r=await sb.from('gw_hr_offers').select('applicant_id,notice_pdf_path,sent_at,accepted_at,handoff_at,declined_at,revoked_at,created_at,version').eq('tenant_id',ctx.tenantId).in('applicant_id',offerIds).order('version',{ascending:false});
     if(!r.error)for(const id of offerIds){const o=(r.data||[]).find(o=>o.applicant_id===id&&!o.revoked_at);currentOffers.set(id,o);conditions.set(id,{offer:Boolean(o?.sent_at),notice:Boolean(o?.notice_pdf_path),noticeConfirmed:Boolean(o?.notice_pdf_path&&o?.accepted_at)});}
     const flows=[...pdfFlow.byApplicant.entries()];
     if(flows.length){
@@ -170,7 +171,8 @@ async function list(req, res, sb, ctx, salary) {
         contact: contactStatusOf(a.lead_category === "mugendojo" ? null : a.decision, eventsOf.get(a.id)),
       });
       // 警告（起きてはいけない状態）と、毎日の確認順（期限超過 → 今日 → 新規 → その他。lib/hr.js）
-      return { ...s, agreementSource:officeAgreementSource(a,pdfFlow,currentOffers.get(a.id)), ...progressRecord(a,progress.events,pdfFlow.byApplicant.get(a.id)||null), progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
+      const record=progressRecord(a,progress.events,pdfFlow.byApplicant.get(a.id)||null),offer=currentOffers.get(a.id);
+      return { ...s, agreementSource:officeAgreementSource(a,pdfFlow,offer), officeRequestSource:officeRequestSource(a,record,pdfFlow,offer), ...record, progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
     }),
     employees: employees || [],
     // 応募媒体：固定候補と、現在の一覧（category=allなら全応募者）の件数
