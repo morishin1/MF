@@ -40,7 +40,7 @@ try {
         const person=people.find(x=>x.id===b.id);
         person.manualProgress={phase:b.to};
         if(b.to==='office'){
-          person.officeAssignment='manual';
+          person.officeRequestSource='manual';
           requests.push({id:b.id,name:person.name,plannedCategory:'正社員',preliminary:true,availableKinds:[],
             nextAction:'HRに条件と開始日を確認する',request:{key:'r'+b.id,isNew:true,source:'manual',message:b.officeMessage}});
         }

@@ -1,5 +1,5 @@
 import { officeAgreementSource, readPdfFlowSummaries } from "../../../lib/hr-pdf-flow-guard.js";
-import {officeAssignment} from '../../../lib/hr-office-queue.js';
+import {officeRequestSource} from '../../../lib/hr-office-queue.js';
 import { readProgressEvents, progressRecord } from "../../../lib/hr-progress.js";
 // GET  /api/hr/applicants          … 応募者一覧（ダッシュボード・応募者一覧・CEO REVIEWで共通利用）
 //      ?category=recruitment（既定）| mugendojo | internship | other | all
@@ -172,7 +172,7 @@ async function list(req, res, sb, ctx, salary) {
       });
       // 警告（起きてはいけない状態）と、毎日の確認順（期限超過 → 今日 → 新規 → その他。lib/hr.js）
       const record=progressRecord(a,progress.events,pdfFlow.byApplicant.get(a.id)||null),offer=currentOffers.get(a.id);
-      return { ...s, agreementSource:officeAgreementSource(a,pdfFlow,offer), officeAssignment:officeAssignment(a,record,pdfFlow,offer), ...record, progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
+      return { ...s, agreementSource:officeAgreementSource(a,pdfFlow,offer), officeRequestSource:officeRequestSource(a,record,pdfFlow,offer), ...record, progressReady:progress.ready, pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(s), priority: applicantPriority(s, today) };
     }),
     employees: employees || [],
     // 応募媒体：固定候補と、現在の一覧（category=allなら全応募者）の件数

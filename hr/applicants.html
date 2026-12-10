@@ -2810,7 +2810,7 @@
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     return `<section class="hr-handoff" id="hr-handoff-history" aria-label="Officeへの引継ぎ">
       <h3><span class="material-symbols-outlined" aria-hidden="true">move_up</span>Officeへの引継ぎ</h3>
-      <dl class="hr-grid2">${row("引継ぎ状況", h.done ? "引継ぎ済み" : a.officeAssignment ? "OFFICEに依頼済み" : "未引継ぎ")}${row("引継ぎ先", "Office")}${row("引継ぎ日時", h.at ? esc(JST.dateTime(h.at)) : "記録なし")}${row("引継ぎ担当者", h.by ? esc(h.by) : "記録なし")}</dl>
+      <dl class="hr-grid2">${row("引継ぎ状況", h.done ? "引継ぎ済み" : a.officeRequestSource ? "OFFICEに依頼済み" : "未引継ぎ")}${row("引継ぎ先", "Office")}${row("引継ぎ日時", h.at ? esc(JST.dateTime(h.at)) : "記録なし")}${row("引継ぎ担当者", h.by ? esc(h.by) : "記録なし")}</dl>
     </section>`;
   }
   function acceptedPanel(a) {
@@ -3185,7 +3185,7 @@
       a.status==='accepted'||a.pdfFlowReady===false?'本人の回答記録を確認してください。':
       a.decision==='hired'?'本人の合意待ちです。書類準備の依頼は対応段階からOFFICEを選んでください。':'本人の合意後、OFFICEの入社準備に自動で表示されます。';
     const target=url||(a.decision==='hired'&&!a.manualProgress?'/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id):null);
-    const notice=a.officeAssignment==='hired'&&HRApplicantList.pdfUploadTarget(a);
+    const notice=a.officeRequestSource==='hired'&&HRApplicantList.pdfUploadTarget(a);
     const upload=notice?'<p><button type="button" class="btn btn-secondary" onclick="openCandidateDocuments(&quot;offer&quot;)">'+esc(notice.cta)+'</button></p>':'';
     return '<p>'+status+'</p>'+upload+(a.manualProgress?.officeMessage?'<p>依頼内容　'+esc(a.manualProgress.officeMessage)+'</p>':'')+(a.joinDate?'<p>入社予定日　'+esc(a.joinDate)+'</p>':'')
       +(target?canOfficeHr?'<a class="hr-queue-link" href="'+esc(target)+'">OFFICEで確認する →</a>':'<p>詳細はOFFICE担当者に確認してください。</p>':'');

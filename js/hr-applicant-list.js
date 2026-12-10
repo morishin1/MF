@@ -14,7 +14,7 @@
     if(!a?.id||isClosed(a)||isTraining(a)||a.decision==='rejected')return null;
     if(a.employeeId&&!['contractor','spot'].includes(a.offerType))return '/office/onboarding-checklist.html?employeeId='+encodeURIComponent(a.employeeId);
     if(a.decision==='hold')return null;
-    const assigned=Object.hasOwn(a,'officeAssignment')?a.officeAssignment:a.manualProgress?.phase==='office'||a.handoffState==='done';
+    const assigned=Object.hasOwn(a,'officeRequestSource')?a.officeRequestSource:a.manualProgress?.phase==='office'||a.handoffState==='done';
     if(!assigned&&!(a.decision==='hired'&&a.agreementSource))return null;
     return '/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id);
   }

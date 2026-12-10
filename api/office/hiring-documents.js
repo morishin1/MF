@@ -5,7 +5,7 @@ import {officeAgreementSource,readPdfFlowSummaries} from '../../lib/hr-pdf-flow-
 import {requireUser} from '../../lib/auth.js';
 import {gwContext,canOfficeHr,canSeeSalary} from '../../lib/gw.js';
 import {admin} from '../../lib/supabase.js';
-import {officeHistory,officeRequest,officeAssignment,officeTask,RECEIVED} from '../../lib/hr-office-queue.js';
+import {officeHistory,officeRequest,officeRequestSource,officeTask,RECEIVED} from '../../lib/hr-office-queue.js';
 import {progressRecord,readProgressEvents} from '../../lib/hr-progress.js';
 import {json,readJson,methodNotAllowed} from '../../lib/http.js';
 import {offerTypeLabel} from '../../lib/hr-offer-types.js';
@@ -81,7 +81,7 @@ export function createHandler(deps={}){
    const offers=oldOffers?.filter(o=>o.applicant_id===a.id)??null;
    const offer=offers?.find(o=>!o.revoked_at),flow=pdf.byApplicant.get(a.id);
    const progress=progressRecord(a,events,flow);
-   const source=officeAssignment(a,progress,pdf,offer);
+   const source=officeRequestSource(a,progress,pdf,offer);
    // 依頼取り消し・選考への差し戻しを反映。完了済みの契約書は引き続き参照できる。
    if(!source&&!(a.decision==='hired'&&(a.employee_id||a.status==='done'||flow?.phase==='joined')))return null;
    const request=officeRequest(a,source,progress,flow,offer,history);
