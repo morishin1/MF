@@ -1,6 +1,6 @@
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
-import { gwContext } from "../../lib/gw.js";
+import { gwContext, canManageHr } from "../../lib/gw.js";
 import { admin } from "../../lib/supabase.js";
 import { previewUsesLiveCalendar } from "../../lib/calendar-handoff-guard.js";
 import { ymd } from "../../lib/jst.js";
@@ -31,25 +31,29 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     const params = new URL(req.url,"http://localhost").searchParams;
     const view = params.get("view"), offset = Number(params.get("offset") || 0);
+    const fullList = view === "owned" && params.get("list") === "1";
     if (!Number.isSafeInteger(offset) || offset < 0) return json(res,400,{error:"invalid_offset"});
     let query;
     if (view === "people") {
       query = sb.from("gw_employees").select("id,display_name,department").eq("tenant_id",tenant)
         .or("status.eq.active,and(status.eq.leaving,or(left_on.is.null,left_on.gte."+ymd()+"))").not("user_id","is",null).neq("id",employee).order("display_name");
     } else if (view === "owned") {
-      query = sb.from("gw_tasks").select(columns).eq("tenant_id",tenant).eq("assignee_id",employee)
+      query = sb.from("gw_tasks").select(fullList ? columns+",accepted_at,occ_key,template_id" : columns).eq("tenant_id",tenant).eq("assignee_id",employee)
         .eq("is_template",false).in("status",["todo","doing"])
-        .or("occ_key.is.null,template_id.not.is.null").or("created_by.eq."+user.id+",accepted_at.not.is.null")
         .order("due_on",{ascending:true,nullsFirst:false});
+      if (!fullList) query = query.or("occ_key.is.null,template_id.not.is.null").or("created_by.eq."+user.id+",accepted_at.not.is.null");
     } else if (view === "requests") {
       query = sb.from("gw_task_handoffs").select(requestColumns).eq("tenant_id",tenant)
         .or("sender_id.eq."+employee+",recipient_id.eq."+employee).order("updated_at",{ascending:false});
+      if (params.get("open")==="1") query=query.in("state",["pending","countered"]);
     } else return json(res,400,{error:"invalid_view"});
     const {data,error} = await query.order("id").range(offset,offset+99);
     if (missing(error)) return offline(res);
     if (error) return json(res,500,{error:"read_failed",hint:"一覧を取得できませんでした。"});
-    const rows = view === "owned" ? data.map(({created_by, ...task}) => ({
+    const rows = view === "owned" ? data.map(({created_by, accepted_at, occ_key, template_id, ...task}) => ({
       ...task, requestedByOther: created_by !== user.id,
+      ...(fullList && {canEdit:created_by===user.id || canManageHr(ctx),needsAccept:created_by!==user.id && !accepted_at,
+        listOnly:(created_by!==user.id && !accepted_at) || (occ_key!=null && template_id==null)}),
     })) : data;
     return json(res,200,{rows,more:data.length===100});
   }

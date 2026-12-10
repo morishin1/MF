@@ -53,7 +53,7 @@ assert.ok(detail.includes("確認して既読にする"),"未読の詳細には�
 assert.ok(!ui.detail(notice("done",{read:true})).includes("data-ack"),"既読の詳細では再確認不要");
 
 assert.ok(home.includes('NoticeUI.preview(unread)'),"ホームで共通の未読一覧を使う");
-assert.ok(home.indexOf('id="notice-home-section"') < home.indexOf('id="member-dashboard"'),"お知らせは今日の仕事より上");
+assert.ok(home.indexOf('id="member-dashboard"') < home.indexOf('id="home-secondary"') && home.indexOf('id="home-secondary"') < home.indexOf('id="notice-home-section"'),"ダッシュボードを先に表示し、お知らせは開いて確認できる");
 assert.ok(home.includes('class="card notice-home-card hidden"'),"読み込み前は余計なスペースを取らない");
 assert.ok(home.includes('classList.toggle("hidden", unread.length === 0)'),"未読0件でカード全体を消す");
 assert.ok(home.includes('homeNoticeDialog.showModal()'),"ホームでモーダルを開く");

@@ -59,7 +59,7 @@ function project(row, cols) {
 }
 
 function table(name) {
-  const f = [];
+  const f = [], alternatives = [];
   let cols = "*";
   // 条件に使った列。本物は select に無くても、無い列で絞れば落ちる
   const filterCols = () => f.map(([k]) => k.replace(/^!/, "")).join(",");
@@ -73,7 +73,11 @@ function table(name) {
     eq(k, v) { f.push([k, v]); return q; },
     neq(k, v) { f.push(["!" + k, v]); return q; },
     in(k, v) { f.push([k, v]); return q; },
-    is() { return q; }, not() { return q; }, or() { return q; },
+    is() { return q; }, not() { return q; }, or(term) { alternatives.push(term);return q; },
+    async range(first,last) {
+      db.memberQuery = {filters:f,alternatives,cols,first,last};
+      return {data:(db.memberPage||[]).slice(first,last+1),error:null};
+    },
     gte() { return q; }, lte() { return q; }, lt() { return q; },
     order() { return q; }, limit() { return q; },
     maybeSingle() {
@@ -146,6 +150,7 @@ function table(name) {
     delete() {
       const g = [];
       const r2 = { eq: (k, v) => { g.push([k, v]); return r2; }, select: () => r2,
+                   maybeSingle:async()=>{const result=await r2;return {data:result.data[0]||null,error:result.error};},
                    then: (fn) => {
                      const hit = (db.rows[name] || []).filter((x) => g.every(([k, v]) => Array.isArray(v) ? v.includes(x[k]) : x[k] === v));
                      db.rows[name] = (db.rows[name] || []).filter((x) => !hit.includes(x));
@@ -242,6 +247,32 @@ function setup(over = {}) {
 }
 
 const calendarPlan = { startsAt: "2026-12-02T09:00:00+09:00", endsAt: "2026-12-04T10:00:00+09:00", visibility: "shared" };
+await ok("メンバー一覧は他の担当者の閲覧可能な未完了タスクをページ単位で読む",async()=>{
+  setup();
+  db.memberPage=Array.from({length:101},(_,id)=>({id,title:"予定",assignee:{id:"emp-taro",display_name:"太郎"}}));
+  const first=await get("?scope=members");
+  assert.deepEqual([first.statusCode,first.body.tasks.length,first.body.more],[200,100,true]);
+  const q=db.memberQuery;
+  assert.ok(q.filters.some(([k,v])=>k==="tenant_id"&&v==="t1"));
+  assert.ok(q.filters.some(([k,v])=>k==="!assignee_id"&&v==="emp-hanako"));
+  assert.ok(q.filters.some(([k,v])=>k==="status"&&v.join(",")==="todo,doing"));
+  assert.equal(q.alternatives[0],"category.is.null,category.neq.private");
+  assert.match(q.alternatives[1],/calendar_visibility.eq.shared/);
+  assert.match(q.alternatives[1],/box_visibility.eq.shared/);
+  assert.doesNotMatch(q.cols,/body|result/);
+  assert.equal("created_by" in first.body.tasks[0],false);
+  assert.equal(first.body.tasks[0].canEdit,false);
+  const person=crypto.randomUUID();
+  db.memberPage[0].created_by="u-hanako";
+  assert.equal((await get("?scope=members&assigneeId="+person)).body.tasks[0].canEdit,true);
+  assert.ok(db.memberQuery.filters.some(([k,v])=>k==="assignee_id"&&v===person));
+  assert.equal((await get("?scope=members&assigneeId=bad")).statusCode,400);
+  const next=await get("?scope=members&offset=100");
+  assert.deepEqual([next.body.tasks[0].id,next.body.more],[100,false]);
+  assert.equal((await get("?scope=members&offset=-1")).statusCode,400);
+  ctxNow.employee=null;
+  assert.equal((await get("?scope=members")).statusCode,403);
+});
 await ok("リスト登録は本人の時間枠を消費せず、通信再試行でも1件", async () => {
   setup();
   for (const minutes of [undefined, 10]) {
@@ -290,6 +321,33 @@ await ok("リスト完了は本人の未予定の仕事に限り、受けた依�
   assert.equal((await patch({...body,result:"確認済み"})).statusCode,200);
   assert.equal(db.rows.gw_tasks[0].result,"確認済み");
   assert.equal(told.length,1);
+});
+await ok("一覧の編集・削除は権限と表示時の更新日時を照合し、本番DBに接続するプレビューでは書き込まない",async()=>{
+  setup({task:{created_by:"u-hanako"}});
+  const t=db.rows.gw_tasks[0];
+  const edit={id:t.id,action:"editFromList",title:"確認と返信",expectedUpdatedAt:t.updated_at};
+  const remove=version=>call(tasks,{method:"DELETE",url:"/api/tasks?"+new URLSearchParams({action:"deleteFromList",id:t.id,expectedUpdatedAt:version})});
+  assert.equal((await patch({...edit,expectedUpdatedAt:"2000-01-01"})).statusCode,409);
+  assert.equal((await patch(edit)).statusCode,200);
+  assert.equal(t.title,edit.title);
+  assert.equal((await remove(edit.expectedUpdatedAt)).statusCode,409);
+  t.created_by="u-taro";
+  assert.equal((await remove(t.updated_at)).statusCode,403);
+  t.assignee_id="emp-taro";
+  assert.equal((await patch({...edit,expectedUpdatedAt:t.updated_at})).statusCode,403);
+  t.created_by="u-hanako";
+  const env=process.env.VERCEL_ENV, url=process.env.SUPABASE_URL;
+  try {
+    process.env.VERCEL_ENV="preview";process.env.SUPABASE_URL="https://htglvascsuqkixpmclwr.supabase.co";
+    assert.equal((await patch({...edit,expectedUpdatedAt:t.updated_at})).body.error,"preview_readonly");
+    assert.equal((await remove(t.updated_at)).body.error,"preview_readonly");
+    assert.equal((await patch({id:t.id,action:"accept"})).body.error,"preview_readonly");
+  } finally {
+    if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;
+    if(url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=url;
+  }
+  assert.equal((await remove(t.updated_at)).statusCode,200);
+  assert.equal(db.rows.gw_tasks.length,0);
 });
 await ok("本人は件数付きの複数日タスクを予定化できる", async () => {
   setup();
@@ -351,6 +409,15 @@ await ok("引き受けると、未確認ではなくなる", async () => {
   assert.ok(db.rows.gw_tasks[0].accepted_at, "受けた時刻が残っていない");
   const t = (await get("?scope=mine")).body.tasks[0];
   assert.equal(t.needsAccept, false);
+});
+
+await ok("管理担当者も、自分に届いた依頼を受諾できる", async () => {
+  setup();
+  ctxNow.isHr = true;
+  const result = await patch({ id: TASK_ID, action: "accept" });
+  assert.equal(result.statusCode, 200);
+  assert.ok(db.rows.gw_tasks[0].accepted_at);
+  assert.equal(result.body.task.needsAccept, false);
 });
 
 await ok("引き受けるときに、期限を引き直せる", async () => {

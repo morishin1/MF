@@ -19,14 +19,11 @@
 // 独立して動くまま維持し、グループウェア側からはメニュー項目として参照する。
 
 (function () {
-  // メンバー: 画面下のタブ。片手で届く5つに絞る。
-  //
-  // ホームの次に「タスク」を置く。
-  // メンバーの動きは「ホームを見る → タスクを処理する」の2手で終わるのが理想で、
-  // その2つが指の届くところに並んでいないと、結局メニューを開くことになる。
+  // スマートフォンでも、ホームから日々の業務へ移動できる。
   const MEMBER_NAV = [
+    { key: "home", href: "home.html", label: "ホーム", icon: "dashboard", ready: true },
     { key: "timecard", href: "timecard.html", label: "勤怠", icon: "schedule", ready: true, match: ["requests", "expenses", "workflow"] },
-    { key: "schedule", href: "calendar.html", label: "業務管理", icon: "calendar_month", ready: true, match: ["tasks", "booking", "home"] },
+    { key: "schedule", href: "calendar.html", label: "業務管理", icon: "calendar_month", ready: true, match: ["tasks", "booking"] },
     { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
     { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
     { key: "menu", href: "menu.html", label: "メニュー", icon: "apps", ready: true },
@@ -107,6 +104,7 @@
    *   使わない人に見えていると、押してよいのか毎回考えることになる。
    */
   const MEMBER_SIDE_NAV = [
+    { key: "home", href: "home.html", label: "ダッシュボード", icon: "dashboard", ready: true },
     { key: "timecard", href: "timecard.html", label: "勤怠・申請", icon: "schedule",  ready: true,
       tabs: [
         { key: "timecard", href: "timecard.html", label: "勤怠" },
@@ -116,7 +114,7 @@
       // 申請の一覧（workflow.html）も、この項目が選ばれた状態にする
       match: ["timecard", "requests", "expenses", "workflow"] },
     { key: "schedule", href: "calendar.html", label: "カレンダー・業務管理", icon: "calendar_month", ready: true,
-      match: ["schedule", "tasks", "booking", "home"] },
+      match: ["schedule", "tasks", "booking"] },
     { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
     { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
     { key: "notices",  href: "notices.html",  label: "社内情報", icon: "menu_book", ready: true,
@@ -404,7 +402,7 @@
     if (appRole === "tax_advisor") return "/office/professionals.html?tab=tax";
     // 入社準備中は、ログインしたらまず入社準備。本人に「どこを見るか」を考えさせない
     if (appRole === "member" && isPreparing(stage)) return "/onboarding/";
-    return appRole === "member" ? "timecard.html" : "home.html";
+    return "home.html";
   }
 
   /**
@@ -488,7 +486,7 @@
     const tag = memberView
       ? "メンバー表示で確認中"
       : ({ admin: "管理者", owner: "経営者", sr: "社労士", tax_advisor: "税理士", member: "" }[appRole] || "");
-    const home = memberView ? "timecard.html" : homeFor(appRole, stage);
+    const home = memberView ? "home.html" : homeFor(appRole, stage);
     const canPreview = appRole === "admin" || appRole === "owner";
     // Office・⚙管理 は admin/owner だけ（メンバー表示で確認中は出さない。管理者機能を隠す意味が崩れるため）
     const showAdminTools = canPreview && !memberView;
@@ -1516,7 +1514,7 @@
 
 
     // メンバーに見える画面を、このアカウントのまま確認する／やめる
-    viewAsMember() { setMemberView(true); location.href = "timecard.html"; },
+    viewAsMember() { setMemberView(true); location.href = rootHref("/home.html"); },
     exitMemberView() { setMemberView(false); location.href = rootHref("/office/"); },
     isMemberView,
 

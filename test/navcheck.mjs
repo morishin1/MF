@@ -119,15 +119,15 @@ console.log("\n— メンバー —");
   // when（設備予約・会計）と urlKey（別システム）と入社手続きは、
   // 人によって出る／出ないもの。いつも出るものだけ数える
   const always = memberItems.filter((n) => !n.when && !n.urlKey && n.key !== "onboarding");
-  check(always.length === 7,
-    `いつも出るのは7つ（いま ${always.length}: ${always.map((n) => n.label).join("・")}）`);
-  check(MEMBER_NAV.length === 5, `スマホの下タブは5つ（いま ${MEMBER_NAV.length}）`);
+  check(always.length === 8,
+    `いつも出るのは8つ（いま ${always.length}: ${always.map((n) => n.label).join("・")}）`);
+  check(MEMBER_NAV.length === 6, `スマホの下タブは6つ（いま ${MEMBER_NAV.length}）`);
 
 // ---- 入社準備中のメニュー --------------------------------------------------------
 const marketingLayout = readFileSync(join(ROOT, "js/layout-marketing.js"), "utf8");
 for (const [variant, source] of [["通常", src], ["業務", marketingLayout]]) {
-  const keys = tableOf("MEMBER_SIDE_NAV", "\n  /**", source).filter(n => !n.section).slice(0, 7).map(n => n.key);
-  check(keys.join("/") === "timecard/schedule/nippo/messages/notices/career/mypage", variant + "のメニュー順");
+  const keys = tableOf("MEMBER_SIDE_NAV", "\n  /**", source).filter(n => !n.section).slice(0, 8).map(n => n.key);
+  check(keys.join("/") === "home/timecard/schedule/nippo/messages/notices/career/mypage", variant + "のメニュー順");
 }
 
 // 入社前の人には、通常メンバー向けの機能を並べない。ホーム／入社準備／給与管理／設定・セキュリティ の4つだけ。

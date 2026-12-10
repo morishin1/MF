@@ -39,6 +39,19 @@ on:
       - "test/ui/calendarui.mjs"
       - "test/ui/calendar-day-all-ui.mjs"
       - "test/ui/home-own-schedule-ui.mjs"
+      - "test/ui/home-task-distribution.mjs"
+      - "api/tasks/worklist.js"
+      - "api/slack/events.js"
+      - "api/cron/slack-work.js"
+      - "js/work-task-list.js"
+      - "css/work-task-list.css"
+      - "lib/slack-task-intake.js"
+      - "lib/slack-work-sync.js"
+      - "supabase/migrations/*task_worklist.sql"
+      - "test/task-worklist.mjs"
+      - "test/fixtures/task-worklist-db.mjs"
+      - "test/fixtures/worklist-session.mjs"
+      - "test/ui/task-worklist.mjs"
       - "home.html"
       - "test/schedulebatchtest.mjs"
       - ".github/workflows/calendar-smoke.yml"
@@ -74,6 +87,7 @@ jobs:
       - run: node test/ui/calendarui.mjs
       - run: node test/ui/calendar-day-all-ui.mjs
       - run: node test/ui/home-own-schedule-ui.mjs
+      - run: node test/ui/home-task-distribution.mjs
       - run: node test/ui/calendarduplicateui.mjs
       - run: node test/ui/workweekui.mjs
       - run: node test/ui/nippoworkui.mjs
@@ -81,6 +95,28 @@ jobs:
       - run: node test/ui/officehomeui.mjs
       - run: node test/ui/officesplitui.mjs
       - run: node test/ui/gw-owner-snapshot-ui.mjs
+
+  task-worklist:
+    name: タスク一覧・担当変更・日報とSlack取り込み
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: node test/task-worklist.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: 隔離ブラウザー検証用サーバ
+        run: |
+          python3 -m http.server 8713 --bind 127.0.0.1 >/tmp/worklist-web.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf -o /dev/null http://127.0.0.1:8713/home.html; then exit 0; fi
+            sleep 0.5
+          done
+          exit 1
+      - run: node test/ui/task-worklist.mjs
 
   hr-inbox:
     name: 採用メール即時取得と最終面談案内

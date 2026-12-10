@@ -263,7 +263,8 @@ async function morning(res, user, ctx, body) {
 
   // 終業時の入力を出したあとで朝の欄を書き換えられると、
   // 結果に合わせた後付けになる。そこだけは止める
-  if (existing?.submitted_at || existing?.work_items?.some(w => isDone(w) || w.schedule_event_id)) {
+  const linkedWork = w => w?.worklist_auto || Object.hasOwn(w || {}, "worklist_prior_done");
+  if (existing?.submitted_at || existing?.work_items?.some(w => !linkedWork(w) && (isDone(w) || w.schedule_event_id))) {
     return json(res, 409, {
       error: "already_reported",
       hint: "今日はもう終業時の入力を出しています。朝の内容は書き換えられません。",
@@ -272,6 +273,7 @@ async function morning(res, user, ctx, body) {
 
   const row = {
     ...fields,
+    work_items: [...fields.work_items, ...(existing?.work_items || []).filter(linkedWork)],
     user_id: user.id,                       // 画面から来た値は使わない
     user_name: ctx.employee.display_name,
     employ_type: ctx.employee.employment_type || null,
