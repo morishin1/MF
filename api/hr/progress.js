@@ -40,7 +40,8 @@ export default async function handler(req,res){
   const input=validateProgressInput(b,ymd());if(input.error)return json(res,400,input);
   if(b.token!==token)return json(res,409,{error:'stale',hint:'状態が更新されています。画面を読み直して変更してください。'});
   // updated_atだけをCASで更新。stage/status/decisionは契約フローの事実として維持する。
-  const stamp=new Date().toISOString();
+  // 差し戻しと再依頼が同じミリ秒でも、CAS用の更新日時と履歴の前後を区別できるようにする。
+  const stamp=new Date(Math.max(Date.now(),(Date.parse(a.updated_at)||0)+1)).toISOString();
   const claim=await sb.from('gw_hr_applicants').update({updated_at:stamp}).eq('tenant_id',ctx.tenantId).eq('id',a.id).eq('updated_at',a.updated_at).select('id,updated_at').maybeSingle();
   if(claim.error)return json(res,503,{error:'save_failed',hint:'保存できませんでした。もう一度お試しください。'});
   if(!claim.data)return json(res,409,{error:'stale',hint:'状態が更新されています。画面を読み直してください。'});

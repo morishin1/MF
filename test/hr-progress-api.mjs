@@ -121,7 +121,12 @@ assert.equal((await hrRow()).officeRequestSource,'manual','受取後もHRのOFFI
 assert.equal((await save({...input,to:'final'})).statusCode,200);
 assert.equal((await readInbox()).candidates.length,0,'差し戻したら取り下げる');
 assert.equal((await receive(key)).statusCode,409);
-assert.equal((await save(pass)).statusCode,200);
+const returnedAt=app().updated_at,clock=Date.now;
+try{
+  Date.now=()=>Date.parse(returnedAt);
+  assert.equal((await save(pass)).statusCode,200);
+  assert.ok(app().updated_at>returnedAt,'同一ミリ秒の再依頼も別の変更として記録する');
+}finally{Date.now=clock;}
 assert.equal((await readInbox()).newCount,1,'再依頼');
 assert.equal((await receive(key)).statusCode,409,'古い画面で再依頼は受け取れない');
 setup({offer_type:'executive_employee'});

@@ -1564,7 +1564,10 @@
   function workStatusOptions(a) {
     const m=detail?.progressMoves;
     if(!m||m.locked||a.pdfFlow||a.employeeId||['accepted','done'].includes(a.status))return [];
+    // 採用決定時の自動依頼は重ねて出さない。詳細からの内定準備は従来の権限を維持する。
     return LIST_STAGES.filter(s=>s.key!==HRApplicantList.queueStage(a)&&stageAllowed(a,s.key)
+      &&!(s.key==='office'&&a.decision==='hired'&&!a.manualProgress)
+      &&!(s.key==='offer'&&!canDecide&&a.decision!=='hired')
       &&m.options.some(o=>o.key===s.key&&o.state==='allowed'));
   }
   function chooseWorkStatus(key,select) {
