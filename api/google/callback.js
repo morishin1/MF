@@ -6,7 +6,8 @@
 // 画面ではなく予定ページへ戻す。結果はクエリで渡し、あちらで文言にする。
 // ここで HTML を返すと、連携のたびに見慣れないページが挟まることになる。
 
-import { verifyState, exchangeCode } from "../../lib/google-oauth.js";
+import { admin } from "../../lib/supabase.js";
+import { verifyState, exchangeCode, sameEmployeeAccount } from "../../lib/google-oauth.js";
 import { saveLink } from "../../lib/google-link.js";
 import { gwLog } from "../../lib/gw-audit.js";
 
@@ -38,6 +39,9 @@ export default async function handler(req, res) {
       // prompt=consent を付けているので通常は起きないが、起きたら再試行を促す
       return back(res, "no_refresh_token");
     }
+    const employee = await admin().from("gw_employees").select("email,status")
+      .eq("id", claim.e).eq("tenant_id", claim.t).maybeSingle();
+    if (employee.error || !sameEmployeeAccount(employee.data, email)) return back(res, "account_mismatch");
     await saveLink({
       employeeId: claim.e, tenantId: claim.t, refreshToken, email, scope,
     });
