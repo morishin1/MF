@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {assetPath,checkStored,validateAsset,MAX_BYTES,validName} from "../lib/marketing-file-assets.js";
+const ids=[1,2,3,4].map(x=>"00000000-0000-4000-8000-00000000000"+x);
+const path=assetPath(ids[0],ids[1],ids[2],"html",ids[3]);
+assert.throws(()=>assetPath(ids[0],ids[1],ids[2],"html","../secret"));
+const html="<!doctype html><html><head><title>テスト</title></head><body>LP</body></html>",blob=new Blob([html]);
+const sb={storage:{from:()=>({download:async()=>({data:blob})})}};
+const meta=await checkStored(sb,path,"html","テスト.html",blob.size);
+assert.equal(meta.sha256,createHash("sha256").update(html).digest("hex"));
+assert.deepEqual(meta.warnings,[]);
+assert.ok(validateAsset(meta,"html"));
+assert.equal(validateAsset({...meta,size:MAX_BYTES+1},"html"),null);
+await assert.rejects(checkStored(sb,path,"html","テスト.html",blob.size+1));
+assert.equal(validName("unknown","foo.html"),false);
+assert.ok(globalThis.MarketingHTMLUpload.warnings("[運営事業者名] self.setState({ errs: {}, sent: true })").length===2);
+assert.ok(globalThis.MarketingHTMLUpload.protectHtml(html).startsWith("<!doctype html><meta http-equiv="));
+console.log("Marketing file storage, checksum, sandbox tests passed.");
+
+const pdf=new Blob(["%PDF-1.4\n%%EOF\n"]),pdfPath=assetPath(ids[0],ids[1],ids[2],"pdf",ids[3]);
+const pdfSb={storage:{from:()=>({download:async()=>({data:pdf})})}};
+const pdfMeta=await checkStored(pdfSb,pdfPath,"pdf","テスト.pdf",pdf.size);
+assert.ok(validateAsset(pdfMeta,"pdf"));assert.equal(validName("pdf","bad.html"),false);
+await assert.rejects(checkStored(sb,pdfPath,"pdf","bad.pdf",blob.size));

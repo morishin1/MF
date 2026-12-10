@@ -540,17 +540,28 @@
           <div class="kp-bell-panel hidden" id="kp-admin-menu-panel">${adminMenuHtml()}</div>
         </div>` : ""}
         <div class="kp-bell">
-          <button class="icon-btn" id="kp-bell-btn" title="通知" onclick="KPLayout.toggleBell()">
+          <button type="button" class="icon-btn" id="kp-bell-btn" title="通知" aria-label="通知" aria-expanded="false" aria-controls="kp-bell-panel" onclick="KPLayout.toggleBell()">
             ${icon("notifications", 20)}
             <span class="kp-bell-badge hidden" id="kp-bell-badge"></span>
           </button>
-          <div class="kp-bell-panel hidden" id="kp-bell-panel"></div>
+          <div class="kp-bell-panel hidden" id="kp-bell-panel" role="region" aria-label="通知">
+            <div class="kp-bell-head" style="position:sticky;top:0;z-index:1;background:#fff;">
+              <b>通知</b>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="kp-bell-read-all" onclick="KPLayout.readAllNotifications()">すべて既読</button>
+                <button type="button" class="icon-btn" id="kp-bell-close" aria-label="通知を閉じる" title="通知を閉じる" onclick="KPLayout.closeBell()">×</button>
+              </div>
+            </div>
+            <div id="kp-bell-items"></div>
+          </div>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="KPLayout.logout()" title="ログアウト">
           ${icon("logout", 18)}ログアウト
         </button>
       </div>`;
     document.body.prepend(el);
+    document.addEventListener("click", dismissBellOutside);
+    document.addEventListener("keydown", dismissBellOnEscape);
     soon(() => loadNotifications());
   }
 
@@ -591,19 +602,44 @@
       .catch(() => { /* 未適用の環境や名簿未登録では通知が無いだけ。画面は壊さない */ });
   }
 
-  function renderBell() {
+  function closeBell({ restoreFocus = false } = {}) {
     const panel = document.getElementById("kp-bell-panel");
-    if (!panel) return;
-    if (!notifications.length) {
-      panel.innerHTML = `<div class="empty" style="padding:18px;">通知はありません。</div>`;
+    if (!panel || panel.classList.contains("hidden")) return;
+    panel.classList.add("hidden");
+    const bell = document.getElementById("kp-bell-btn");
+    bell?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) bell?.focus();
+  }
+
+  function dismissBellOutside(event) {
+    const panel = document.getElementById("kp-bell-panel");
+    const bell = document.getElementById("kp-bell-btn");
+    if (!panel?.contains(event.target) && !bell?.contains(event.target)) closeBell();
+  }
+
+  function dismissBellOnEscape(event) {
+    const panel = document.getElementById("kp-bell-panel");
+    if (event.key !== "Escape" || event.defaultPrevented || !panel || panel.classList.contains("hidden")) return;
+    if (!panel.contains(document.activeElement) && document.activeElement !== document.getElementById("kp-bell-btn")) {
+      closeBell();
       return;
     }
-    const unread = notifications.filter((n) => !n.read_at).length;
-    panel.innerHTML = `
-      <div class="kp-bell-head">
-        <b>通知</b>
-        ${unread ? `<button class="btn btn-secondary btn-sm" onclick="KPLayout.readAllNotifications()">すべて既読</button>` : ""}
-      </div>
+    event.preventDefault();
+    closeBell({ restoreFocus: true });
+  }
+
+  function renderBell() {
+    const items = document.getElementById("kp-bell-items");
+    if (!items) return;
+    const readAll = document.getElementById("kp-bell-read-all");
+    const unread = notifications.some((n) => !n.read_at);
+    if (!unread && document.activeElement === readAll) document.getElementById("kp-bell-close")?.focus();
+    readAll?.classList.toggle("hidden", !unread);
+    if (!notifications.length) {
+      items.innerHTML = `<div class="empty" style="padding:18px;">通知はありません。</div>`;
+      return;
+    }
+    items.innerHTML = `
       ${notifications.map((n) => `
         <a class="kp-bell-item${n.read_at ? "" : " unread"}" href="${esc(rootHref(n.link || "#"))}"
            onclick="KPLayout.openNotification('${esc(n.id)}')">
@@ -1485,12 +1521,15 @@
     toggleBell() {
       const panel = document.getElementById("kp-bell-panel");
       if (!panel) return;
-      const opening = panel.classList.contains("hidden");
-      if (opening) renderBell();
-      panel.classList.toggle("hidden", !opening);
-      // 開いたときは最新を取りにいく（届いたら、開いているパネルを描き直す）
-      if (opening) loadNotifications({ force: true });
+      if (!panel.classList.contains("hidden")) return closeBell();
+      renderBell();
+      panel.classList.remove("hidden");
+      document.getElementById("kp-bell-btn")?.setAttribute("aria-expanded", "true");
+      // 開いたときは最新を取りにいく。
+      loadNotifications({ force: true });
     },
+
+    closeBell() { closeBell({ restoreFocus: true }); },
 
     // ⚙管理のドロップダウン開閉。中身は固定なので、通知と違って毎回組み立て直す必要はない
     toggleAdminMenu() {

@@ -34,7 +34,7 @@ check(M.items(prod,'site').map(x=>x.key).join()===rows.map(x=>x.key).join(),'sou
 check(M.sites.map(x=>x[0]).join(',')===',site,mugen,space,ec','only verified biz sites');
 check(M.steps.join(',')==='dashboard,pr,lp,distribution,list,analytics','six primary tab order');
 check(!/\bfetch\(|API\.|localStorage|sessionStorage|service_role/.test(code),'helper never reads or writes services');
-check(page.indexOf('id="mkt-tab-list"')<page.indexOf('id="mkt-tab-lp"')&&page.indexOf('id="mkt-tab-lp"')<page.indexOf('id="mkt-tab-analytics"'),'three visible primary tabs: list, lp, analytics');
+check(page.indexOf('id="mkt-tab-list"')<page.indexOf('id="mkt-tab-lp"')&&page.indexOf('id="mkt-tab-lp"')<page.indexOf('id="mkt-tab-analytics"'),'legacy LP route retained between list and analytics');
 const list=page.slice(page.indexOf('id="mkt-panel-list"'),page.indexOf('id="mkt-panel-analytics"'));
 const create=page.slice(page.indexOf('id="mkt-panel-pr"'),page.indexOf('<div id="mk-modal-root"'));
 check(list.includes('id="prodList"')&&!create.includes('id="prodList"'),'list removed from composer panel');

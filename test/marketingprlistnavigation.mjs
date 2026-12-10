@@ -103,7 +103,7 @@ const confirmation={dataset:{f:'vpublic'},value:'on',checked:true,closest:()=>ar
 check(api.productionInputs.size===0,'publication consent never carried across redraw');
 nodes.get('prodList').querySelectorAll=oldQuery;
 api.selectProdSite('');nodes.get('pMedium').value='';nodes.get('pState').value='';nodes.get('pOwner').value='';
-api.selectCategory('column');check(rows()===20&&nodes.get('savedPrList').hidden&&location.search.includes('contentType=column'),'column tab isolates originals and URL');
+api.selectCategory('column');check(rows()===20&&!nodes.get('savedPrList').hidden&&location.search.includes('contentType=column'),'legacy column filter leaves file dashboard visible');
 api.selectCategory('pr');check(rows()===0&&!nodes.get('savedPrList').hidden,'PR tab excludes columns and shows independent saved PR list');
 setLocation(urls[--cursor]);for(const fn of winEvents.popstate)fn();check(api.S.listCategory==='column'&&rows()===20,'Back restores category');
 api.selectCategory('other');check(rows()===1,'other retains SNS plans');

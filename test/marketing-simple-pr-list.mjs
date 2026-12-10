@@ -19,3 +19,26 @@ const data=new Uint8Array(await blob.arrayBuffer());const view=new DataView(data
 assert.equal(view.getUint32(0,true),0x04034b50);assert.equal(view.getUint32(data.length-22,true),0x06054b50);
 const txt=new TextDecoder().decode(data);assert.ok(txt.includes("word/document.xml")&&txt.includes("本文 &lt;テスト&gt;")&&txt.includes("日本語 &amp; タイトル"));
 console.log("Simple PR list model and DOCX package checks passed");
+
+const owner={...model,fileFirst:true,teamScope:"owner",teamItems:[{id:"t",title:"社内の別担当PR",status:"draft",date:null,planned:null,archived:false,updatedAt:"2026-12-05"},{id:"u",title:"非表示の別担当PR",status:"draft",archived:true}]};
+const team=m.rows(owner,false,"別担当");assert.equal(team.length,1);assert.equal(team[0].team,true);assert.equal(team[0].item,undefined);assert.equal(team[0].status,"下書き");
+assert.ok(m.rows(owner,true,"別担当").some(r=>r.key==="u"));
+assert.equal(m.rows({...owner,teamScope:""},false,"別担当").length,0);
+assert.equal(m.rows({...owner,ready:false},false,"別担当").length,0);
+
+const ref={id:"fixture-doc-12345",mime:"application/vnd.google-apps.document",url:"https://docs.google.com/document/d/fixture-doc-12345/edit"};
+const dr=item("drive-row","原本",{drive_source:ref});
+assert.equal(m.driveSource(dr).type,"docs");
+assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].status,"Drive原稿");
+assert.equal(m.rows({...owner,items:[dr]},false,"原本")[0].date,null);
+for(const url of ["https://example.org/document/d/fixture-doc-12345/edit","https://docs.google.com/document/d/other/edit","javascript:alert(1)"])assert.equal(m.driveSource(item("x","bad",{drive_source:{...ref,url}})),null);
+
+const published=item("pub","配信済み分析対象",{press_record:{date:"2026-11-01",url:"https://prtimes.jp/main/html/rd/p/test.html"},list_meta:{analysis:true,lp_url:"https://example.com/lp"}});
+const incomplete=item("partial","配信URL未設定",{press_record:{date:"2026-11-01"},list_meta:{analysis:true}});
+const hidden=item("hidden","非表示",{...published.payload,list_meta:{...published.payload.list_meta,archived:true}});
+const legacy=item("legacy","従来の配信済み",{press_record:{date:"2026-10-01"}});
+const future=item("future","未来日",{press_record:{date:"9999-01-01"}});
+const am={...owner,items:[published,incomplete,hidden,legacy,future],teamItems:[{id:"team-pub",title:"他の担当者の配信済み",date:"2026-09-01",archived:false,version:1}]};
+assert.deepEqual(Array.from(m.rows(am,false,"","analysis"),r=>r.key).sort(),["legacy","partial","pub","team-pub"]);
+assert.deepEqual(Array.from(m.rows(am,false,"","dashboard"),r=>r.key),["future"]);
+assert.deepEqual(Array.from(m.rows(am,true,"","dashboard"),r=>r.key),["hidden"]);

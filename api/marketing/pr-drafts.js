@@ -5,6 +5,7 @@ import {gwContext,accessOf} from "../../lib/gw.js";
 import {admin} from "../../lib/supabase.js";
 import {sanitizePRSections,validPRImageKeys} from "../../lib/marketing-pr-content.js";
 import {isDeepStrictEqual} from "node:util";
+
 import {productionSettings} from "../../js/marketing-lp-sites.js";
 import "../../js/marketing-story.js";
 const Story=globalThis.MarketingStory;
@@ -22,11 +23,26 @@ const FIELDS={
 const featureFields=["title","body"];
 const asText=(x,n)=>typeof x==="string"&&x.length<=n?x:null;
 const validDate=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+function publicHttps(value){
+ if(typeof value!=="string"||!value.trim()||value.length>1900||/\s/.test(value))return null;
+ try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&u.hostname?u.href:null;}catch{return null;}
+}
+function pressUrl(value){
+ const href=publicHttps(value);if(!href)return null;
+ const u=new URL(href);return u.origin==="https://prtimes.jp"&&/^\/main\/html\/rd\/p\/[^/?#\s]+$/.test(u.pathname)?u.origin+u.pathname:null;
+}
+function analysisReady(p){
+ const date=p.press_record?.date,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ return validDate(date)&&date<=today;
+}
 function listMeta(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  if(raw.planned_on!==undefined&&raw.planned_on!==null&&!validDate(raw.planned_on))return null;
  if(raw.archived!==undefined&&typeof raw.archived!=="boolean")return null;
- return {planned_on:raw.planned_on??null,archived:raw.archived===true};
+ if(raw.display_title!==undefined&&(typeof raw.display_title!=="string"||!raw.display_title.trim()||raw.display_title.length>120))return null;
+ if(raw.analysis!==undefined&&typeof raw.analysis!=="boolean")return null;
+ if(raw.lp_url!==undefined&&(typeof raw.lp_url!=="string"||raw.lp_url&&!publicHttps(raw.lp_url)))return null;
+ return {planned_on:raw.planned_on??null,archived:raw.archived===true,...(raw.display_title?{display_title:raw.display_title.trim()}:{}),...(raw.analysis===true?{analysis:true}:{}),...(raw.lp_url?{lp_url:publicHttps(raw.lp_url)}:{})};
 }
 function sanitize(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
@@ -76,7 +92,7 @@ function sanitize(raw){
   bodies[name]=value;
  }
  const clean={draft:d,body_override:override,media:bodies};
- if(raw.list_meta!==undefined){clean.list_meta=listMeta(raw.list_meta);if(!clean.list_meta)return null;}
+ if(raw.list_meta!==undefined){clean.list_meta=listMeta(raw.list_meta);if(!clean.list_meta)return null;delete clean.list_meta.analysis;delete clean.list_meta.lp_url;}
  if(raw.production!==undefined){
   clean.production=productionSettings(raw.production);
   if(!clean.production)return null;
@@ -114,6 +130,15 @@ const toPublic=row=>({
  updatedAt:row.updated_at,registeredAt:row.registered_at,
  payload:row.payload
 });
+// A team list entry contains metadata only, never the draft body or file URLs.
+function teamSummary(row){
+ const p=row.payload||{},title=p.list_meta?.display_title||p.draft?.title;
+ return {id:row.id,version:row.version,title:typeof title==="string"?title.slice(0,120):"無題",status:row.status,
+  date:validDate(p.press_record?.date)?p.press_record.date:null,
+  planned:validDate(p.list_meta?.planned_on)?p.list_meta.planned_on:null,
+  archived:p.list_meta?.archived===true,lpOnly:p.production?.outputs==="lp",
+  driveReference:!!p.drive_source,drivePending:Object.values(p.file_assets||{}).some(x=>x?.drive_pending===true),analysis:analysisReady(p),pressUrl:pressUrl(p.press_record?.url),lpUrl:publicHttps(p.list_meta?.lp_url),updatedAt:row.updated_at};
+}
 export default async function handler(req,res){
  const user=await requireUser(req,res);if(!user)return;
  const ctx=await gwContext(user.id);
@@ -129,7 +154,7 @@ export default async function handler(req,res){
   const q=new URL(req.url||"/","https://localhost").searchParams;
   const id=q.get("id");
   let query=sb.from(TABLE).select("id,version,status,payload,created_at,updated_at,registered_at")
-    .eq("tenant_id",ctx.tenantId).eq("created_by",user.id);
+    .eq("tenant_id",ctx.tenantId);
   if(id){
    if(!UUID.test(id))return json(res,400,{error:"invalid_id"});
    const {data,error}=await query.eq("id",id).maybeSingle();
@@ -137,9 +162,14 @@ export default async function handler(req,res){
    if(!data)return json(res,404,{error:"not_found"});
    return json(res,200,{ready:true,canSave,item:toPublic(data)});
   }
-  const {data,error}=await query.order("updated_at",{ascending:false}).limit(40);
+  // Marketing permission is the shared workspace boundary; never cross tenants.
+  // Bound the response size; the dashboard loads the remaining pages.
+  const page=Number(q.get("page")||0),size=25;
+  if(!Number.isSafeInteger(page)||page<0||page>10000)return json(res,400,{error:"invalid_page"});
+  const {data,error}=await query.order("updated_at",{ascending:false}).order("id",{ascending:false}).range(page*size,page*size+size);
   if(error)return errorOut(error);
-  return json(res,200,{ready:true,canSave,items:(data||[]).map(toPublic)});
+  const all=data||[];
+  return json(res,200,{ready:true,canSave,items:all.slice(0,size).map(toPublic),teamScope:"shared",more:all.length>size,nextPage:all.length>size?page+1:null});
  }
  if(req.method!=="POST")return methodNotAllowed(res,["GET","POST"]);
  if(process.env.VERCEL_ENV==="preview")return json(res,403,{error:"preview_read_only",hint:"Previewでは社内原稿を保存できません。"});
@@ -148,6 +178,61 @@ export default async function handler(req,res){
   const result=await (await import("../../lib/marketing-story-ai.js")).storyAI(body);
   return json(res,result.status,result.body);
  }
+ // Compatibility with older clients. All authorized marketing members may hide/restore tenant PRs.
+ if(body?.action==="archive_team"){
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||typeof body.archived!=="boolean"||
+     Object.keys(body).some(k=>!["action","id","version","archived"].includes(k)))
+    return json(res,400,{error:"invalid_list_metadata"});
+  const scoped=q=>q.eq("tenant_id",ctx.tenantId).neq("created_by",user.id).eq("id",body.id).eq("version",body.version);
+  const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  // Hiding is reversible; no original or backup is removed, even while Drive is unavailable.
+  const meta=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
+  const changed=await scoped(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:{...meta,archived:body.archived}},version:body.version+1,updated_by:user.id,updated_at:new Date().toISOString()})).select("id,version,status,payload,updated_at").maybeSingle();
+  if(changed.error)return errorOut(changed.error);
+  return changed.data?json(res,200,{ready:true,teamItem:teamSummary(changed.data)}):json(res,409,{error:"conflict"});
+ }
+ // Dashboard edits touch only display metadata, never original text, attachments or publication.
+ if(body?.action==="dashboard_metadata"){
+  const patch=body.patch,keys=patch&&typeof patch==="object"&&!Array.isArray(patch)?Object.keys(patch):[];
+  const allowed=["display_title","planned_on","press_date","press_url","lp_url","analysis"];
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||!keys.length||keys.some(k=>!allowed.includes(k))||
+   Object.hasOwn(patch,"display_title")&&(typeof patch.display_title!=="string"||!patch.display_title.trim()||patch.display_title.length>120)||
+   Object.hasOwn(patch,"planned_on")&&patch.planned_on!==null&&!validDate(patch.planned_on)||
+   Object.hasOwn(patch,"press_date")&&patch.press_date!==null&&(!validDate(patch.press_date)||patch.press_date>today)||
+   Object.hasOwn(patch,"press_url")&&(typeof patch.press_url!=="string"||patch.press_url&&!pressUrl(patch.press_url))||
+   Object.hasOwn(patch,"lp_url")&&(typeof patch.lp_url!=="string"||patch.lp_url&&!publicHttps(patch.lp_url))||
+   Object.hasOwn(patch,"analysis")&&(typeof patch.analysis!=="boolean"||body.confirmed!==true)||
+   Object.hasOwn(patch,"press_date")&&body.confirmed!==true)
+    return json(res,400,{error:"invalid_dashboard_metadata",hint:"タイトル・日付・PR TIMES URLを確認してください。"});
+  const scoped=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);
+  const old=await scoped(sb.from(TABLE).select("created_by,payload")).maybeSingle();
+  if(old.error)return errorOut(old.error);
+  if(!old.data)return json(res,409,{error:"conflict"});
+  const payload={...old.data.payload},meta=listMeta(payload.list_meta)||{planned_on:null,archived:false};
+  if(Object.hasOwn(patch,"display_title"))meta.display_title=patch.display_title.trim();
+  if(Object.hasOwn(patch,"planned_on"))meta.planned_on=patch.planned_on;
+  if(Object.hasOwn(patch,"press_date")||Object.hasOwn(patch,"press_url")){
+   const date=Object.hasOwn(patch,"press_date")?patch.press_date:payload.press_record?.date||null;
+   const url=Object.hasOwn(patch,"press_url")?(pressUrl(patch.press_url)||""):payload.press_record?.url||"";
+   if(!date&&Object.hasOwn(patch,"press_url")&&url)return json(res,400,{error:"invalid_dashboard_metadata",hint:"実際の配信日も入力してください。"});
+   if(date)payload.press_record={date,url};
+   else delete payload.press_record;
+  }
+  if(Object.hasOwn(patch,"lp_url")){if(patch.lp_url)meta.lp_url=publicHttps(patch.lp_url);else delete meta.lp_url;}
+  // The actual distribution date is the source of truth. URL completeness is independent.
+  if(patch.analysis===true&&!analysisReady(payload))return json(res,400,{error:"analysis_incomplete",hint:"実際の配信日を登録してください。"});
+  if(meta.archived&&patch.analysis===true)return json(res,400,{error:"analysis_archived",hint:"非表示のPRを復元してください。"});
+  if(analysisReady(payload))meta.analysis=true;else delete meta.analysis;
+  payload.list_meta=meta;
+  if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
+  const changed=await scoped(sb.from(TABLE).update({payload,version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at,created_by").maybeSingle();
+  if(changed.error)return errorOut(changed.error);
+  if(!changed.data)return json(res,409,{error:"conflict"});
+  return json(res,200,{ready:true,item:toPublic(changed.data)});
+ }
  // List metadata never publishes or deletes a PR/LP.
  if(body?.action==="list_metadata"){
   if(!UUID.test(body.id||"")||!Number.isSafeInteger(body.version)||body.version<1||
@@ -155,13 +240,14 @@ export default async function handler(req,res){
      (Object.hasOwn(body,"planned_on")&&body.planned_on!==null&&!validDate(body.planned_on))||
      (Object.hasOwn(body,"archived")&&typeof body.archived!=="boolean"))
     return json(res,400,{error:"invalid_list_metadata"});
-  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("version",body.version);
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version);
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
+  // Visibility-only changes preserve original files and any pending Drive backup.
   const previous=listMeta(old.data.payload.list_meta)||{planned_on:null,archived:false};
   const next={...previous,...(Object.hasOwn(body,"planned_on")?{planned_on:body.planned_on}:{}),...(Object.hasOwn(body,"archived")?{archived:body.archived}:{})};
-  if(old.data.payload.production?.outputs==="lp"||(old.data.payload.press_record&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null))
+  if((old.data.payload.production?.outputs==="lp"||old.data.payload.press_record)&&Object.hasOwn(body,"planned_on")&&body.planned_on!==null)
      return json(res,400,{error:"invalid_list_metadata"});
   const changed=await owned(sb.from(TABLE).update({payload:{...old.data.payload,list_meta:next},version:body.version+1,updated_at:new Date().toISOString(),updated_by:user.id})).select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
   if(changed.error)return errorOut(changed.error);
@@ -173,7 +259,7 @@ export default async function handler(req,res){
      !/^https:\/\/prtimes\.jp\/main\/html\/rd\/p\/[^?#]+$/.test(url)||typeof date!=="string"||
      !/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
    return json(res,400,{error:"invalid_press_record",hint:"PR TIMESの掲載URLと配信日を確認してください。"});
-  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).eq("status","registered").eq("version",body.version);
+  const owned=q=>q.eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("status","registered").eq("version",body.version);
   const old=await owned(sb.from(TABLE).select("payload")).maybeSingle();
   if(old.error)return errorOut(old.error);
   if(!old.data)return json(res,409,{error:"conflict"});
@@ -200,9 +286,15 @@ export default async function handler(req,res){
   }
   if(!UUID.test(body.id)||!Number.isSafeInteger(body.version)||body.version<1)
    return json(res,400,{error:"invalid_reference"});
+  // Keep server-owned uploaded assets and manually recorded PR dates during normal draft editing.
+  const prior=await sb.from(TABLE).select("payload").eq("tenant_id",ctx.tenantId).eq("id",body.id).eq("version",body.version).eq("status","draft").maybeSingle();
+  if(prior.error)return errorOut(prior.error);
+  if(!prior.data)return json(res,409,{error:"conflict"});
+  for(const key of ["file_assets","press_record","drive_source","list_meta"])if(prior.data.payload?.[key])payload[key]=prior.data.payload[key];
+  if(Buffer.byteLength(JSON.stringify(payload))>120000)return json(res,422,{error:"payload_too_large"});
   const {data,error}=await sb.from(TABLE)
    .update({payload,updated_by:user.id,version:body.version+1,updated_at:new Date().toISOString()})
-   .eq("tenant_id",ctx.tenantId).eq("created_by",user.id)
+   .eq("tenant_id",ctx.tenantId)
    .eq("id",body.id).eq("version",body.version).eq("status","draft")
    .select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
   if(error)return errorOut(error);
@@ -212,7 +304,7 @@ export default async function handler(req,res){
  if(!UUID.test(body.id)||!Number.isSafeInteger(body.version)||body.version<1||body.confirmed!==true)
   return json(res,400,{error:"preview_required",hint:"保存済み草案をプレビュー確認してから登録してください"});
  const {data:before,error:loadError}=await sb.from(TABLE).select("status,payload,version")
-  .eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id).maybeSingle();
+  .eq("tenant_id",ctx.tenantId).eq("id",body.id).maybeSingle();
  if(loadError)return errorOut(loadError);
  if(!before)return json(res,404,{error:"not_found"});
  if(before.status!=="draft"||before.version!==body.version)
@@ -225,7 +317,7 @@ export default async function handler(req,res){
  const {data,error}=await sb.from(TABLE)
   .update({status:"registered",registered_at:new Date().toISOString(),registered_by:user.id,updated_by:user.id,
    version:body.version+1,updated_at:new Date().toISOString()})
-  .eq("tenant_id",ctx.tenantId).eq("created_by",user.id).eq("id",body.id)
+  .eq("tenant_id",ctx.tenantId).eq("id",body.id)
   .eq("version",body.version).eq("status","draft")
   .select("id,version,status,payload,created_at,updated_at,registered_at").maybeSingle();
  if(error)return errorOut(error);

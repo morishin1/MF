@@ -29,7 +29,7 @@ try{
    }
    await route.fulfill({json:data});
   });
-  await page.goto(BASE+"/marketing/?step=pr");
+  await page.goto(BASE+"/marketing/?step=pr&editor=legacy");
   const markdown=sample.replace("outputs: both","outputs: "+output);
   if(width===390){
    await page.getByText("Markdown本文を貼り付ける",{exact:true}).click();await page.getByLabel("Markdown本文",{exact:true}).fill(markdown);

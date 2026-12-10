@@ -19,7 +19,7 @@ const mem=createMemDb({schema:{gw_marketing_pr_drafts:{
 const sb=mem.admin();
 mock.module(at("lib/auth.js"),{namedExports:{requireUser:async(req)=>req.headers?.deny?null:{id:who.id}}});
 mock.module(at("lib/gw.js"),{namedExports:{
-  gwContext:async()=>({tenantId:who.tenant,roles:[],employee:{id:"a",status:"active"}}),
+  gwContext:async()=>({tenantId:who.tenant,roles:who.roles||[],employee:{id:"a",status:"active"}}),
   accessOf:()=>({marketing:who.marketing})
 }});
 mock.module(at("lib/supabase.js"),{namedExports:{admin:()=>sb}});
@@ -71,12 +71,15 @@ await check("GET sees own item",async()=>{
   const one=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);
   assert.equal(one.body.item.id,id);
 });
-await check("same tenant other employee cannot read or edit",async()=>{
+await check("same tenant marketing member can read and edit shared PR without owner role",async()=>{
   who.id=U2;
-  assert.equal((await invoke("GET")).body.items.length,0);
-  assert.equal((await invoke("GET",null,"/api/marketing/pr-drafts?id="+id)).statusCode,404);
-  assert.equal((await invoke("POST",{action:"save",id,version,payload:sample})).statusCode,409);
-  who.id=U1;
+  const list=await invoke("GET");assert.equal(list.body.teamScope,"shared");assert.equal(list.body.items.length,1);
+  assert.equal((await invoke("GET",null,"/api/marketing/pr-drafts?id="+id)).statusCode,200);
+  const saved=await invoke("POST",{action:"save",id,version,payload:sample});assert.equal(saved.statusCode,200);version=saved.body.item.version;
+  assert.equal(mem.rows.gw_marketing_pr_drafts[0].created_by,U1);
+  assert.equal(mem.rows.gw_marketing_pr_drafts[0].updated_by,U2);
+  who.marketing=false;assert.equal((await invoke("GET")).statusCode,403);assert.equal((await invoke("POST",{action:"save",id,version,payload:sample})).statusCode,403);
+  who.marketing=true;who.id=U1;
 });
 await check("other tenant cannot retrieve or update",async()=>{
   who.tenant=T2;
@@ -162,3 +165,78 @@ process.env.VERCEL_ENV="preview";
 assert.equal((await invoke("GET")).body.canSave,false);
 assert.equal((await invoke("POST",{action:"save",payload:sample})).statusCode,403);
 delete process.env.VERCEL_ENV;
+
+await check("shared marketing member can hide and restore another member's PR but not another tenant's",async()=>{
+ const prior=who;
+ try{
+  who={id:U2,tenant:T1,marketing:true};
+  const r=await invoke("POST",{action:"save",payload:{...sample,draft:{...sample.draft,title:"他の担当者のPR"},body_override:"SHARED_BODY"}});assert.equal(r.statusCode,200);const otherId=r.body.item.id;
+  who={id:U2,tenant:T2,marketing:true};const foreign=await invoke("POST",{action:"save",payload:{...sample,draft:{...sample.draft,title:"FOREIGN_TENANT"}}});assert.equal(foreign.statusCode,200);
+  who={id:U1,tenant:T1,marketing:true,roles:[]};
+  const list=await invoke("GET");assert.equal(list.statusCode,200);assert.equal(list.body.teamScope,"shared");
+  const row=list.body.items.find(x=>x.id===otherId);assert.equal(row.payload.draft.title,"他の担当者のPR");assert.equal(row.payload.body_override,"SHARED_BODY");
+  assert.ok(!JSON.stringify(list.body).includes("FOREIGN_TENANT"));
+  const hidden=await invoke("POST",{action:"list_metadata",id:otherId,version:row.version,archived:true});assert.equal(hidden.statusCode,200);assert.equal(hidden.body.item.payload.list_meta.archived,true);
+  assert.equal((await invoke("POST",{action:"list_metadata",id:otherId,version:row.version,archived:false})).statusCode,409);
+  const restored=await invoke("POST",{action:"list_metadata",id:otherId,version:hidden.body.item.version,archived:false});assert.equal(restored.statusCode,200);assert.equal(restored.body.item.payload.list_meta.archived,false);
+  assert.equal((await invoke("POST",{action:"list_metadata",id:foreign.body.item.id,version:1,archived:true})).statusCode,409);
+  assert.equal(mem.rows.gw_marketing_pr_drafts.find(x=>x.id===otherId).payload.body_override,"SHARED_BODY");
+  who.marketing=false;assert.equal((await invoke("GET")).statusCode,403);assert.equal((await invoke("POST",{action:"archive_team",id:otherId,version:restored.body.item.version,archived:true})).statusCode,403);
+ }finally{who=prior;}
+});
+
+await check("server-owned Drive reference survives draft save without accepting client replacement",async()=>{
+ const r=await invoke("POST",{action:"save",payload:sample});assert.equal(r.statusCode,200);
+ const source={id:"fixture-file-1234",mime:"application/vnd.google-apps.document",url:"https://docs.google.com/document/d/fixture-file-1234/edit"};
+ const row=mem.rows.gw_marketing_pr_drafts.find(x=>x.id===r.body.item.id);row.payload.drive_source=source;
+ const saved=await invoke("POST",{action:"save",id:row.id,version:r.body.item.version,payload:{...sample,drive_source:{id:"bad"}}});
+ assert.equal(saved.statusCode,200);assert.deepEqual(saved.body.item.payload.drive_source,source);
+ const hidden=await invoke("POST",{action:"list_metadata",id:row.id,version:saved.body.item.version,archived:true});assert.equal(hidden.statusCode,200);assert.deepEqual(hidden.body.item.payload.drive_source,source);
+});
+
+await check("dashboard edits only metadata, owner tenant boundary, date without PR URL",async()=>{
+ const prior=who;try{
+  who={id:U2,tenant:T1,marketing:true};const a=await invoke("POST",{action:"save",payload:sample});assert.equal(a.statusCode,200);const id=a.body.item.id;
+  const p={action:"dashboard_metadata",id,version:1,patch:{display_title:"一覧の名称",planned_on:"2026-12-20",press_date:"2026-11-01"},confirmed:true};
+  who={id:U1,tenant:T1,marketing:true};who.tenant=T2;assert.equal((await invoke("POST",p)).statusCode,409);who.tenant=T1;
+  const r=await invoke("POST",p);assert.equal(r.statusCode,200);assert.equal(r.body.item.payload.list_meta.display_title,"一覧の名称");assert.equal(r.body.item.payload.press_record.date,"2026-11-01");assert.equal(r.body.item.payload.list_meta.analysis,true);
+  assert.equal(mem.rows.gw_marketing_pr_drafts.find(x=>x.id===id).payload.draft.title,sample.draft.title);
+  assert.equal((await invoke("POST",p)).statusCode,409);
+  assert.equal((await invoke("POST",{...p,version:2,patch:{press_date:"9999-12-31"}})).statusCode,400);
+  assert.equal((await invoke("POST",{...p,version:2,patch:{body_override:"not allowed"}})).statusCode,400);
+  who={id:U2,tenant:T1,marketing:true};const own=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);assert.equal(own.body.item.payload.press_record.url,"");
+ }finally{who=prior;}
+});
+
+await check("analysis placement follows actual date independently of URLs; tenant scoped",async()=>{
+ const prior=who;
+ try{
+  who={id:U2,tenant:T1,marketing:true};const saved=await invoke("POST",{action:"save",payload:sample});assert.equal(saved.statusCode,200);const id=saved.body.item.id;
+  const base={action:"dashboard_metadata",id,version:1,confirmed:true};
+  assert.equal((await invoke("POST",{...base,patch:{analysis:true}})).statusCode,400);
+  const patch={analysis:true,press_date:"2026-11-01",press_url:"https://prtimes.jp/main/html/rd/p/000000001.000000123.html?utm_source=test",lp_url:"https://example.com/lp/ai"};
+  for(const lp_url of ["javascript:alert(1)","https://user:pass@example.com","http://example.com"])assert.equal((await invoke("POST",{...base,patch:{...patch,lp_url}})).statusCode,400);
+  who={id:U1,tenant:T1,marketing:true};who.tenant=T2;assert.equal((await invoke("POST",{...base,patch})).statusCode,409);who.tenant=T1;
+  const moved=await invoke("POST",{...base,patch});assert.equal(moved.statusCode,200);assert.equal(moved.body.item.payload.list_meta.analysis,true);assert.equal(moved.body.item.payload.list_meta.lp_url,patch.lp_url);
+  assert.equal(moved.body.item.payload.press_record.url,"https://prtimes.jp/main/html/rd/p/000000001.000000123.html");
+  assert.equal((await invoke("POST",{...base,patch})).statusCode,409);
+  who={id:U2,tenant:T1,marketing:true};
+  const own=await invoke("GET",null,"/api/marketing/pr-drafts?id="+id);assert.equal(own.body.item.payload.list_meta.analysis,true);
+  const edited=await invoke("POST",{action:"save",id,version:2,payload:sample});assert.equal(edited.statusCode,200);assert.equal(edited.body.item.payload.list_meta.analysis,true);
+  const returned=await invoke("POST",{...base,version:3,patch:{analysis:false}});assert.equal(returned.statusCode,200);assert.equal(returned.body.item.payload.list_meta.analysis,true);assert.equal(returned.body.item.payload.list_meta.lp_url,patch.lp_url);
+  const again=await invoke("POST",{...base,version:4,patch:{analysis:true}});assert.equal(again.statusCode,200);
+  const cleared=await invoke("POST",{...base,version:5,patch:{press_date:null}});assert.equal(cleared.statusCode,200);assert.equal(cleared.body.item.payload.list_meta.analysis,undefined);assert.equal(cleared.body.item.payload.press_record,undefined);
+ }finally{who=prior;}
+});
+
+await check("shared PR paging is bounded and contains every tenant row",async()=>{
+ const previous=who;try{
+  who={id:U1,tenant:T1,marketing:true,roles:[]};
+  for(let n=0;n<28;n++)assert.equal((await invoke("POST",{action:"save",payload:sample})).statusCode,200);
+  const first=await invoke("GET");assert.equal(first.body.items.length,25);assert.equal(first.body.more,true);assert.equal(first.body.nextPage,1);
+  const second=await invoke("GET",null,"/api/marketing/pr-drafts?page=1");assert.equal(second.statusCode,200);
+  const ids=[...first.body.items,...second.body.items].map(x=>x.id);assert.equal(new Set(ids).size,ids.length);
+  assert.equal(ids.length,mem.rows.gw_marketing_pr_drafts.filter(x=>x.tenant_id===T1).length);
+  assert.equal((await invoke("GET",null,"/api/marketing/pr-drafts?page=-1")).statusCode,400);
+ }finally{who=previous;}
+});

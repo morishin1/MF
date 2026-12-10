@@ -2,21 +2,14 @@
 // POST /api/nippo/evaluate { nippoId, override:{scores, comment} }
 //                                              … 管理者がAI評価を直す
 //
-// 日報の保存とAI評価は分けてある。
-// AIが落ちても日報の提出は成功させたいので、提出時には「評価待ち」の行だけ作り、
-// 実際の評価はこの口で行う。画面は提出後にここを1回叩く。
-//
-// 評価は上書きしない。もう一度回すと行が増える。
-// 点数が変わった経緯が消えると、あとから「なぜこの評価だったか」を説明できない。
+// 過去の評価に対する管理者修正のみ受け付ける。
 
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext, canManageHr } from "../../lib/gw.js";
 import { admin } from "../../lib/supabase.js";
 import { gwLog } from "../../lib/gw-audit.js";
-import { evaluateNippo, isConfigured, PROMPT_VERSION } from "../../lib/nippo-eval.js";
 import { ACTIONS as CRITERIA, score } from "../../lib/scoring.js";
-import { shapeBlocker, forPrompt } from "../../lib/blockers.js";
 import { summarizeForShare } from "../../lib/nippo-share.js";
 
 const canReview = (ctx) => ctx.isAdmin || ctx.roles.includes("owner") || canManageHr(ctx);
@@ -46,117 +39,7 @@ export default async function handler(req, res) {
     return saveOverride(res, sb, ctx, user, body);
   }
 
-  if (!isConfigured()) {
-    return json(res, 503, {
-      error: "not_configured",
-      hint: "AI評価の鍵が未設定です（OPENAI_API_KEY または ANTHROPIC_API_KEY）",
-    });
-  }
-
-  return run(res, sb, ctx, user, nippo, { force: body.force === true && canReview(ctx) });
-}
-
-// ---- 評価を回す -------------------------------------------------------------
-async function run(res, sb, ctx, user, nippo, { force }) {
-  // 既に済んでいれば、それを返す。画面を開き直すたびに課金しない
-  const { data: last } = await sb
-    .from("gw_nippo_ai_evals").select("*")
-    .eq("nippo_id", nippo.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-
-  if (!force && last?.status === "completed") {
-    // 評価は済んでいるのに共有サマリーだけ失敗した日を、再評価せずに補完する。
-    // 既に共有があればAIは呼ばない。
-    await ensureShare(sb, ctx, nippo);
-    return json(res, 200, { evaluation: shape(last), cached: true });
-  }
-
-  // 走っている最中に二重で叩かれた場合。1分以内なら待ってもらう
-  if (!force && last?.status === "processing" && Date.now() - new Date(last.updated_at).getTime() < 60000) {
-    return json(res, 202, { evaluation: shape(last), running: true });
-  }
-
-  const { data: row, error: ie } = await sb.from("gw_nippo_ai_evals").insert({
-    nippo_id: nippo.id,
-    user_id: nippo.user_id,
-    work_date: nippo.work_date,
-    status: "processing",
-    prompt_version: PROMPT_VERSION,
-  }).select("*").single();
-  if (ie) return json(res, 500, { error: "db_insert_failed", detail: ie.message });
-
-  // 前日ぶんは前後関係の参考にだけ渡す。毎回過去を全部送ると高くつく
-  const [{ data: recent }, { data: emp }, { data: open }] = await Promise.all([
-    sb.from("tc_nippo").select("work_items, tomorrow_plan, work_date")
-      .eq("user_id", nippo.user_id).lt("work_date", nippo.work_date)
-      .order("work_date", { ascending: false }).limit(1),
-    // 自走レベル。同じ日報でも、L1には手順を、L3には問いを返させる
-    sb.from("gw_employees").select("autonomy_level")
-      .eq("user_id", nippo.user_id).limit(1),
-    // 止まったままの仕事。あるなら、明日の1件はそこから出させる
-    sb.from("gw_blockers").select("*")
-      .eq("user_id", nippo.user_id).eq("status", "open")
-      .order("blocked_since").limit(5),
-  ]);
-
-  const level = emp?.[0]?.autonomy_level || 1;
-  const blockers = (open || []).map((b) => shapeBlocker(b, nippo.work_date));
-
-  const r = await evaluateNippo({
-    today: nippo, recent: recent || [],
-    level, blockers: forPrompt(blockers),
-  });
-
-  const patch = r.ok
-    ? {
-        status: "completed",
-        model: r.model,
-        total_score: r.result.total_score,
-        categories: r.result.categories,
-        scores: r.result.scores,
-        good_points: r.result.good_points,
-        improvement_points: r.result.improvement_points,
-        ai_comment: r.result.ai_comment,
-        // 達成度。本人の画面のいちばん上に出る
-        achievement: r.result.achievement,
-        tomorrow_advice: r.result.tomorrow_advice,
-        // 止まりそうな困りごとの候補。ここではまだ Blocker にしない。
-        // 上げるかどうかは本人が押す
-        blocker_candidates: r.result.blocker_candidates || [],
-        autonomy_level: level,
-        system_metrics: r.metrics,
-        raw_response: r.raw,
-        attempts: r.attempts,
-        error_detail: null,
-        updated_at: new Date().toISOString(),
-      }
-    : {
-        status: "failed",
-        system_metrics: r.metrics,
-        attempts: r.attempts,
-        error_detail: String(r.detail || "").slice(0, 500),
-        updated_at: new Date().toISOString(),
-      };
-
-  const { data: saved } = await sb
-    .from("gw_nippo_ai_evals").update(patch).eq("id", row.id).select("*").single();
-
-  // AIの提案（tomorrow_advice・improvement_points）は評価結果として
-  // 本人の画面に出るだけで、もう gw_action_items への自動起票はしない
-  // （gw_tasks/gw_focus_days が Single Source of Truth のため）
-  if (r.ok) {
-    // みんなの日報に出すサマリー。評価とは別の呼び出しにしてある。
-    // 点数・未達理由・相談事項を渡さないためで、渡していないものは書かれない
-    await buildShare(sb, ctx, nippo);
-  }
-
-  if (!r.ok) {
-    return json(res, 502, {
-      evaluation: shape(saved),
-      error: "ai_failed",
-      hint: "AIが応答しませんでした。少し待ってから「もう一度評価する」をお試しください",
-    });
-  }
-  return json(res, 200, { evaluation: shape(saved) });
+  return json(res, 200, { disabled: true, hint: "日報のAI評価は停止中です。" });
 }
 
 // 評価済みなのに共有だけ無い場合の補完。既存共有は触らず、AI課金も増やさない。

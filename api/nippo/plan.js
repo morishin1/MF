@@ -20,8 +20,7 @@ import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
 import { gwContext } from "../../lib/gw.js";
 import { admin } from "../../lib/supabase.js";
-import { jstDate, isDate, weekStart, isDone, evaluationItems } from "../../lib/nippo.js";
-import { nextDayPlan, aiConfigured } from "../../lib/week-plan.js";
+import { jstDate, isDate, weekStart } from "../../lib/nippo.js";
 import { updateReportIfUnchanged } from "../../lib/nippo-schedule.js";
 
 export default async function handler(req, res) {
@@ -35,7 +34,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") return read(req, res, user, ctx);
   if (req.method === "POST") {
     const body = await readJson(req);
-    if (body?.next) return makeNext(res, user, ctx, body);
+    if (body?.next) return json(res, 200, { ok: false, reason: "daily_ai_disabled" });
     return start(res, user, ctx, body);
   }
   return methodNotAllowed(res, ["GET", "POST"]);
@@ -128,73 +127,4 @@ async function start(res, user, ctx, body) {
     .eq("id", plan.id);
 
   return json(res, 200, { ok: true, date, items: items.length });
-}
-
-// ---- 明日の案を作り直す -------------------------------------------------------
-//
-// 夜の日報を出したあとに呼ぶ。今日の結果と週の残りを見て配り直す。
-// 失敗しても日報の提出は成立しているので、ここは「できなかった」で返すだけ
-async function makeNext(res, user, ctx, body) {
-  const date = isDate(body?.date) ? body.date : jstDate();
-  if (!aiConfigured()) return json(res, 200, { ok: false, reason: "ai_not_configured" });
-
-  const sb = admin();
-  const ws = weekStart(date);
-  const { data: goal } = await sb.from("gw_week_goals").select("*")
-    .eq("employee_id", ctx.employee.id).eq("week_start", ws).maybeSingle();
-  if (!goal?.kgi || goal.status !== "active") return json(res, 200, { ok: false, reason: "no_goal" });
-
-  // 明日の案がある日だけ作り直す。
-  // 週の最終日なら明日は無い（次の週のゴールは管理者が決める）
-  const next = shiftDays(date, 1);
-  const { data: nextPlan } = await sb.from("gw_day_plans").select("id, started_at, week_start")
-    .eq("employee_id", ctx.employee.id).eq("work_date", next).maybeSingle();
-  if (!nextPlan) return json(res, 200, { ok: false, reason: "no_next_day" });
-  if (nextPlan.started_at) return json(res, 200, { ok: false, reason: "already_started" });
-
-  const { data: nippos } = await sb.from("tc_nippo")
-    .select("work_date, top_priority, work_items")
-    .eq("user_id", user.id).gte("work_date", ws).lte("work_date", date).order("work_date");
-
-  const line = (n) => evaluationItems(n).filter((w) => w.task)
-    .map((w) => `${w.task}`
-      + (w.target != null ? `（目標 ${w.target}${w.unit || ""}）` : "")
-      + (w.actual != null ? ` 実績 ${w.actual}` : "")
-      + (isDone(w) ? ` →できた${w.result ? `（${w.result}）` : ""}` : w.undone_reason ? ` →未達（${w.undone_reason}）` : " →未記入"))
-    .join(" / ");
-
-  const today = (nippos || []).find((n) => n.work_date === date);
-
-  try {
-    const r = await nextDayPlan({
-      employee: ctx.employee,
-      goal,
-      date: next,
-      todayResult: today ? line(today) : null,
-      weekSoFar: (nippos || []).map((n) => `${n.work_date}：${line(n)}`).join("\n") || null,
-    });
-    if (!r.day) return json(res, 200, { ok: false, reason: "ai_empty" });
-
-    const { error } = await sb.from("gw_day_plans").update({
-      success_line: r.day.success_line,
-      top_priority: r.day.top_priority,
-      actions: r.day.actions,
-      focus: r.day.focus,
-      source: "carry_over",
-      ai_model: r.model,
-      updated_at: new Date().toISOString(),
-    }).eq("id", nextPlan.id);
-    if (error) return json(res, 200, { ok: false, reason: error.message });
-
-    return json(res, 200, { ok: true, date: next });
-  } catch (e) {
-    console.error("[nippo/plan] 明日の案を作れませんでした:", e?.message || e);
-    return json(res, 200, { ok: false, reason: "ai_failed" });
-  }
-}
-
-function shiftDays(date, n) {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
 }

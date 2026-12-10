@@ -53,7 +53,7 @@ const sql=readFileSync(new URL("../db/proposal_marketing_lps.sql",import.meta.ur
 assert.match(sql,/enable row level security/i);
 assert.match(sql,/revoke all on public\.gw_marketing_lps from public, anon, authenticated/i);
 const api=readFileSync(new URL("../api/marketing/lps.js",import.meta.url),"utf8");
-assert.match(api,/\.eq\("tenant_id",ctx\.tenantId\)\.eq\("created_by",user\.id\)/);
+assert.match(api,/\.eq\("tenant_id",ctx\.tenantId\)/);assert.match(api,/\.eq\("created_by",pr\.created_by\)/);
 assert.match(api,/\.eq\("version",previous\.version\)/);
 const pub=readFileSync(new URL("../api/marketing/lp-public.js",import.meta.url),"utf8");
 assert.match(pub,/\.select\("published,published_version"\)/);

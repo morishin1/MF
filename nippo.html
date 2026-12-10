@@ -670,7 +670,7 @@
     <div id="np-next-list" class="np-day-preview"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;">
       <a class="btn btn-primary btn-sm" id="np-week-link" href="/work-week.html">週カレンダーで予定を登録・変更</a>
-      <button type="button" class="btn btn-secondary btn-sm" id="np-next-review-btn" onclick="runNextPlanReview(this)">翌営業日のAIチェック</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="np-next-review-btn" onclick="runNextPlanReview(this)">翌営業日の予定を確認</button>
     </div>
     <div id="np-next-result" aria-live="polite"></div>
     <p id="np-next-error" class="err-text"></p>
@@ -694,7 +694,7 @@
       <input id="fd-date" type="date" style="width:auto;margin:0 0 0 auto;" onchange="loadFeed()">
     </h2>
     <p class="muted" style="font-size:12.5px;margin:0 0 4px;">
-      出ているのは、AIが作った共有用のまとめだけです。
+      新しく提出した日報には、業務件数と完了件数が表示されます。
       点数・できなかった理由・相談事項は出ません。
     </p>
     <div id="feed"><div class="empty">読み込み中…</div></div>
@@ -1203,7 +1203,7 @@
         <p class="lead">${esc(src)}　時刻を入れると、そちらが優先されます（15分刻み）。</p>
         ${row("morning", "始業：今日のゴールを決める", t.morning, "morningOn", "18時に「今日は良かった」と思える状態を、先に決めます")}
         ${row("midday", "まんなか：30秒チェック", t.midday, "middayOn", "KPIの進みと、午後の最優先。見るだけです")}
-        ${row("evening", "終業前：日報", t.evening, "eveningOn", "今日のデキタ3つ。AIが明日の最初の一手まで返します")}
+        ${row("evening", "終業前：日報", t.evening, "eveningOn", "今日できたことを日報に記録します")}
       </div>
 
       <div class="np-sec">
@@ -2060,23 +2060,15 @@
       clearTimeout(draftTimer);
       formReady = false;
       clearDraft(body.date);
-      const ai = res.ai || {};
       el("f-result").innerHTML = `
         <div class="banner ok" style="margin-top:12px;">
           <span class="material-symbols-outlined">check_circle</span>
           <div>提出しました。
-          ${ai.configured ? "AIが読んで、達成度・良かった点・改善点・明日の優先事項を返します。"
-                          : "AI評価は現在使えません（提出は完了しています）。"}
           ${res.actions?.closed ? `<br>前に決めたこと ${res.actions.closed} 件を「実施済み」にしました。` : ""}
-          <br>みんなの日報には、AIが作ったまとめ（やったこと・成果・学び・明日やること）だけが出ます。</div>
+          </div>
         </div>`;
       await load(body.date);
       // Keep the user on the submitted report; feedback is available on its own tab.
-      // 提出のたびに待たせたくないので、評価はここから別に走らせる
-      if (res.ai?.configured && data.today) runEval();
-      // 今日の結果を見て、明日の行動案を作り直す。
-      // 待たせる必要は無いので投げっぱなしにする（失敗しても提出は済んでいる）
-      API.rebuildNextPlan(body.date).catch(() => {});
     } catch (e) {
       if (reportSaved) {
         msg.textContent = "日報の提出は完了していますが、画面の再表示に失敗しました。重複提出せず、時間をおいて提出状況を確認してください。";
@@ -2247,7 +2239,7 @@
         (r.ai?"AIのコメント":"時間割の基本チェック")+"："+
         (r.verdict==="adjust"?"見直せる点があります":"大きな問題は見つかりませんでした")+
         '</strong><div>'+esc(r.summary||"")+'</div>'+
-        '<details class="np-ai-detail" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark);">AIの判断理由・改善案を詳しく見る</summary>'+
+        '<details class="np-ai-detail" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark);">時間配分と確認事項を見る</summary>'+
         '<div style="padding:12px 4px 4px;line-height:1.85;">'+metrics+
         (detailText?'<p><b>判断理由</b><br>'+detailText+'</p>':"")+
         (priority?'<p><b>優先順位の助言</b><br>'+priority+'</p>':"")+
@@ -2986,7 +2978,7 @@
     const items = feed?.items || [];
     if (!items.length) {
       el("feed").innerHTML = `<div class="empty">
-        この日はまだありません。日報を出してAIの評価が終わると、ここに並びます。</div>`;
+        この日に共有された日報はありません。</div>`;
       return;
     }
 
@@ -3091,10 +3083,10 @@
 
   function renderEval() {
     const card = el("ai-card");
-    if (!data.today || !data.aiConfigured) { card.classList.add("hidden"); return; }
-    card.classList.remove("hidden");
-
     const e = currentEval();
+    el("ai-btn").hidden = !data.aiConfigured;
+    if (!data.today || (!data.aiConfigured && e?.status !== "completed")) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
     const tag = el("ai-tag");
     const body = el("ai-body");
 
