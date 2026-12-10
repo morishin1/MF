@@ -554,6 +554,8 @@
     .hr-profile-nodoc { font-size:12px; color:#8a8f9c; }
     .hr-registered { font-size:11px!important; font-variant-numeric:tabular-nums; }
     .hr-clock { font-size:16px; color:#a76600; vertical-align:middle; margin-left:3px; }
+    .hr-interview-date { margin-top:4px; font-size:12px; line-height:1.5; color:#46566b; }
+    .hr-interview-date time { display:block; font-variant-numeric:tabular-nums; }
     .hr-clock.over { color:#b3261e; }
     .hr-docs { display:flex;flex-wrap:wrap;gap:0; }
     .hr-doc-state { max-width:30px;overflow:hidden;border:0;background:transparent;padding:3px;cursor:pointer; }
@@ -1198,7 +1200,8 @@
         <td class="hr-registered"><time datetime="${esc(a.createdAt||'')}">${esc(JST.date(a.createdAt))} <span>${esc(JST.time(a.createdAt))}</span></time></td>
         <td><span class="hr-nm" title="${esc(a.name)}">${esc(a.name)}</span><div class="hr-person-badges"><span class="hr-category-chip">${esc(recruitingCategoryLabel(a))}</span>${fresh ? `<span class="hr-new">${changeTracker.kind(a.id) === 'application' ? '新規応募' : '状態変更'}</span>` : ''}</div><span class="hr-sub2" title="${esc(a.jobTitle)}">${esc(a.jobTitle||'職種未登録')}</span><span class="hr-source-label">${esc(a.source||'応募元未登録')}</span></td>
         <td class="hr-profile-col" onclick="event.stopPropagation()">${profileCell(a)}</td>
-        <td><button type="button" class="hr-pill hr-state-button" onclick="event.stopPropagation();openWorkModal('${esc(a.id)}')" aria-label="${esc(a.name)}の次にすることを確認する" data-current-state style="background:${current.tone === 'done' ? '#e5f1e2' : '#eef0f6'};color:${color};">${esc(current.label)}</button>${deadlineIcon(a)}</td>
+        <td><button type="button" class="hr-pill hr-state-button" onclick="event.stopPropagation();openWorkModal('${esc(a.id)}')" aria-label="${esc(a.name)}の次にすることを確認する" data-current-state style="background:${current.tone === 'done' ? '#e5f1e2' : '#eef0f6'};color:${color};">${esc(current.label)}</button>${deadlineIcon(a)}
+          ${a.nextInterviewAt && !HRApplicantList.isClosed(a) ? `<div class="hr-interview-date">面談予定日 <time datetime="${esc(a.nextInterviewAt)}">${esc(fmtDate(a.nextInterviewAt))}</time></div>` : ""}</td>
         <td>${docsCell(a)}</td>
         <td onclick="event.stopPropagation()">${listNoteCell(a)}</td>
         <td onclick="event.stopPropagation()"><div class="hr-next-controls">
