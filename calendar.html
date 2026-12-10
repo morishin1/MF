@@ -348,6 +348,23 @@
   .cal-work-row input { width:16px; height:16px; margin:3px 0 0; flex:none; accent-color:var(--primary); }
   .cal-work-meter { width:100%; height:6px; accent-color:var(--primary); }
   .cal-task-request { border-top:1px solid var(--border); padding:8px 0; }
+  #cal-grid:has(.cal-time-grid){max-height:clamp(300px,42vh,540px);overflow:auto;overscroll-behavior:contain}
+  .cal-time-grid .cal-day-head{position:sticky;top:0;z-index:5;background:white}
+  .cal-time-grid .cal-hour-label{box-sizing:border-box}
+  .cal-time-grid .cal-slot{box-sizing:border-box}
+  .cal-time-grid .cal-time-col{min-height:0}
+  .cal-time-grid .cal-edge{position:absolute;left:0;right:0;height:6px;cursor:ns-resize;touch-action:none}
+  .cal-edge[data-edge="start"]{top:0}
+  .cal-edge[data-edge="end"]{bottom:0}
+  .cal-edge:hover{background:#23669a66}
+  .cal-grid-event:has(.cal-mood),.cal-month-item:has(.cal-mood){padding-right:21px;position:relative}
+  .cal-time-grid .cal-grid-event:has(.cal-mood){position:absolute}
+  .cal-mood{position:absolute;right:2px;top:50%;transform:translateY(-50%);font:700 9px/16px sans-serif;letter-spacing:-1px;text-align:center;width:16px;height:16px;color:#181c29;background:var(--face);border-radius:50%;border:1px solid #0002;box-sizing:content-box}
+  .cal-mood[data-slack="-1"],.cal-mood[data-slack="1"]{font-size:14px}
+  .cal-mood[data-slack="-2"]{transform:translateY(-50%) rotate(-18deg);color:white}
+  .cal-mood[data-slack="-2"]::before{content:"╎╎";position:absolute;left:1px;top:-5px;font-size:8px}
+  .cal-mood[data-slack="-2"]::after{content:"";position:absolute;right:-1px;top:1px;width:4px;height:6px;background:#b9efff;border-radius:80% 0 80% 80%}
+  .cal-range-preview{position:fixed;z-index:9999;pointer-events:none;background:#163555;color:white;padding:5px 10px;border-radius:6px;font-size:13px}
   .cal-time-grid { display:grid; grid-template-columns:48px repeat(var(--cal-days),minmax(0,1fr)); border-top:1px solid var(--border); border-left:1px solid var(--border); --cal-hour:44px; background:#fff; }
   .cal-time-grid[data-days="7"] { min-width:520px; }
   .cal-time-grid .cal-day-head { display:grid; align-content:center; gap:3px; min-height:45px; }
@@ -604,7 +621,7 @@
 </script>
 <script src="/js/calendar-task-scopes.js?v=20261204dash"></script>
 <script src="/js/work-task-list.js?v=worklist1"></script>
-<script src="/js/calendar-handoffs.js?v=worklist1"></script>
+<script src="/js/calendar-handoffs.js?v=hours1210"></script>
 <script src="/js/calendar-quantity.js?v=20261114portal2"></script>
 <script src="/js/calendar-duplicate.js?v=20261114portal2"></script>
 <script>
@@ -651,7 +668,7 @@
   function timeLabel(e){return e.allDay?"終日":hm(e.startsAt)+"–"+hm(e.endsAt);}
   function localEvents(){return events.map(e=>{
     if(scope==="mine")return {
-      id:e.id,employeeId:e.employee_id,employeeName:"自分",title:e.title||"業務",
+      id:e.id,due:e.due_on,employeeId:e.employee_id,employeeName:"自分",title:e.title||"業務",
       location:e.location||null,allDay:!!e.all_day,startsAt:e.starts_at,endsAt:e.ends_at,
       category:e.category,own:e.source==="self"||e.source==="task",source:e.source,done:e.work_status==="done",copyable:e.source==="self"&&!!CalendarDuplicate.draft(e)&&(!e.employee_id||e.employee_id===myEmployeeId),plannedQuantity:e.planned_quantity,plannedQuantityUnit:e.planned_quantity_unit
     };
@@ -804,7 +821,7 @@
   const officeDayLabel=s=>Number(s.slice(5,7))+"月"+Number(s.slice(8,10))+"日（"+officeDays[officeDow(s)]+"）";
   function monthEvent(e){
     const title=(e.done?"✓ ":"")+e.title;
-    return '<button type="button" class="oc-ev cal-event cal-month-item '+(e.source==="google"?"google":"")+'" data-cal-event-id="'+esc(e.id)+'" title="'+esc(timeLabel(e)+" "+title)+'">'+esc(title)+'</button>';
+    return '<button type="button" class="oc-ev cal-event cal-month-item '+(e.source==="google"?"google":"")+'" data-cal-event-id="'+esc(e.id)+'" title="'+esc(timeLabel(e)+" "+title)+'">'+esc(title)+taskMood(e)+'</button>';
   }
   function dayCell(s,out=false){
     const list=eventsOn(s),d=localDate(s),isToday=s===todayKey(),max=scope==="team"?2:3;
@@ -862,11 +879,30 @@
     const [hour,minute]=hm(iso).split(":").map(Number);
     return hour*60+minute;
   }
+  function taskMood(item){
+    if(item.source!=="task" || !item.due || item.done)return "";
+    const baseline=[todayKey(),jstDay(item.endsAt)].sort().at(-1);
+    const days=(Date.parse(item.due)-Date.parse(baseline))/86400000;
+    if(!Number.isInteger(days))return "";
+    const slack=Math.max(-2,Math.min(2,days));
+    const [label,color,face]=[
+      ["期限2日以上遅れ","#7651b2",">﹏<"],["期限1日遅れ","#79bff3","☹"],
+      ["オンスケ","#ffde67","•–•"],["1日余裕","#ffac52","☺"],["2日以上余裕","#ff7066","^ᴗ^"]
+    ][slack+2];
+    return '<span role="img" class="cal-mood" data-slack="'+slack+'" style="--face:'+color+'" title="'+label+'" aria-label="'+label+'">'+esc(face)+'</span>';
+  }
+  let moodDay=todayKey();
+  setInterval(()=>{
+    if(moodDay!==todayKey()){
+      moodDay=todayKey();
+      if(events.length)render();
+    }
+  },60000);
   function renderTimeGrid(days){
     const dayRows=days.map(day=>eventsOn(day));
-    const timed=dayRows.flat().filter(item=>!item.allDay);
-    const start=Math.min(9,...timed.map(item=>jstDay(item.startsAt)===jstDay(item.endsAt)?Math.floor(timeMinute(item.startsAt)/60):0));
-    const end=Math.max(17,...timed.map(item=>jstDay(item.endsAt)===jstDay(item.startsAt)?Math.ceil(timeMinute(item.endsAt)/60):24));
+    const start=0, end=24;
+    const panel=el("cal-grid");
+    const lastScroll=panel.querySelector(".cal-time-grid") ? panel.scrollTop : null;
     const hours=Array.from({length:end-start},(_,index)=>index+start);
     const parts=hours.length*60;
     const heads=days.map(day=>'<div class="cal-day-head'+(day===todayKey()?" is-today":"")+'">'+esc(officeDayLabel(day))+'</div>');
@@ -892,13 +928,14 @@
           const position='top:calc('+top+'% + 2px);left:calc('+lane*width+'% + 2px);width:calc('+width+'% - 4px);height:max(22px,calc('+height+'% - 4px))';
           const tone=item.source==="task"?"task":item.source==="google"?"google":["meeting","visit"].includes(item.category)?item.category:"";
           const title=(item.done?"✓ ":"")+item.title;
-          return '<button type="button" class="cal-event cal-grid-event '+tone+(item.done?" done":"")+'" style="'+position+'" data-cal-event-id="'+esc(item.id)+'" title="'+esc(timeLabel(item)+" "+item.title)+'"><small>'+esc(timeLabel(item))+'</small><b>'+esc(title)+'</b></button>';
+          return '<button type="button" class="cal-event cal-grid-event '+tone+(item.done?" done":"")+'" style="'+position+'" data-cal-event-id="'+esc(item.id)+'" title="'+esc(timeLabel(item)+" "+item.title)+'"><small>'+esc(timeLabel(item))+'</small><b>'+esc(title)+'</b>'+taskMood(item)+'</button>';
         });
       });
       return '<div class="cal-time-col'+(day===todayKey()?" is-today":"")+'">'+slots.join("")+cards.join("")+'</div>';
     });
     el("oc-month-heading").textContent=days.length===1?"今日のタイムライン":"週間スケジュール";
-    el("cal-grid").innerHTML='<div class="cal-time-grid" data-days="'+days.length+'" style="--cal-days:'+days.length+'"><div class="cal-day-head"></div>'+heads.join("")+axis+columns.join("")+'</div>';
+    el("cal-grid").innerHTML='<div class="cal-time-grid" data-days="'+days.length+'" style="--cal-days:'+days.length+'"><div class="cal-day-head"></div>'+heads.join("")+axis+columns.join("")+'</div><div class="cal-hour-label" style="width:48px;height:22px">24:00</div>';
+    panel.scrollTop=lastScroll??8*panel.querySelector(".cal-hour-label").offsetHeight;
   }
   function render(){header();CalendarTeamBoard.sync(employees,render,scope);el("cal-panel").hidden=scope==="team";if(view==="month")renderMonth();else if(view==="week")renderWeek();else renderDay();renderDayEvents();renderEventList();handoffs.mark();}
   function selectDate(s,hour){
@@ -969,6 +1006,7 @@
     openDayDrawer(selected,e.employeeId,e.id);
   }
   el("wrap").addEventListener("click",event=>{
+    if(event.target.closest(".cal-edge"))return;
     const trigger=event.target.closest("[data-cal-event-id]");
     if(!trigger||!el("wrap").contains(trigger)||event.target.closest(".cal-list-actions, .cal-dayrow button"))return;
     event.preventDefault();event.stopPropagation();

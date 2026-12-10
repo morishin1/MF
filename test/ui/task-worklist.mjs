@@ -59,7 +59,7 @@ try{
   const {root:calendar,page:cp}=await open(self,"/calendar.html?scope=mine&view=week",1440);
   await calendar.locator("[name=title]").fill("短い作業");await calendar.locator("[data-add] button").click();
   const added=row(calendar,"短い作業");await added.waitFor();
-  const cell=cp.locator("[data-drop-day][data-drop-hour]").first(),grip=added.locator("[data-grip]");
+  const cell=cp.locator('[data-drop-day][data-drop-hour="9"]').first(),grip=added.locator("[data-grip]");
   await cell.waitFor();await grip.scrollIntoViewIfNeeded();
   await cp.evaluate(()=>window.scrollTo(0,0));
   const box=await grip.boundingBox(),slot=await cell.boundingBox();
