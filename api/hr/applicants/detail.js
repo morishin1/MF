@@ -27,6 +27,7 @@ import { readOfferTypes } from "../../../lib/hr.js";
 import { readContractStates } from "../../../lib/hr-contract-db.js";
 import { OFFICIAL_TYPES, contractReady } from "../../../lib/hr-contract.js";
 import { stepMoveOptions, stepMoveNotices, stepMoveLabel, normalizeMoveReason, REASON_MAX } from "../../../lib/hr-step-move.js";
+import {officeAssignment} from '../../../lib/hr-office-queue.js';
 import { readProgressEvents, progressRecord, progressOptions, progressDetail } from "../../../lib/hr-progress.js";
 import {learningTimelineDetail} from '../../../lib/hr-learning.js';
 import {notifyOfficeHandoff} from '../../../lib/hr-office-handoff.js';
@@ -179,7 +180,7 @@ async function one(req, res, sb, ctx, salary) {
   const progressMoves = isMugendojo(a)?null:progressOptions(a,{offers:offers||[],canDecide:canDecideHire(ctx),ready:progressEvents.ready&&!timelineError&&!offersError&&pdfFlow.ready,pdfFlow:pdfFlow.byApplicant.get(a.id)||null});
   return json(res, 200, {
     // 警告（起きてはいけない状態。一覧と同じ lib/hr.js applicantAlerts）
-    applicant: { ...shaped, ...progress, agreementSource:officeAgreementSource(a,pdfFlow,current), pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(shaped) },
+    applicant: { ...shaped, ...progress, officeAssignment:officeAssignment(a,progress,pdfFlow,current), agreementSource:officeAgreementSource(a,pdfFlow,current), pdfFlow: pdfFlow.byApplicant.get(a.id) || null, pdfFlowEnabled: pdfFlow.enabled, pdfFlowReady: pdfFlow.ready, alerts: applicantAlerts(shaped) },
     progressMoves,
     stepMoves: moves && {
       current: moves.current, locked: moves.locked,

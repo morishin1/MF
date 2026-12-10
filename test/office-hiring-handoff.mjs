@@ -24,6 +24,7 @@ const sb={from(table){
     eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},
     in(k,values){rows=rows.filter(r=>values.includes(r[k]));return this;},
     order(k,{ascending=true}={}){rows=[...rows].sort((a,b)=>String(a[k]||'').localeCompare(String(b[k]||''))*(ascending?1:-1));return this;},
+    range(from,to){rows=rows.slice(from,to+1);return this;},
     limit(n){rows=rows.slice(0,n);return this;},
     then(resolve){return Promise.resolve({data:rows,error:breakDocs&&table==='gw_hr_candidate_documents'||breakLegacy&&table==='gw_hr_offers'?{code:'PGRST202'}:null}).then(resolve)}
   };return builder;

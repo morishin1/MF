@@ -139,6 +139,7 @@
   <p class="of-sub" id="sub">会社の管理業務をまとめて確認できます</p>
 
   <div id="banner"></div>
+  <section id="office-inbox" class="of-panel" hidden aria-label="HRからの新着依頼" aria-live="polite" style="margin:12px 0;border-left:4px solid #2678c9"></section>
 
   <a class="oh-review" id="office-review-link" href="/office/contract-reviews.html" hidden>
     <span><b>契約管理台帳</b><small>契約書・署名・対応期日を確認</small></span>
@@ -295,7 +296,40 @@
 
   }
 
-  let loadGeneration = 0;
+  let loadGeneration = 0,hiringRead=0;
+  async function refreshHiring(run){
+    const read=++hiringRead,inbox=el('office-inbox'),badge=el('office-hiring-pending');
+    try{
+      const r=await API.api('/api/office/hiring-documents');
+      if(run!==loadGeneration||read!==hiringRead)return;
+      if(r.ready!==true)throw Error();
+      badge.textContent=r.pending?('契約書未登録 '+r.pending+'名'):'未登録なし';
+      const news=(r.candidates||[]).filter(a=>a.request?.isNew);
+      inbox.replaceChildren();inbox.hidden=!news.length;
+      if(!news.length)return;
+      const link=document.createElement('a');
+      link.href='/office/hiring-documents.html?view=new';
+      link.textContent='HRからの新着 '+news.length+'件　すべて見る →';
+      link.style.cssText='display:block;font-weight:700;color:#175da1;padding-bottom:8px';
+      inbox.append(link);
+      for(const a of news.slice(0,3)){
+        const item=document.createElement('a'),name=document.createElement('b');
+        item.href='/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id);
+        item.style.cssText='display:block;padding:9px 0;border-top:1px solid #dfe6ee;color:#243f62;overflow-wrap:anywhere;font-size:14px';
+        name.textContent=a.name;
+        item.append(name,'　'+(a.request.message||a.nextAction));inbox.append(item);
+      }
+    }catch{
+      if(run!==loadGeneration||read!==hiringRead)return;
+      badge.textContent='状況を確認';inbox.hidden=false;
+      inbox.innerHTML='<a href="/office/hiring-documents.html">HRからの新着を取得できません。契約・書類を確認 →</a>';
+    }
+  }
+  function checkHiring(){
+    if(CTX&&!document.hidden&&!el('office-hiring-documents-entry').hidden)refreshHiring(loadGeneration);
+  }
+  window.addEventListener('focus',checkHiring);
+  document.addEventListener('visibilitychange',checkHiring);
   window.addEventListener("pageshow", e => { if (e.persisted && CTX) load(CTX); });
   let contractAlertDate = "", contractAlertRead = 0;
   function refreshContractAlert(run) {
@@ -333,10 +367,8 @@
     if (can.hr) refreshContractAlert(run);
     el("office-contract-queue-entry").hidden = !can.app;
     el("office-hiring-documents-entry").hidden = !can.hr;
-    if(can.hr)API.api('/api/office/hiring-documents').then(r=>{
-      const badge=el('office-hiring-pending');
-      if(badge&&r.ready===true)badge.textContent=r.pending?('契約書未登録 '+r.pending+'名'):'未登録なし';
-    }).catch(()=>{const badge=el('office-hiring-pending');if(badge)badge.textContent='状況を確認';});
+    el('office-inbox').hidden=true;el('office-inbox').replaceChildren();
+    if(can.hr)refreshHiring(run);
     // Office の利用権限（入口）だけで、担当の内部ロール（人事・労務／経理・事務／月末月初）が無い人。
     // 入れるが、中で使えるものはまだ無い。何をすればよいかを出す
     const peopleP = can.hr ? window.OfficePeoplePulse.load({ integrated: true }).catch(() => ({ requests: null, requestsOk: false })) : Promise.resolve(null);

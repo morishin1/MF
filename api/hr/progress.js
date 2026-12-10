@@ -30,6 +30,8 @@ export default async function handler(req,res){
   if(!opt)return json(res,400,{error:'invalid_step'});
   if(moves.locked||opt.state!=='allowed')return json(res,409,{error:'step_blocked',hint:moves.locked||opt.reason});
   const recorded=progressRecord(a,events.events,flow);
+  if(b.to==='office'&&recorded.manualProgress?.phase==='office')return json(res,409,{error:'already_sent',hint:'すでにOFFICEに依頼済みです。'});
+  if(b.expectedUpdatedAt&&b.expectedUpdatedAt!==a.updated_at)return json(res,409,{error:'stale',hint:'一覧の表示後に更新されています。再読み込みしてください。'});
   // 確認後のメモ更新も含め、他の操作があれば最新の状態を確認してから再試行する。
   const token=createHash('sha256').update(JSON.stringify([ctx.tenantId,a.id,progressContext(a,flow),a.updated_at,recorded.progressRevision,b.to])).digest('hex');
   const notices=progressNotices(b.to);
@@ -42,7 +44,7 @@ export default async function handler(req,res){
   const claim=await sb.from('gw_hr_applicants').update({updated_at:stamp}).eq('tenant_id',ctx.tenantId).eq('id',a.id).eq('updated_at',a.updated_at).select('id,updated_at').maybeSingle();
   if(claim.error)return json(res,503,{error:'save_failed',hint:'保存できませんでした。もう一度お試しください。'});
   if(!claim.data)return json(res,409,{error:'stale',hint:'状態が更新されています。画面を読み直してください。'});
-  const detail={version:1,phase:b.to,from,method:b.method,confirmedOn:b.confirmedOn,note:input.note,context:progressContext(a,flow)};
+  const detail={version:1,phase:b.to,from,method:b.method,confirmedOn:b.confirmedOn,...input,context:progressContext(a,flow)};
   const saved=await sb.from('gw_hr_timeline').insert({tenant_id:ctx.tenantId,applicant_id:a.id,event_key:PROGRESS_EVENT,label:'状態を変更：'+opt.label,detail:JSON.stringify(detail),created_by:user.id,occurred_at:claim.data.updated_at}).select('id').single();
   if(saved.error)return json(res,503,{error:'save_failed',hint:'確認内容を保存できませんでした。もう一度お試しください。'});
   await gwLog({tenantId:ctx.tenantId,actorId:user.id,action:'hr.hiring_progress',target:'hr_applicant:'+a.id,detail:{from:detail.from,to:b.to,method:b.method,confirmedOn:b.confirmedOn,eventId:saved.data.id}});

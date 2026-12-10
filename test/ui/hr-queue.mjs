@@ -21,7 +21,7 @@ try {
       {...base,id:'f',name:'終了済み',status:'declined'},
       {...base,id:'g',name:'不採用決定済み',decision:'rejected'},
     ];
-    const writes=[],errors=[];
+    const writes=[],errors=[],requests=[];
     const page=await browser.newPage({viewport:{width,height:920},timezoneId:'UTC'});
     page.setDefaultTimeout(5000);
     page.on('pageerror',e=>errors.push(e.message));
@@ -34,7 +34,24 @@ try {
       const b=req.method()==='GET'?null:req.postDataJSON();
       if(b)writes.push({p,b});
       if(p==='/api/me')return send({userId:'hr-test',isAdmin:true,email:'test@example.test',access:{recruit:true,officeHr:width!==320},gw:{tenantId:'t',roles:['owner'],employee:employees[0]}});
-      if(p==='/api/office/hiring-documents')return send({ready:true,canManageDocuments:false,candidates:[
+      if(p==='/api/hr/progress'){
+        if(b.dryRun)return send({token:'check-'+b.id,warnings:[]});
+        assert.equal(b.token,'check-'+b.id);
+        const person=people.find(x=>x.id===b.id);
+        person.manualProgress={phase:b.to};
+        if(b.to==='office'){
+          person.officeAssignment='manual';
+          requests.push({id:b.id,name:person.name,plannedCategory:'正社員',preliminary:true,availableKinds:[],
+            nextAction:'HRに条件と開始日を確認する',request:{key:'r'+b.id,isNew:true,source:'manual',message:b.officeMessage}});
+        }
+        return send({ok:true});
+      }
+      if(p==='/api/office/hiring-documents'&&b){
+        const item=requests.find(x=>x.id===b.id&&x.request.key===b.requestKey);
+        assert.equal(b.action,'receive');item.request.isNew=false;
+        return send({ok:true});
+      }
+      if(p==='/api/office/hiring-documents')return send({ready:true,canManageDocuments:false,candidates:[...requests,
         {id:'x',name:'書類 準備中',plannedCategory:'パート',primaryKind:'employment_contract',availableKinds:['employment_contract']},
         {id:'e',name:'中村 結衣',plannedCategory:'正社員',primaryKind:'employment_contract',availableKinds:['employment_contract'],agreementSource:'legacy'},
         {id:'p',name:'田口 一郎',plannedCategory:'正社員',primaryKind:'employment_contract',availableKinds:['employment_contract'],agreementSource:'pdf'},
@@ -111,6 +128,7 @@ try {
     await row('a').locator('.hr-recruiter-choice').click();await choose('e2');
     await row('a').locator('.hr-recruiter-choice').filter({hasText:'佐々木'}).waitFor();
     await row('a').locator('[data-current-state]').click();
+    await page.locator('#hr-next-phase-fine').click();
     await page.selectOption('#hr-next-phase','status:scheduling');
     await page.getByText('変更を確認',{exact:true}).click();
     await page.locator('#list-edit-save').click();
@@ -135,6 +153,38 @@ try {
     assert.equal(await row('g').locator('[data-current-state]').innerText(),'不採用');
     if(width===1440||width===390){
       await page.selectOption('#category-scope','active');
+      await page.locator('[data-stage=final]').click();
+      await row('b').locator('input').check();
+      await page.locator('.hr-bulkbar button',{hasText:'ステータス変更'}).click();
+      assert.deepEqual((await page.locator('#bs-status option').allTextContents()).slice(1),['事前選考','面談','代表面談','トライアル','内定・合意','OFFICE']);
+      await page.selectOption('#bs-status','office');
+      await page.locator('#bs-status-message').fill('契約開始日の確認をお願いします');
+      assert.equal(requests.length,0);
+      if(process.env.TEST_SHOTS==='1')await page.screenshot({path:shotPath('hr-pass-'+width+'.png')});
+      await page.locator('#bs-submit').click();
+      await page.locator('[data-stage=office][aria-pressed=true]').waitFor();
+      await row('b').locator('[data-current-state]').filter({hasText:'OFFICE'}).waitFor();
+      assert.equal((await page.locator('[data-stage=office] .n').innerText()).trim(),'2');
+      assert.equal(requests.length,1);
+      await row('b').locator('.hr-list-cta').click();
+      await page.locator('#office-receive').waitFor();
+      assert.match(await page.locator('#office-request').innerText(),/契約開始日の確認/);
+      assert.equal(await page.locator('#office-hiring-docs [data-kind]').count(),0);
+      assert.equal(await page.locator('#office-new').innerText(),'新着 1');
+      await page.goto(BASE+'/office/index.html');
+      await page.locator('#office-inbox a').first().waitFor();
+      assert.match(await page.locator('#office-inbox').innerText(),/HRからの新着 1件/);
+      assert.match(await page.locator('#office-inbox').innerText(),/契約開始日の確認/);
+      await page.locator('#office-inbox a').first().click();
+      await page.locator('#office-receive').waitFor();
+      assert.equal(requests[0].request.isNew,true);
+      assert.equal(await page.locator('.o-person').count(),1);
+      if(process.env.TEST_SHOTS==='1')await page.screenshot({path:shotPath('office-pass-'+width+'.png')});
+      await page.locator('#office-receive').click();
+      await page.locator('#office-request').getByText(/受取済み/).waitFor();
+      assert.equal(await page.locator('#office-new').innerText(),'新着 0');
+      assert.match(await page.locator('#office-request').innerText(),/開始日を確認/);
+      await page.goto(BASE+'/hr/applicants.html');
       await page.locator('[data-stage=office]').click();
       await row('e').locator('.hr-list-cta').click();
       await page.locator('[data-candidate=e][aria-selected=true]').waitFor();
@@ -151,7 +201,7 @@ try {
       assert.equal(await page.locator('.o-person[aria-selected=true]').count(),0);
     }
     assert.deepEqual(errors,[]);
-    assert.ok(writes.every(w=>['/api/hr/applicants/detail','/api/hr/applicants/bulk','/api/hr/applicant-state'].includes(w.p)));
+    assert.ok(writes.every(w=>['/api/hr/applicants/detail','/api/hr/applicants/bulk','/api/hr/applicant-state','/api/hr/progress','/api/office/hiring-documents','/api/devices/me'].includes(w.p)));
     await page.close();
     console.log('HR queue '+width+'px PASS');
   }

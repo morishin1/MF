@@ -13,7 +13,9 @@
   function officeTarget(a) {
     if(!a?.id||isClosed(a)||isTraining(a)||a.decision==='rejected')return null;
     if(a.employeeId&&!['contractor','spot'].includes(a.offerType))return '/office/onboarding-checklist.html?employeeId='+encodeURIComponent(a.employeeId);
-    if(a.decision!=='hired'||!a.agreementSource)return null;
+    if(a.decision==='hold')return null;
+    const assigned=Object.hasOwn(a,'officeAssignment')?a.officeAssignment:a.manualProgress?.phase==='office'||a.handoffState==='done';
+    if(!assigned&&!(a.decision==='hired'&&a.agreementSource))return null;
     return '/office/hiring-documents.html?applicantId='+encodeURIComponent(a.id);
   }
   function queueStage(a) {
@@ -22,17 +24,17 @@
     return ['terms','agreement','office'].includes(stage)?'offer':stage;
   }
   function queueLabel(a,current=view(a)) {
-    if(officeTarget(a))return 'OFFICE対応';
+    if(officeTarget(a))return 'OFFICE';
     if(a.status==='accepted'&&!a.employeeId&&!isTraining(a)&&!a.agreementSource)return '回答記録を確認';
     if(a.manualProgress||a.pdfFlow||isClosed(a)||a.decision==='hold'||current.stage==='trial')return current.label;
     return ({eval_pending:'評価待ち',ceo_recommend_pending:'推薦待ち',ceo_interview_pending:'代表面談調整',ceo_decision_pending:'代表判断待ち'})[a.status]||current.label;
   }
-  const manualLabels={screening:'事前選考',interview:'カジュアル面談',final:'代表面談',offer:'合格通知の準備',trial:'トライアルの準備・確認',terms:'条件通知書の準備・確認',agreement:'合意内容の確認',office:'OFFICEへの引継ぎ準備'};
+  const manualLabels={screening:'事前選考',interview:'カジュアル面談',final:'代表面談',offer:'合格通知の準備',trial:'トライアルの準備・確認',terms:'条件通知書の準備・確認',agreement:'合意内容の確認',office:'OFFICE'};
   function manualView(a,p) {
     if(!a.manualProgress||p.stage!==a.manualProgress.phase||!manualLabels[p.stage]||a.employeeId||a.handoffState==='done')return null;
     if(p.stage==='trial')return {...p,label:'トライアル評価',tone:'active',cta:'相性を評価する',key:'detail',tab:'interviews',instruction:'コミュニケーションやMVVなど、エイトとの相性を選んで評価してください。'};
     const tab=['offer','terms','agreement','office'].includes(p.stage)?'docs':['interview','final'].includes(p.stage)?'interviews':'overview';
-    return {...p,label:manualLabels[p.stage],tone:'active',key:'detail',tab,cta:tab==='docs'?'書類・契約を確認する':tab==='interviews'?'面談・評価を確認する':'応募内容を確認する',instruction:({screening:'応募内容と提出書類を確認してください。',interview:'電話・面談で確認した内容と、面談の予定・記録を確認してください。',final:'代表面談の記録・評価を確認し、採用判断を記録してください。',offer:'内定通知書に記載する条件と、PDF・送付の状況を確認してください。',terms:'電話・面談で話した条件を確認し、条件通知書を準備してください。',agreement:'電話・面談での確認内容と、本人の合意・契約の記録を確認してください。',office:'本人の合意・契約の記録を確認し、OFFICEへの引継ぎ手続きを進めてください。'})[p.stage]};
+    return {...p,label:manualLabels[p.stage],tone:'active',key:'detail',tab,cta:tab==='docs'?'書類・契約を確認する':tab==='interviews'?'面談・評価を確認する':'応募内容を確認する',instruction:({screening:'応募内容と提出書類を確認してください。',interview:'電話・面談で確認した内容と、面談の予定・記録を確認してください。',final:'代表面談の記録・評価を確認し、採用判断を記録してください。',offer:'内定通知書に記載する条件と、PDF・送付の状況を確認してください。',terms:'電話・面談で話した条件を確認し、条件通知書を準備してください。',agreement:'電話・面談での確認内容と、本人の合意・契約の記録を確認してください。',office:'OFFICEへの依頼内容と本人の回答状況を確認してください。'})[p.stage]};
   }
   // 見送り候補（評価は出たが、見送りはまだ確定していない）。選考終了としては扱わず、確定の操作を出す。
   const pendingReject = a => a?.status==='passed' && a.decision!=='rejected' && a.nextActionKey==='reject' && !a.pdfFlow;

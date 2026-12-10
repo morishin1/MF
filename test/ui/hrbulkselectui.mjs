@@ -124,6 +124,7 @@ console.log("\n=== 複数選択・一括操作 ===");
   await page.locator(".hr-bulkbar button", { hasText: "ステータス変更" }).click();
   await page.waitForTimeout(300);
   check(await page.locator(".hr-modal").isVisible(), "モーダルで開く");
+  await page.locator("#bs-status-fine").click();
   await page.selectOption("#bs-status", "passed");
   await page.locator(".hr-modal button", { hasText: "変更する" }).click();
   await page.waitForTimeout(500);

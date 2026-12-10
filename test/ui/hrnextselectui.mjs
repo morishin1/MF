@@ -53,7 +53,8 @@ async function scenario(width,{stale=false,useMainButton=false}={}){
  await page.locator('[data-applicant="'+ID+'"] .hr-next-phase-trigger').click();
  await page.locator('#hr-next-phase').waitFor();
  const options=await page.locator('#hr-next-phase option').allTextContents();
- assert.ok(options.some(t=>t.includes('★ メモからの候補：内定通知書の準備（未発行）')));
+ assert.deepEqual(options.slice(1),['事前選考','面談','代表面談','トライアル','内定・合意','OFFICE']);
+ assert.match(await page.locator('.hr-next-phase-modal').innerText(),/★ メモからの候補：内定通知書の準備（未発行）/);
  assert.ok(!options.some(t=>t.includes('契約締結済み')));
  await page.getByRole('button',{name:'変更を保存',exact:true}).click();
  assert.match(await page.locator('#hr-phase-message').innerText(),/変更先を選択/);
