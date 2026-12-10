@@ -34,6 +34,7 @@ import {
 import { closeItems, shapeItem } from "../../lib/actions.js";
 import { focusState, progressOf, nippoGate, nextFocusDate } from "../../lib/focus.js";
 import { buildShare, shape as shapeEval } from "./evaluate.js";
+import { nippoSlackEnabled, notifyNippo } from "../../lib/nippo-slack.js";
 
 export default async function handler(req, res) {
   const user = await requireUser(req, res);
@@ -169,6 +170,7 @@ async function read(req, res, user, ctx) {
       employType: ctx.employee.employment_type || null,
     },
     today: selected.data || null,
+    slackEnabled: nippoSlackEnabled(ctx),
     recent: rows,
     replies,
     evals,
@@ -273,7 +275,7 @@ async function morning(res, user, ctx, body) {
 
   const row = {
     ...fields,
-    work_items: [...fields.work_items, ...(existing?.work_items || []).filter(linkedWork)],
+    work_items: [...(fields.work_items || []), ...(existing?.work_items || []).filter(linkedWork)],
     user_id: user.id,                       // 画面から来た値は使わない
     user_name: ctx.employee.display_name,
     employ_type: ctx.employee.employment_type || null,
@@ -396,6 +398,10 @@ async function submit(req, res, user, ctx, body) {
     nippoId = data.id;
   }
 
+  // 新規作成は user_id + work_date の一意制約、朝の行は updated_at の一致で
+  // 最初に保存できたリクエストだけが通知する。共有サマリーの有無には依存しない。
+  const slackDelivery = existing?.submitted_at ? "revision" : notifyNippo(ctx, row);
+
   // KPIの実績。日報の中で入れたものを、そのまま今日のKPIへ書き戻す。
   // 別画面で入れ直させると、片方だけ埋まった状態が普通になってしまう
   try {
@@ -439,6 +445,7 @@ async function submit(req, res, user, ctx, body) {
 
   return json(res, 200, {
     ok: true, id: nippoId, dailyFlags: row.daily_flags,
+    slack: await slackDelivery,
     ai: { configured: false, pending: false },
     shared,
     actions: { closed },

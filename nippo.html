@@ -374,6 +374,7 @@
         <span id="date-tag" class="kp-chip"></span>
       </div>
       <p id="np-submit-status" role="status" aria-live="polite">日報を読み込んでいます…</p>
+      <p id="np-slack-note" hidden role="status"></p>
     </div>
     <div class="np-submit-actions">
       <span id="draft-tag" class="np-draft" role="status"></span>
@@ -685,7 +686,7 @@
 <div id="pane-feed" class="hidden">
   <!-- 今日の提出状況 -->
   <div class="card">
-    <h2><span class="material-symbols-outlined">groups</span>今日の提出状況</h2>
+    <h2><span class="material-symbols-outlined">groups</span><span id="team-date">今日の提出状況</span></h2>
     <div id="team"></div>
   </div>
 
@@ -748,20 +749,26 @@
   const jstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
   async function start() {
-    el("np-gate-report-date").value = jstToday();
+    const viaFeed = location.hash === "#team";
+    const requested = viaFeed && new URLSearchParams(location.search).get("date");
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= jstToday()
+      && Number.isFinite(Date.parse(requested)) && new Date(requested).toISOString().slice(0,10) === requested
+      ? requested : jstToday();
+    el("np-gate-report-date").value = day;
     el("np-gate-report-date").max = jstToday();
     setScheduleGateLocked(true, "翌営業日の予定を確認しています…", "loading");
-    el("f-date").value = jstToday();
+    el("f-date").value = day;
     el("f-date").max = jstToday();
     el("f-date").addEventListener("change", () => { saveDraft(); load(el("f-date").value); });
     window.addEventListener("pagehide", saveDraft);
-    el("fd-date").value = jstToday();
+    el("fd-date").value = day;
     el("fd-date").max = jstToday();
     // 書きかけを自動で預かる。書いている途中で閉じても消えないように
     document.addEventListener("input", scheduleDraftSave);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveDraft(); });
     window.addEventListener("pagehide", saveDraft);
-    await load(jstToday());
+    if (viaFeed) showTab("feed");
+    await load(day);
     window.HomeWeeklyFeedback?.load();
     loadPush();
   }
@@ -821,6 +828,11 @@
       : '<span class="material-symbols-outlined icon-inline">send</span>日報を提出';
     el("submit-btn").innerHTML = submitLabel;
     el("np-submit-top").innerHTML = submitLabel;
+    const slackNote = el("np-slack-note");
+    slackNote.hidden = !data.slackEnabled;
+    slackNote.textContent = !data.slackEnabled ? "" : data.today?.submitted_at
+      ? "書き直してもSlackには再投稿されません。"
+      : "初回提出時に、氏名・日付・業務件数・完了件数・明日の最優先をSlackの #日報チャンネル に通知します。";
     resetRevisions(Boolean(data.today?.submitted_at));
 
     renderTodos();
@@ -2068,6 +2080,14 @@
           </div>
         </div>`;
       await load(body.date);
+      if (formDate === body.date && formUserId === submittingUserId && formReady) {
+        const notice = {
+          sent: "提出しました。Slackの #日報チャンネル に通知しました。",
+          failed: "提出済みです。Slackへの通知に失敗しました。再提出は不要です。",
+          unknown: "提出済みです。Slackへの到着を確認できませんでした。再提出は不要です。",
+        }[res.slack];
+        if (notice) el("np-slack-note").textContent = notice;
+      }
       // Keep the user on the submitted report; feedback is available on its own tab.
     } catch (e) {
       if (reportSaved) {
@@ -3291,6 +3311,7 @@
 
   // --- 今日の提出状況 ---------------------------------------------------------
   function renderTeam() {
+    el("team-date").textContent = (data.date === jstToday() ? "今日" : data.date) + "の提出状況";
     const done = data.team || [];
     const yet = data.notSubmitted || [];
     // 「誰に相談したか」の候補にも使う
