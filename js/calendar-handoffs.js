@@ -130,8 +130,67 @@ window.CalendarHandoffs = { mount({el,esc,api,taskScopes,at,jstDay,hm,pad,mine,d
   }
   function mark(){
     if(embed)return;
-    for(const b of document.querySelectorAll("[data-cal-event-id],[data-ct-event]"))
+    for(const b of document.querySelectorAll("[data-cal-event-id],[data-ct-event]")){
       b.draggable=b.dataset.ctEvent?movable(boxTask(b.dataset.ctEvent)):movable(raw(b.dataset.calEventId));
+      if(!b.matches(".cal-grid-event"))continue;
+      const t=raw(b.dataset.calEventId);
+      b.querySelectorAll(".cal-edge").forEach(edge=>edge.remove());
+      if(!b.draggable || t.all_day)continue;
+      const date=b.parentElement.querySelector("[data-drop-day]").dataset.dropDay;
+      const period=bounds(t);
+      for(const edge of ["start","end"]){
+        const instant=Date.parse(period[edge])-(edge==="end"?1:0);
+        if(jstDay(instant)!==date)continue;
+        const handle=document.createElement("span");
+        handle.className="cal-edge";
+        handle.dataset.edge=edge;
+        handle.title=edge==="start"?"開始時刻を変更":"終了時刻を変更";
+        handle.onpointerdown=e=>resize(e,b,t,edge,date);
+        b.append(handle);
+      }
+    }
+  }
+
+  function resize(event,card,t,edge,date){
+    if(saving || event.button!==0 || !event.isPrimary)return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle=event.currentTarget;
+    const column=card.parentElement;
+    const initial=bounds(t);
+    const start=Date.parse(initial.start),end=Date.parse(initial.end);
+    const midnight=Date.parse(date+"T00:00:00+09:00");
+    const grid=el("cal-grid");
+    const firstY=event.clientY+grid.scrollTop;
+    const tip=document.createElement("output");
+    tip.className="cal-range-preview";
+    document.body.append(tip);
+    card.draggable=false;
+    handle.setPointerCapture(event.pointerId);
+    let from=start,to=end;
+    function preview(e){
+      const delta=Math.round((e.clientY+grid.scrollTop-firstY)*144/column.clientHeight)*600000;
+      if(edge==="start")from=Math.max(midnight,Math.min(end-60000,start+delta));
+      else to=Math.min(midnight+86400000,Math.max(start+60000,end+delta));
+      tip.textContent=hm(new Date(from))+" – "+(to===midnight+86400000?"24:00":hm(new Date(to)));
+      tip.style.left=Math.max(4,Math.min(innerWidth-140,e.clientX+12))+"px";
+      tip.style.top=Math.max(4,Math.min(innerHeight-36,e.clientY-38))+"px";
+    }
+    function finish(e){
+      handle.onpointerup=handle.onpointercancel=handle.onpointermove=handle.onlostpointercapture=null;
+      document.removeEventListener("keydown",cancel);
+      card.draggable=true;
+      tip.remove();
+      if(e.type!=="pointerup"||!card.isConnected||(from===start&&to===end)||from>=to)return;
+      const clash=ownEvents().some(other=>other.id!==t.id&&!other.all_day&&Date.parse(other.starts_at)<to&&Date.parse(other.ends_at)>from);
+      if(clash&&!window.confirm("他の予定と重なります。この時間で保存しますか？"))return;
+      run(()=>move(t,{startsAt:new Date(from).toISOString(),endsAt:new Date(to).toISOString()}));
+    }
+    function cancel(e){if(e.key==="Escape")finish(e);}
+    document.addEventListener("keydown",cancel);
+    handle.onpointermove=preview;
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish;
+    preview(event);
   }
   function times(){
     const active=editor?.mode==="plan"||!el("assign-unscheduled").checked;

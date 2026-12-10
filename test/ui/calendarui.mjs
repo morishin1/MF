@@ -7,7 +7,7 @@ const bad=[];const assert=(ok,name)=>{if(!ok)bad.push(name);console.log((ok?"ok 
 const today = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
 const start = new Date(today+"T09:00:00+09:00").toISOString();
 const end = new Date(today+"T10:00:00+09:00").toISOString();
-const own=[{id:"a",title:"営業アタック",location:"社内",category:"work",all_day:false,source:"self",visibility:"shared",
+const own=[{id:"a",updated_at:start,title:"営業アタック",location:"社内",category:"work",all_day:false,source:"self",visibility:"shared",
   starts_at:start,ends_at:end,employee_id:"emp1"}];
 const team=[{id:"b",title:"会社MTG",location:"本社",category:"meeting",allDay:false,visibility:"shared",
   startsAt:start,endsAt:end,employeeId:"emp2",employeeName:"他メンバー"}];
@@ -39,7 +39,7 @@ await page.route("**/api/**",route=>{
         visibility:data.visibility,employee_id:"emp1"};
       own.push(event);return send({event});
     }
-    if(method==="PATCH"){const o=own.find(o=>o.id===data.id);if(o){o.title=data.title;o.starts_at=new Date(data.startsAt).toISOString();o.ends_at=new Date(data.endsAt).toISOString()}return send({event:o});}
+    if(method==="PATCH"){const o=own.find(o=>o.id===data.id);if(o){o.title=data.title??o.title;o.starts_at=new Date(data.startsAt).toISOString();o.ends_at=new Date(data.endsAt).toISOString()}return send({event:o});}
     if(method==="DELETE"){own.splice(own.findIndex(o=>o.id===url.searchParams.get("id")),1);return send({ok:true});}
   }
   if(url.pathname==="/api/tasks"){
@@ -63,6 +63,43 @@ await page.route("**/api/**",route=>{
 await page.goto(BASE+"/calendar.html");
 await page.waitForTimeout(900);
 assert(await page.locator("#view-week").evaluate(x=>x.classList.contains("on")),"PCの初期表示は週");
+const grid=page.locator("#cal-grid");
+assert(await grid.locator("[data-drop-hour]").count()===168,"週の全7日を0時から24時まで表示");
+assert(await grid.locator('[data-drop-hour="23"]').count()===7,"23時台を選択可能");
+const moodStates=await page.evaluate(()=>{
+  const today=todayKey();
+  const sample={source:"task",due:today,endsAt:today+"T12:00:00+09:00"};
+  const result=[-2,-1,0,1,2].map(days=>{
+    const due=new Date(Date.parse(today)+days*86400000).toISOString().slice(0,10);
+    const mark=document.createElement("div");
+    mark.innerHTML=taskMood({...sample,due});
+    return mark.firstElementChild.title;
+  });
+  return [...result,taskMood({...sample,done:true}),taskMood({...sample,due:null})];
+});
+assert(moodStates.join("|")==="期限2日以上遅れ|期限1日遅れ|オンスケ|1日余裕|2日以上余裕||","期限の余裕を5段階表示し、完了・期限なしは非表示");
+const eventCard=grid.locator('[data-cal-event-id="a"]');
+async function resizeEvent(edge,minutes){
+  const handle=eventCard.locator('[data-edge="'+edge+'"]');
+  await handle.waitFor({timeout:5000});
+  const box=await handle.boundingBox();
+  const height=await grid.locator(".cal-time-col").first().evaluate(e=>e.clientHeight);
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x,y+height*minutes/1440,{steps:6});
+  assert(await page.locator(".cal-range-preview").isVisible(),"時刻のプレビュー");
+  await page.mouse.up();
+  await page.waitForTimeout(450);
+}
+await resizeEvent("end",30);
+assert(Date.parse(own[0].ends_at)===Date.parse(end)+1800000,"下端から終了時刻を30分延長");
+await resizeEvent("start",-30);
+assert(Date.parse(own[0].starts_at)===Date.parse(start)-1800000,"上端から開始時刻を30分前倒し");
+assert(operations.length===2 && operations.every(op=>op.data.moveOnly && op.data.expectedUpdatedAt===start),"保存は日時のみ、版を確認");
+own[0].starts_at=start;own[0].ends_at=end;operations.length=0;
+await page.reload();
+await eventCard.waitFor();
 await page.locator("#view-month").click();
 assert(await page.locator("#scope-mine").evaluate(x=>x.classList.contains("on")),"初期状態は自分");
 assert(await page.locator("#view-month").evaluate(x=>x.classList.contains("on")),"月へ切り替えられる");
