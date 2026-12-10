@@ -296,7 +296,8 @@
 
   }
 
-  let loadGeneration = 0,hiringRead=0;
+  let loadGeneration = 0;
+  let hiringRead=0;
   async function refreshHiring(run){
     const read=++hiringRead,inbox=el('office-inbox'),badge=el('office-hiring-pending');
     try{

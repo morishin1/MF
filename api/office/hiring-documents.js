@@ -1,5 +1,6 @@
 // Office人事労務が正式な労働条件通知書・契約書を準備するための最小受付。
 // 面談・採用判断・履歴・給与の値は返さない。給与が見えない人は書類APIにも入れない。
+import {createHash} from 'node:crypto';
 import {officeAgreementSource,readPdfFlowSummaries} from '../../lib/hr-pdf-flow-guard.js';
 import {requireUser} from '../../lib/auth.js';
 import {gwContext,canOfficeHr,canSeeSalary} from '../../lib/gw.js';
@@ -108,9 +109,11 @@ export function createHandler(deps={}){
    const request=candidates.find(a=>a.id===b.id)?.request;
    if(!request||request.key!==b.requestKey)return json(res,409,{error:'stale',hint:'依頼が変更されています。一覧を再読み込みしてください。'});
    if(request.isNew){
-     const saved=await sb.from('gw_hr_timeline').insert({tenant_id:ctx.tenantId,applicant_id:b.id,
+     // 複数の担当者が同時に受け取っても、同一依頼の受取記録は最初の1件だけにする。
+     const receiptId=createHash('sha256').update(JSON.stringify([RECEIVED,ctx.tenantId,b.id,request.key])).digest('hex').slice(0,32);
+     const saved=await sb.from('gw_hr_timeline').insert({id:receiptId,tenant_id:ctx.tenantId,applicant_id:b.id,
        event_key:RECEIVED,label:'OFFICEが依頼を受け取りました',detail:request.key,created_by:user.id,occurred_at:new Date().toISOString()});
-     if(saved.error)return unavailable();
+     if(saved.error&&saved.error.code!=='23505')return unavailable();
    }
    return json(res,200,{ok:true});
  }

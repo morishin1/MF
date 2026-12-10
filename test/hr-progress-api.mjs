@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mock} from 'node:test';
 import {createMemDb} from './_memdb.mjs';
 import {progressRecord,progressContext,progressDetail,readProgressEvents,PROGRESS_EVENT} from '../lib/hr-progress.js';
-const mem=createMemDb(),logs=[];
+const mem=createMemDb({schema:{gw_hr_timeline:{unique:[['id']]}}}),logs=[];
 const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const owner={tenantId:'tenant',roles:['owner'],employee:{id:'employee'},userId:'user'};
 let who=owner,hook=null;
@@ -111,7 +111,7 @@ who={...owner,roles:['recruiter']};assert.equal((await receive(key)).statusCode,
 who={...owner,tenantId:'other'};assert.equal((await receive(key)).statusCode,409);
 who=owner;
 assert.equal((await receive('stale')).statusCode,409);
-assert.equal((await receive(key)).statusCode,200);
+assert.deepEqual((await Promise.all([receive(key),receive(key)])).map(r=>r.statusCode),[200,200]);
 assert.equal((await receive(key)).statusCode,200);
 assert.equal(mem.rows.gw_hr_timeline.filter(t=>t.event_key==='office_request_received').length,1);
 app().updated_at=new Date().toISOString();app().note='メモを変更';
