@@ -685,10 +685,10 @@
     const rows = workFiltered();
     el("work-drilldown").hidden=!(workSource||workWeek);
     el("work-drilldown-label").textContent=[workSource?(src[0]?.label||"指定の受付元"):"",workWeek?workWeek+"から7日間（日本時間）":""].filter(Boolean).join(" ／ ");
-    el("workSum").textContent+=" ／ 表示 "+rows.length+"件";
     if(el("fState").value==="unread"&&!S.work.readsReady){
       el("workList").innerHTML='<div class="mk-state" data-role="not-connected">未読の取得状態を確認できません。0件という意味ではありません。</div>';return;
     }
+    if(okSources.length)el("workSum").textContent+=" ／ 表示 "+rows.length+"件";
     if (S.biz && src.length && src.every((s) => s.state === "on_hold")) {
       el("workList").innerHTML = `<div class="mk-state" data-role="on-hold">${esc(BIZ_LABEL[S.biz])}の問い合わせ・注文は保留中です（今回の連携では後回し）。読んでいないので、0件という意味ではありません。</div>`;
       return;
