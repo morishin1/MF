@@ -36,7 +36,8 @@ create policy marketing_read_report on public.gw_marketing_acquisition for selec
 -- Slack は専用送信先の明示設定がある場合のみ。応答不明時は二重送信しない。
 create table if not exists public.gw_marketing_summary_delivery (
   tenant_id uuid not null references public.gw_marketing_acquisition(tenant_id),
-  day date not null, state text not null default 'claimed' check(state in ('claimed','sent','failed')),
+  day date not null,
+  state text not null default 'claimed' check(state in ('claimed','sent','failed')),
   primary key(tenant_id,day)
 );
 alter table public.gw_marketing_summary_delivery enable row level security;
