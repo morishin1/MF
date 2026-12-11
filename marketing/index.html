@@ -146,7 +146,7 @@
   </style>
 <style>
 #lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;white-space:normal;padding:8px 4px}}
-</style></head>
+</style><link rel="stylesheet" href="../css/marketing-acquisition.css?v=20261211a"></head>
 <body>
 
 
@@ -230,6 +230,7 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-analytics" role="tabpanel" aria-labelledby="mkt-tab-analytics" hidden>
     <div class="mkt-step-head"><div><h2>効果分析</h2><p>Web・SNS・ブラストメールの成果を比較し、改善につなげます。</p></div><button type="button" class="of-btn sec" data-marketing-step="dashboard">制作・公開の集計</button></div>
+    <section id="marketing-acquisition" aria-label="会員登録と集客の推移"><p>会員集計を読み込んでいます…</p></section>
     <section id="marketing-pr-analysis" aria-label="配信済みPRの効果分析" aria-live="polite"></section>
     <section id="marketing-omnichannel" aria-label="Web・SNS・ブラストメールの成果ダッシュボード" aria-live="polite"><h2>マーケティングの成果</h2><p>連携状況を確認しています。</p></section>
     <details id="mk-raw-dashboard" class="om-lowpriority">
@@ -415,6 +416,11 @@
     }
     for(const pane of document.querySelectorAll('.mkt-primary-panel')) {
       pane.hidden=pane.id!=='mkt-panel-'+step;
+    }
+    if(step==="analytics"){
+      const root=el("marketing-acquisition");
+      import("../js/marketing-acquisition.js?v=20261211a").then(m=>m.mount(root))
+        .catch(()=>{root.textContent="会員集計の画面を読み込めませんでした。";});
     }
     if(step==="lp")import("../js/marketing-lp-list.js?v=20261204files1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
     if(step==="list") S.tab="production";

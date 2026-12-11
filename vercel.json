@@ -306,6 +306,7 @@
     }
   ],
   "crons": [
+    { "path": "/api/cron/marketing-acquisition", "schedule": "35 23 * * *" },
     { "path": "/api/cron/slack-work", "schedule": "17 * * * *" },
     {
       "path": "/api/cron/escalate",

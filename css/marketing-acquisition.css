@@ -1,0 +1,41 @@
+#marketing-acquisition{color:var(--of-ink,#172945);margin:10px 0 24px;min-width:0;max-width:100%;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.6}
+#marketing-acquisition :is(h3,h4){font-weight:700;margin:12px 0 8px;font-size:15px}
+#marketing-acquisition h3{font-size:19px}
+#marketing-acquisition p{font-size:12px;color:#53647a;margin:5px 0 10px}
+#marketing-acquisition .ac-line,#marketing-acquisition .ac-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#marketing-acquisition .ac-line{justify-content:space-between}
+#marketing-acquisition .of-btn{font-size:13px;padding:8px 11px;line-height:1.4}
+#marketing-acquisition button[aria-pressed=true]{background:#203d66;color:white;border-color:#203d66}
+#marketing-acquisition .ac-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+#marketing-acquisition .ac-e{--service:#255db9}
+#marketing-acquisition .ac-d{--service:#7845a1}
+#marketing-acquisition .ac-s{--service:#007768}
+#marketing-acquisition article{border-radius:12px;background:white;border:1px solid #dce3ed;border-top:4px solid var(--service);padding:12px 16px;font-size:13px}
+#marketing-acquisition article h4{color:var(--service);margin:0;font-size:16px}
+#marketing-acquisition article strong{font-size:23px;margin:5px 0}
+#marketing-acquisition article p{margin:2px 0}
+#marketing-acquisition .ac-plus{color:#007352}
+#marketing-acquisition .ac-minus{color:#ae401b}
+#marketing-acquisition .ac-scroll{overflow-x:auto;border:1px solid #dde4ec;border-radius:10px;background:white;max-width:100%}
+#marketing-acquisition table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+#marketing-acquisition :is(td,th){padding:8px 12px;text-align:right;border:0;border-bottom:1px solid #e6ebf1}
+#marketing-acquisition tr:last-child td{border:0}
+#marketing-acquisition th{background:#edf2f7;font-weight:600;color:#4a5c71}
+#marketing-acquisition :is(th,td):first-child{text-align:left;font-weight:600}
+#marketing-acquisition .ac-chart :is(td,th){text-align:center;vertical-align:bottom;padding:5px 9px;color:var(--service,#485b73);font-weight:600}
+#marketing-acquisition .ac-chart :is(td,th):first-child{position:sticky;left:0;background:white;text-align:left}
+#marketing-acquisition .ac-chart :is(td,th):last-child{background:#eff4fb}
+#marketing-acquisition .ac-bar{width:22px;max-width:100%;border-radius:3px 3px 0 0;margin:2px auto 0;background:var(--service)}
+#marketing-acquisition details{border-top:1px solid #d6deeb;margin:10px 0}
+#marketing-acquisition summary{cursor:pointer;font-weight:600;padding:10px 0}
+#marketing-acquisition .ac-links{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;align-items:end}
+#marketing-acquisition label{display:grid;gap:4px;font-size:12px}
+#marketing-acquisition label:last-of-type{grid-column:span 3}
+#marketing-acquisition :is(input,select){min-width:0;max-width:100%;padding:8px 10px;font:inherit;background:white;color:inherit;border:1px solid #bac7d8;border-radius:7px}
+@media(max-width:860px){
+ #marketing-acquisition .ac-cards{grid-template-columns:1fr;gap:8px}
+ #marketing-acquisition article{padding:10px 12px}
+ #marketing-acquisition .ac-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #marketing-acquisition .ac-links label:last-of-type{grid-column:span 2}
+ #marketing-acquisition :is(input,select){font-size:16px}
+}
