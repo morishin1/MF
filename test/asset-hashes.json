@@ -316,8 +316,16 @@
       "hash": "da774b8a2fda82d8"
     },
     "js/marketing-pr-list.js": {
-      "version": "20261204story1",
-      "hash": "85c0579b7ac9ef33"
+      "version": "20261211tabs",
+      "hash": "ec586b6b73e86130"
+    },
+    "js/marketing-status-ui.js": {
+      "version": "20261211tabs",
+      "hash": "5737e29c1eb59678"
+    },
+    "css/marketing-channels.css": {
+      "version": "20261211tabs",
+      "hash": "538909574f7f35c9"
     },
     "js/marketing-manual-share.js": {
       "version": "20261203md1",

@@ -70,7 +70,10 @@ const ec=nodes.get('pr-site-ec');ec.focus();nodes.get('prodSiteTabs').fire('keyd
 check(api.S.listSite===''&&document.activeElement.id==='pr-site-all','site keyboard wrapping and focus');
 nodes.get('pr-site-all').focus();nodes.get('prodSiteTabs').fire('keydown',{key:'End',preventDefault(){}});check(api.S.listSite==='ec','site End');
 nodes.get('mkt-tab-pr').click();check(visible()==='mkt-panel-pr'&&!nodes.get('mk-worklist').open,'creation does not force-open inquiries');
-nodes.get('mkt-tab-list').focus();nodes.get('marketing-primary-tabs').fire('keydown',{key:'End',preventDefault(){}});check(visible()==='mkt-panel-analytics'&&document.activeElement.id==='mkt-tab-analytics','primary keyboard End');
+nodes.get('mkt-tab-list').focus();nodes.get('marketing-primary-tabs').fire('keydown',{key:'End',preventDefault(){}});
+check(visible()==='mkt-panel-channels'&&document.activeElement.id==='mkt-tab-channels'&&location.search.includes('step=channels'),'primary keyboard End opens channels');
+nodes.get('marketing-primary-tabs').fire('keydown',{key:'ArrowLeft',preventDefault(){}});
+check(visible()==='mkt-panel-analytics'&&document.activeElement.id==='mkt-tab-analytics','ArrowLeft returns to analytics');
 const conflictMessage={innerHTML:''},saveButton={dataset:{pa:'saveText'},disabled:false};
 const article={dataset:{key:'plan:1'},querySelector:()=>conflictMessage,querySelectorAll:()=>[saveButton]};
 const publicInput={dataset:{f:'publicUrl'},value:'https://example.invalid/unsaved',checked:false,closest:selector=>selector==='.mk-item'?article:null};
