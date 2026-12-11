@@ -1,55 +1,13 @@
 <!doctype html>
-<html lang="ja"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>集客・問い合わせ管理｜マーケティング</title>
-<link rel="stylesheet" href="../css/layout.css?v=20261114portal2">
-<style>
-#wrap[hidden],#wrap [hidden]{display:none!important}
-#wrap.ops{max-width:1160px;margin:auto;padding:22px 18px;color:#202e42;font:14px/1.6 system-ui,sans-serif}
-.ops *{box-sizing:border-box}.ops section,.ops dialog{border:1px solid #dae1e8;border-radius:14px;background:white;padding:20px;margin:16px 0}
-.ops h1,.ops h2,.ops p{margin:3px 0 9px}.ops h1{font-size:25px}.ops h2{font-size:18px}
-.ops a{color:#265190;text-underline-offset:4px}.ops small,.ops p{color:#536276;font-size:13px}
-.ops .line,.ops .cards{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.ops .cards>div{border-radius:10px;background:#f0f5fa;flex:1 1 140px;padding:14px}.ops .cards b{display:block;font-size:25px}
-.ops .cards>div:last-child{background:#fff3e6;color:#96430d}
-.ops .scroll{overflow:auto;margin:12px 0}.ops table{width:100%;border-spacing:0;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ops td,.ops th{padding:9px 10px;border-bottom:1px solid #e1e7ed;text-align:right}.ops th{background:#f0f4f8;font-size:12px}.ops td:first-child,.ops th:first-child{text-align:left;position:sticky;left:0;background:#f6f9fc;border-right:1px solid #e2e8ef}
-.ops button,.ops input,.ops textarea{font:inherit;border:1px solid #bbc8d5;border-radius:7px;background:white;color:#1c3e65;padding:8px 11px;max-width:100%}
-.ops button{cursor:pointer;font-weight:600}.ops button.primary{background:#1e416a;color:white;border-color:#1e416a}
-.ops button:disabled{opacity:.55;cursor:wait}.ops button:hover{box-shadow:0 0 0 2px #adc5dc}
-.ops dialog{margin:auto;width:min(670px,96vw);max-height:92dvh;overflow:auto;color:inherit}
-.ops dialog::backdrop{background:#11233d80}.ops fieldset{border:none;margin:0;padding:0;min-width:0}
-.ops .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
-.ops .fields label{font-weight:600;font-size:13px;min-width:0}.ops .fields input,.ops textarea{width:100%;display:block;font-weight:400;margin-top:4px;font-size:16px}
-.ops .wide{grid-column:1/-1}.ops .alert{color:#a44013}.ops summary{cursor:pointer;font-weight:bold}.ops .note{white-space:pre-wrap;overflow-wrap:anywhere}.ops .task{border-left:4px solid #3d8274;background:#f3f8f7;margin-top:10px;padding:12px}
-@media(max-width:650px){#wrap.ops{padding:12px 8px}.ops section,.ops dialog{padding:13px 10px}.ops h1{font-size:21px}.ops td,.ops th{padding:8px 6px}.ops #stats td:first-child{white-space:normal;min-width:125px;max-width:146px}.ops .cards>div{flex-basis:42%}.ops .cards b{font-size:21px}}
-@media(min-width:861px){.kp-has-sidebar #wrap.ops{margin-left:216px}}
-#wrap.ops{padding-bottom:110px}
-</style></head><body>
-<main id="wrap" class="wrap ops" hidden>
-<a href="/marketing/">← マーケティング</a>
-<div class="line"><h1>集客・問い合わせ管理</h1><div class="line"><button id="prev">前週</button><label>対象週 <input id="week" type="date"></label><button id="next">翌週</button><button id="refresh">更新</button></div></div>
-<div class="line"><strong id="period"></strong><small>日本時間・月曜始まり　初期表示は先週</small></div>
-<section><div class="line"><h2>今日の対応状況</h2><a href="/marketing/inquiry-desk.html">受付・対応台帳を開く →</a></div>
-<div class="cards" id="cards" aria-live="polite"></div>
-<p id="scope"></p><details open><summary>受付元別の対応待ちと週別の受付件数</summary>
-<div class="scroll"><table><thead><tr><th>受付元</th><th>連携状態</th><th>現在の対応待ち</th><th>対象週</th><th>前週</th></tr></thead><tbody id="live"></tbody></table></div>
-<p>閲覧できる受付原本を自動集計します。予約やテストも含むため、下の有効件数とは別に確認してください。対応期限は台帳の次回対応期限です。</p></details></section>
-<section><div class="line"><h2>サービス別の集客・応募実績</h2><button class="primary" id="copy" disabled>週報をコピー</button></div>
-<p>週ごとにアクセス解析と受付先の数字を入力し、チームで共有します。空欄は未計測、実績なしは 0 を入力します。件数の前週差は同じ窓口で比較します。</p>
-<div role="status" id="msg"></div><div class="scroll"><table id="stats"><thead><tr><th>サービス・窓口</th><th>入力</th><th>訪問</th><th>開始率</th><th>完了率</th><th>受付</th><th>前週差</th><th>有効</th><th>次の成果</th><th>未返信</th><th>通知漏れ</th></tr></thead><tbody id="rows"></tbody></table></div>
-<details><summary>集計方法と毎日の確認手順</summary>
-<p>始業時と終業前に受付原本とSlack通知を照合。担当者・代行者を決め、原則1営業日以内の初回連絡を確認します。通知漏れや送信障害はすぐに共有してください。</p>
-<p>訪問・入力開始・送信完了は同じ経路のセッション単位です。開始率は入力開始÷訪問、完了率は送信完了÷入力開始。受付は管理画面の件数、有効はテスト・重複・迷惑送信を除いた件数です。次の成果はその週の有効受付のうち、面談などに進んだ数を後から更新します。未返信は当該週の受付のうち初回連絡が済んでいない件数です。</p>
-<p>申し込みと相談を分け、総合窓口からの転送は該当サービスで一度だけ集計してください。無限道場の法人相談は<a href="https://mugendojo.jp/mgn/admin/company-inquiries" target="_blank" rel="noopener">法人受付</a>と総合窓口を照合。ENGER SESは共通フォームに移動した後も流入元を確認します。</p></details>
-<textarea id="report" readonly rows="9" hidden aria-label="コピー用週報"></textarea></section>
-<section><h2>改善内容と担当者</h2><p>前週の結果を確認し、次に変える箇所と判定基準を一つ決めます。</p><div id="tasks"></div></section>
-<dialog id="editor" aria-labelledby="title"><form id="edit"><fieldset id="fields">
-<h2 id="title"></h2><p id="editWeek"></p><p>集計値のみを入力してください。応募者の氏名・連絡先・相談内容は記入しないでください。</p>
-<div class="fields" id="inputs"></div><p class="alert" role="alert" id="error"></p>
-<div class="line"><button type="button" id="cancel">閉じる</button><button class="primary" type="submit">共有保存</button></div>
-</fieldset></form></dialog>
-</main>
-<script src="../js/api-client.js?v=20261114portal2"></script><script src="../js/device.js?v=20261114portal2"></script>
-<script src="../js/layout-marketing.js?v=20261210workbell"></script><script src="../js/marketing-layout.js?v=20261114portal2"></script>
-<script type="module" src="../js/marketing-channels.mjs"></script></body></html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>会員・問い合わせ｜マーケティング</title>
+  <meta http-equiv="refresh" content="0; url=/marketing/?step=channels">
+</head>
+<body>
+  <a href="/marketing/?step=channels">マーケティングの「会員・問い合わせ」を開く</a>
+</body>
+</html>

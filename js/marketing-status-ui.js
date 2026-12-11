@@ -53,6 +53,7 @@
       const result=await window.API.api("/api/marketing/intake");
       set("intake",Array.isArray(result?.items)?"ok":"partial",
         Array.isArray(result?.items)?"問い合わせ台帳の読み取りができました":"台帳の読み取り結果を確認してください");
+      return result;
     }catch(err){set("intake",normalized(err),err?.body?.hint||"問い合わせ受付画面で状況を確認してください");}
   }
   window.MarketingStatusUI={set,normalized,checkIntake,render};

@@ -1,10 +1,10 @@
 import {channels,counts,notes,validMetrics,shift,monday,rate,delta,liveRows} from './marketing-channels-model.mjs';
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById('ch-'+id);
 const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
 const api=(...args)=>window.API.api(...args);
 const show=n=>n==null?'—':n.toLocaleString('ja-JP');
 const current=monday();
-let week=shift(current,-7),rows=[],generation=0,editing,posting=false,initial='',report='';
+let view='all',week=shift(current,-7),rows=null,generation=0,editing,posting=false,initial='',report='';
 const find=(key,d=week)=>rows.find(x=>x.channel===key && x.week_start===d);
 const span=()=>week+' 〜 '+shift(week,6)+(week===current?'（集計途中）':'');
 function append(id,values){
@@ -15,6 +15,8 @@ function append(id,values){
   $(id).append(tr);
 }
 function live(work,desk){
+  if(!Array.isArray(work?.sources)||!Array.isArray(work?.items))work=null;
+  if(!Array.isArray(desk?.sources)||!Array.isArray(desk?.items))desk=null;
   const ok=work?.sources.some(s=>s.state==='ok');
   const pending=ok?work.items.filter(i=>i.status.open):[];
   const open=desk?.items.filter(x=>x.state==='open');
@@ -22,41 +24,65 @@ function live(work,desk){
   const cards=[['原本の対応待ち',ok?pending.length:null],['うち未読',ok&&work.readsReady?pending.filter(x=>x.read===false).length:null],
     ['台帳の未完了',readable?open.length:null],['うち期限超過',readable?open.filter(x=>Date.parse(x.dueAt)<Date.now()).length:null]];
   $('cards').replaceChildren();
-  for(const [label,n] of cards){const box=node('div',label);box.append(node('b',n==null?'未取得':n+'件'));$('cards').append(box);}
+  for(const [label,n] of cards){
+    const box=node('div',label);
+    if(label==='うち期限超過' && n>0)box.className='overdue';
+    box.append(node('b',n==null?'未取得':n+'件'));$('cards').append(box);
+  }
   $('scope').textContent=[ok?'閲覧できる原本のみ':'原本を取得できません',!readable?'台帳未取得':desk.capped||desk.sources.some(s=>s.state!=='ok')?'台帳は一部のみ':'閲覧可能な台帳を集計','原本と台帳には重複があります。'].join(' ／ ');
   if(work) liveRows(work,week).forEach(r=>append('live',r));
 }
 function render(){
   $('rows').replaceChildren();$('tasks').replaceChildren();$('report').hidden=true;
-  const lines=['【集客・問い合わせ週報】'+span(),'受付の前週差は同じ窓口で比較。— は未計測または分母なし。'];
-  for(const c of channels){
+  if(!rows)return;
+  const visible=channels.filter(([key])=>view==='all'||(view==='member'?key==='member':key!=='member'));
+  const title={all:'集客・問い合わせ',member:'会員登録',inquiry:'問い合わせ・応募'}[view];
+  const lines=['【'+title+'週報】'+span(),'受付の前週差は同じ窓口で比較。— は未計測または分母なし。'];
+  let saved=0;
+  for(const c of visible){
     const [key,name,goal,next,url]=c;
     const row=find(key),m=row?.metrics||{},prev=find(key,shift(week,-7))?.metrics||{};
     const a=node('a',name+' / '+goal);a.href=url;a.target='_blank';a.rel='noopener';
-    const b=node('button',row?'編集':'入力');b.onclick=()=>edit(c);b.setAttribute('aria-label',a.textContent+'を'+b.textContent);
+    const b=node('button',row?'編集':'入力');b.className='of-btn sec';b.onclick=()=>edit(c);b.setAttribute('aria-label',a.textContent+'を'+b.textContent);
     const diff=delta(m.received,prev.received),start=rate(m.starts,m.visits),done=rate(m.success,m.starts);
     append('rows',[a,b,show(m.visits),start,done,show(m.received),diff,show(m.valid),next+' '+show(m.outcome),show(m.unanswered),show(m.missed)]);
     if(!row)continue;
+    saved++;
     lines.push(a.textContent+'　訪問 '+show(m.visits)+'／開始率 '+start+'／完了率 '+done+'／受付 '+show(m.received)+'（前週差 '+diff+'）／有効 '+show(m.valid)+'／'+next+' '+show(m.outcome)+'／未返信 '+show(m.unanswered)+'／通知漏れ '+show(m.missed));
     if(m.source) lines.push('集計範囲　'+m.source);
     if(m.plan||m.result||m.owner||m.due){
       const description='担当 '+(m.owner||'未定')+'　期限 '+(m.due||'未定')+'\n改善　'+(m.plan||'未記入')+'\n結果　'+(m.result||'未記入');
-      const task=node('div','');task.className='task';task.append(node('strong',a.textContent),node('div',description));task.lastChild.className='note';$('tasks').append(task);lines.push(description);
+      const task=node('div','');task.append(node('strong',a.textContent),node('div',description));$('tasks').append(task);lines.push(description);
     }
   }
-  const n=rows.filter(x=>x.week_start===week).length;
-  $('msg').textContent='共有保存済み '+n+' / '+channels.length+' 窓口';
+  $('msg').textContent='共有保存済み '+saved+' / '+visible.length+' 窓口';
   if(!$('tasks').childElementCount)$('tasks').textContent='各窓口の入力欄から改善内容を登録できます。';
-  $('copy').disabled=!n;report=lines.join('\n');
+  $('copy').disabled=!saved;report=lines.join('\n');
 }
-async function reload(){
+$('filters').addEventListener('click',e=>{
+  const target=e.target.closest('button[data-view]');
+  if(!target || target.dataset.view===view)return;
+  view=target.dataset.view;
+  for(const button of $('filters').querySelectorAll('button')){
+    button.classList.toggle('on',button===target);
+    button.setAttribute('aria-pressed',String(button===target));
+  }
+  $('inquiries').hidden=view==='member';
+  $('heading').textContent={all:'サービス別の集客・応募実績',member:'会員登録の実績',inquiry:'問い合わせ・応募の実績'}[view];
+  render();
+});
+async function reload(sources){
   const id=++generation;
+  rows=null;
   $('period').textContent=span();$('week').value=week;$('next').disabled=week>=current;
   $('prev').disabled=week<='2000-01-03';$('copy').disabled=true;$('report').hidden=true;
   for(const k of ['cards','live','scope','tasks','rows'])$(k).replaceChildren();
   $('msg').textContent='読み込み中…';$('scope').textContent='受付状況を確認しています…';
   const safe=url=>api(url).catch(()=>null);
-  const [work,desk,data]=await Promise.all([safe('/api/marketing?view=work'),safe('/api/marketing/intake'),safe('/api/marketing/channels?week='+week)]);
+  const [[work,desk],data]=await Promise.all([
+    sources ?? Promise.all([safe('/api/marketing?view=work'),safe('/api/marketing/intake')]),
+    safe('/api/marketing/channels?week='+week)
+  ]);
   if(id!==generation)return;
   if(Array.isArray(data?.rows)){rows=data.rows;render();}
   else $('msg').textContent='週次実績を取得できません。権限・接続を確認して更新してください。';
@@ -103,6 +129,9 @@ $('prev').onclick=()=>{week=shift(week,-7);reload();};
 $('next').onclick=()=>{week=shift(week,7);reload();};
 $('week').min='2000-01-03';$('week').max=shift(current,6);
 $('week').onchange=e=>{if(!e.target.value||!e.target.validity.valid){e.target.value=week;return;}week=monday(Date.parse(e.target.value));reload();};
-$('refresh').onclick=reload;
+$('refresh').onclick=()=>reload();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('msg').textContent='入力済みの週報をコピーしました。';}catch{$('report').value=report;$('report').hidden=false;$('report').select();}};
-window.MarketingLayout.init().then(ctx=>{if(ctx){$('wrap').hidden=false;reload();}});
+// The host performs the access check. Keep the selected week and filter across tab switches.
+export function mountChannels(sources){
+  if(!generation)return reload(sources);
+}
