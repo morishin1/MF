@@ -6,6 +6,13 @@ on:
     branches: [codex/marketing-pr-form-tabs-registration-20261025, codex/marketing-p0-on-isolated-20261025, feat/marketing-word-import-20261028]
   pull_request:
     paths:
+      - "api/marketing/acquisition.js"
+      - "api/cron/marketing-acquisition.js"
+      - "css/marketing-acquisition.css"
+      - "js/marketing-acquisition*.js"
+      - "test/marketing-acquisition*.mjs"
+      - "test/ui/marketing-acquisition-ui.mjs"
+      - "db/proposal_marketing_acquisition.sql"
       - "api/marketing/lp*.js"
       - "marketing/lp.html"
       - "js/marketing-lp*.js"
@@ -75,6 +82,9 @@ jobs:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
       - run: node --experimental-test-module-mocks test/marketingprdraftsapi.mjs
+      - run: node test/marketing-acquisition-db.mjs
+      - run: node --experimental-test-module-mocks test/marketing-acquisition-api.mjs
+      - run: node --experimental-test-module-mocks test/marketing-acquisition-slack.mjs
       - run: node test/marketing-press-lp.mjs
       - run: node test/marketing-md.mjs
       - run: node test/marketingprlist.mjs
@@ -117,3 +127,4 @@ jobs:
       - run: node test/ui/marketing-upload-close-ui.mjs
       - run: node test/ui/marketing-pr-md-ui.mjs
       - run: node test/ui/marketing-pr-analysis-ui.mjs
+      - run: node test/ui/marketing-acquisition-ui.mjs
