@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {channels,counts,notes,validMetrics,validWeek,rate,delta,monday,shift,liveRows} from '../js/marketing-channels-model.mjs';
+assert.equal(new Set(channels.map(c=>c[0])).size,channels.length);
+assert.equal(monday(Date.parse('2026-12-06T15:00Z')),'2026-12-07');
+assert.equal(shift('2026-01-05',-7),'2025-12-29');
+assert(validWeek('2026-12-07'));
+assert(!validWeek('2026-02-30'));
+assert.equal(rate(null,0),'—');
+assert.equal(rate(0,30),'0.0%');
+assert.equal(rate(12,40),'30.0%');
+assert.equal(delta(0,null),'—');
+assert.equal(delta(16,12),'+4');
+const base=Object.fromEntries([...counts.map(k=>[k,null]),...notes.map(k=>[k,''])]);
+assert(validMetrics({...base,received:0}));
+for(const bad of [{visits:-1},{received:5,outcome:6},{valid:1.2},{due:'2026-02-31'},{tenant_id:'other'},{source:'x'.repeat(161)}])
+  assert(!validMetrics({...base,...bad}));
+const sources=[{key:'a',state:'ok',label:'A'},{key:'b',state:'forbidden',label:'B'}];
+const items=['2026-12-06T14:59Z','2026-12-06T15:00Z','2026-12-13T15:00Z'].map(receivedAt=>({receivedAt,source:'a',status:{open:true}}));
+assert.deepEqual(liveRows({sources,items},'2026-12-07'),[['A','取得済み',3,1,1],['B','権限なし','—','—','—']]);
+console.log('weekly KPI tests OK');
