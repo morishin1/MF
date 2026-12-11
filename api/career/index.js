@@ -50,6 +50,7 @@ import {
   contractStatus, careerStatus, overallStatus, OVERALL_STATES,
 } from "../../lib/career.js";
 import { memberCareerView } from "../../lib/career-member.js";
+import { EIGHT_DEVELOPMENT_TENANT, DEVELOPMENT_TEMPLATE, normalizeDevelopmentTrial, loadEmployeeDevelopment } from "../../lib/employee-development.js";
 import { LEVELS as AUTONOMY_LEVELS } from "../../lib/autonomy.js";
 import { journeyOf, intakeBreakdown, JOURNEY_STATES, ACTOR_LABELS } from "../../lib/journey.js";
 import { computeStage, STAGES as ONBOARD_STAGES, stageOf } from "../../lib/onboard-stage.js";
@@ -362,6 +363,7 @@ async function detail(res, sb, ctx, employeeId) {
     rangeNote: RANGE_NOTE_ADMIN,
     timelineNote: TIMELINE_NOTE,
     draft,
+    ...(ctx.tenantId === EIGHT_DEVELOPMENT_TENANT ? { developmentTemplate: DEVELOPMENT_TEMPLATE, development: await loadEmployeeDevelopment(sb, ctx.tenantId, e.id) } : {}),
     reviews: mine,
     nextAction: nextActionOf({ career: c, draft, progress, nextLevel: next, today }),
     suggestion: c ? null : (() => {
@@ -710,12 +712,23 @@ async function saveReview(res, sb, ctx, user, b) {
   const { e, c, cur, target, crit } = r;
   const results = cleanResults(crit, b.criterionResults);
   const judgement = systemJudgement(crit, results, target);
+  const developmentGiven = Object.prototype.hasOwnProperty.call(b, "developmentTrial");
+  let developmentTrial;
+  if (developmentGiven) {
+    if (ctx.tenantId !== EIGHT_DEVELOPMENT_TENANT) return json(res, 403, { error: "forbidden" });
+    try { developmentTrial = normalizeDevelopmentTrial(b.developmentTrial); }
+    catch (err) { return json(res, 400, { error: "invalid_development_trial", hint: err.message }); }
+  }
+  // 評価点は試行用の証跡に保存する。既存のLevel判定・処遇には加算しない。
+  const evidenceSummary = b.evidenceSummary && typeof b.evidenceSummary === "object" && !Array.isArray(b.evidenceSummary) ? { ...b.evidenceSummary } : {};
+  delete evidenceSummary.developmentTrial;
+  if (developmentGiven && developmentTrial) evidenceSummary.developmentTrial = developmentTrial;
   const patch = {
     from_level_id: cur?.id || null, target_level_id: target?.id || null,
     review_period_from: isDate(b.periodFrom) ? b.periodFrom : null,
     review_period_to: isDate(b.periodTo) ? b.periodTo : null,
     criterion_results: results,
-    evidence_summary: b.evidenceSummary && typeof b.evidenceSummary === "object" ? b.evidenceSummary : null,
+    evidence_summary: Object.keys(evidenceSummary).length ? evidenceSummary : null,
     system_judgement: judgement,
     employee_comment: str(b.employeeComment), manager_comment: str(b.managerComment),
     result: REVIEW_RESULT_KEYS.includes(b.result) ? b.result : null,
@@ -729,12 +742,16 @@ async function saveReview(res, sb, ctx, user, b) {
   };
   let row;
   if (b.id) {
-    const cur2 = await must(sb.from("gw_career_reviews").select("id, status, employee_id").eq("id", b.id)
+    const cur2 = await must(sb.from("gw_career_reviews").select("id, status, employee_id, evidence_summary").eq("id", b.id)
       .eq("tenant_id", ctx.tenantId).maybeSingle());
     if (!cur2 || cur2.employee_id !== e.id) return json(res, 404, { error: "not_found" });
     // 確定した評価は直さない（履歴として残す）。直すときは新しい評価を作る
     if (cur2.status === "confirmed") return json(res, 409, { error: "already_confirmed", hint: "確定した評価は変更できません" });
-    row = await must(sb.from("gw_career_reviews").update(patch).eq("id", b.id).select("*").maybeSingle());
+    if (!developmentGiven && ctx.tenantId === EIGHT_DEVELOPMENT_TENANT && cur2.evidence_summary?.developmentTrial) {
+      patch.evidence_summary = { ...(patch.evidence_summary || {}), developmentTrial: cur2.evidence_summary.developmentTrial };
+    }
+    row = await must(sb.from("gw_career_reviews").update(patch).eq("id", b.id).eq("tenant_id", ctx.tenantId).eq("employee_id", e.id).eq("status", "draft").select("*").maybeSingle());
+    if (!row) return json(res, 409, { error: "already_confirmed", hint: "評価の状態が変更されました。読み直してください。" });
   } else {
     row = await must(sb.from("gw_career_reviews").insert({
       tenant_id: ctx.tenantId, employee_id: e.id, career_id: c.id, status: "draft",
