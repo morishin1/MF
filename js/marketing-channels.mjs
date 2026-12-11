@@ -14,6 +14,17 @@ function append(id,values){
   }
   $(id).append(tr);
 }
+function workUrl(state,source='',weekStart=''){
+  const q=new URLSearchParams({step:'work',tab:'work',workFilter:state});
+  if(source)q.set('workSource',source);
+  if(weekStart)q.set('workWeek',weekStart);
+  return '/marketing/?'+q.toString();
+}
+function countLink(n,url,label){
+  if(!Number.isInteger(n)||n<=0)return String(n);
+  const a=node('a',n+' →');a.href=url;a.className='ch-count-link';
+  a.setAttribute('aria-label',label+' '+n+'件を開く');return a;
+}
 function live(work,desk){
   if(!Array.isArray(work?.sources)||!Array.isArray(work?.items))work=null;
   if(!Array.isArray(desk?.sources)||!Array.isArray(desk?.items))desk=null;
@@ -21,16 +32,25 @@ function live(work,desk){
   const pending=ok?work.items.filter(i=>i.status.open):[];
   const open=desk?.items.filter(x=>x.state==='open');
   const readable=desk?.sources?.some(s=>s.state==='ok');
-  const cards=[['原本の対応待ち',ok?pending.length:null],['うち未読',ok&&work.readsReady?pending.filter(x=>x.read===false).length:null],
-    ['台帳の未完了',readable?open.length:null],['うち期限超過',readable?open.filter(x=>Date.parse(x.dueAt)<Date.now()).length:null]];
+  const cards=[['原本の対応待ち',ok?pending.length:null,workUrl('open')],['うち未読',ok&&work.readsReady?pending.filter(x=>x.read===false).length:null,workUrl('unread')],
+    ['台帳の未完了',readable?open.length:null,'/marketing/inquiry-desk.html?filter=open'],['うち期限超過',readable?open.filter(x=>Date.parse(x.dueAt)<Date.now()).length:null,'/marketing/inquiry-desk.html?filter=overdue']];
   $('cards').replaceChildren();
-  for(const [label,n] of cards){
-    const box=node('div',label);
-    if(label==='うち期限超過' && n>0)box.className='overdue';
-    box.append(node('b',n==null?'未取得':n+'件'));$('cards').append(box);
+  for(const [label,n,url] of cards){
+    const box=node(n>0?'a':'div',label);
+    if(n>0){box.href=url;box.className='ch-card-link';box.setAttribute('aria-label',label+' '+n+'件を開く');}
+    if(label==='うち期限超過' && n>0)box.classList.add('overdue');
+    box.append(node('b',n==null?'未取得':n+'件'+(n>0?' →':'')));$('cards').append(box);
   }
   $('scope').textContent=[ok?'閲覧できる原本のみ':'原本を取得できません',!readable?'台帳未取得':desk.capped||desk.sources.some(s=>s.state!=='ok')?'台帳は一部のみ':'閲覧可能な台帳を集計','原本と台帳には重複があります。'].join(' ／ ');
-  if(work) liveRows(work,week).forEach(r=>append('live',r));
+  if(work) liveRows(work,week).forEach((r,i)=>{
+    const s=work.sources[i];
+    if(s.state==='ok'){
+      r[2]=countLink(r[2],workUrl('open',s.key),s.label+'の対応待ち');
+      r[3]=countLink(r[3],workUrl('all',s.key,week),s.label+'の対象週の受付');
+      r[4]=countLink(r[4],workUrl('all',s.key,shift(week,-7)),s.label+'の前週の受付');
+    }
+    append('live',r);
+  });
 }
 function render(){
   $('rows').replaceChildren();$('tasks').replaceChildren();$('report').hidden=true;

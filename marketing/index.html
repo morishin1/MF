@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../css/marketing-pr-md.css?v=20261207modal1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
-  <link rel="stylesheet" href="../css/marketing-channels.css?v=20261211tabs">
+  <link rel="stylesheet" href="../css/marketing-channels.css?v=20261211links">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -333,6 +333,10 @@
     <div class="mkt-info-card"><h3>拡散した結果を測る準備</h3><p>同じ施策IDを使うと、各SNSやメールからのサイト流入を後で比較できます。計測URLの生成はブラウザ内だけで動き、送信はしません。</p><div id="marketing-distribution-tools"></div></div>
   </section>
 
+  <section class="mkt-primary-panel" id="mkt-panel-work" role="tabpanel" aria-labelledby="mkt-tab-channels" hidden>
+    <div class="mkt-step-head"><h2>問い合わせ・予約の対応一覧</h2><div class="mkt-step-links"><button type="button" class="of-btn sec" data-marketing-step="channels">← 会員・問い合わせへ戻る</button><button type="button" class="of-btn sec" id="work-refresh">更新</button></div></div>
+    <div id="work-slot"></div>
+  </section>
   <section class="mkt-primary-panel" id="mkt-panel-pr" role="tabpanel" aria-labelledby="mkt-tab-pr" hidden>
     <div class="mkt-step-head">
       <div><h2>既存原稿を編集</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-share-pr" data-marketing-step="distribution">拡散・共有</button><button type="button" class="of-btn sec" data-marketing-step="list">一覧へ戻る</button></div>
@@ -353,10 +357,11 @@
     <div class="mk-tools">
       <select id="fKind" aria-label="種類"><option value="">種類：すべて</option><option value="inquiry">問い合わせ</option><option value="order">注文・発送</option><option value="booking">予約</option></select>
       <select id="fOwner" aria-label="担当"><option value="">担当：すべて</option><option value="unset">担当：未設定</option></select>
-      <select id="fState" aria-label="対応状態"><option value="open">対応待ち</option><option value="closed">対応済み</option><option value="all">すべて</option></select>
+      <select id="fState" aria-label="対応状態"><option value="open">対応待ち</option><option value="unread">未読（対応待ち）</option><option value="closed">対応済み</option><option value="all">すべて</option></select>
       <span class="sp"></span>
       <span class="mk-sum" id="workSum" aria-live="polite"></span>
     </div>
+    <p class="mk-note" id="work-drilldown" hidden><span id="work-drilldown-label"></span> <button type="button" class="of-btn sec" id="work-clear-drilldown">受付元・週の絞り込みを解除</button></p>
     <div class="mk-list" id="workList" aria-live="polite"><div class="mk-state">読み込み中…</div></div>
   </section>
 
@@ -395,7 +400,7 @@
 <script src="../js/marketing-story.js?v=20261204story1"></script>
 <script src="../js/marketing-handoff-composer.js?v=20261207shared1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
-<script src="../js/marketing-pr-list.js?v=20261211tabs"></script>
+<script src="../js/marketing-pr-list.js?v=20261211links"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
 <script>
 (function () {
@@ -413,6 +418,16 @@
 
   const q0 = new URLSearchParams(location.search);
   const initial = PRList.fromUrl(q0);
+  const workHome=el("mk-worklist").parentElement;
+  let workSource="",workWeek="";
+  function readWorkFilter(q){
+    workSource=q.get("workSource")||"";
+    const w=q.get("workWeek")||"";
+    workWeek=/^20\d{2}-\d{2}-\d{2}$/.test(w)&&Number.isFinite(Date.parse(w))?w:"";
+    const f=q.get("workFilter");
+    el("fState").value=["open","unread","closed","all"].includes(f)?f:"open";
+  }
+  readWorkFilter(q0);
   S.tab = initial.tab; S.biz = initial.biz;
   S.listCategory = initial.category; S.listSite = initial.site; S.listPage = initial.page;
   if (q0.get("tab") === "work") el("mk-worklist").open = true;
@@ -443,6 +458,11 @@
     if(primaryStep==="pr"&&el("marketing-legacy-editor").open)q.set("editor","legacy");
     if(el("pr-original-details").open)q.set("legacy","1");
     if (S.listPage > 1) q.set("prPage", String(S.listPage));
+    if(primaryStep==="work"){
+      q.set("workFilter",el("fState").value);
+      if(workSource)q.set("workSource",workSource);
+      if(workWeek)q.set("workWeek",workWeek);
+    }
     const url = `${location.pathname}?${q}`;
     if (url !== location.pathname + location.search) history[push?"pushState":"replaceState"](null, "", url);
   }
@@ -474,6 +494,7 @@
     }
     dashboardPeriod=["7","30","90"].includes(q.get("period"))?q.get("period"):"30";
     S.biz=restored.biz; S.tab=restored.tab;
+    readWorkFilter(q);
     S.listCategory=restored.category; S.listSite=restored.site; S.listPage=restored.page;
     const md=restored.step==="pr"&&q.get("editor")!=="legacy"&&q.get("tab")!=="work";
     const dialog=el("marketing-pr-md-dialog");if(dialog.open)dialog.close();
@@ -491,9 +512,17 @@
   function selectPrimaryStep(step, {updateUrl=true, sources} = {}) {
     if (!STEPS.includes(step)) return;
     primaryStep = step;
+    if(step==="work"){
+      S.tab="work";
+      el("work-slot").appendChild(el("mk-worklist"));
+      el("mk-worklist").open=true;
+    }else if(el("mk-worklist").parentElement!==workHome){
+      workHome.appendChild(el("mk-worklist"));
+      workSource="";workWeek="";el("fState").value="open";
+    }
     if(step==="pr")el("marketing-legacy-editor").open=true;
     for (const button of document.querySelectorAll('#marketing-primary-tabs [role="tab"]')) {
-      const active=!button.hidden && button.dataset.marketingStep===(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step);
+      const active=!button.hidden && button.dataset.marketingStep===(step==="work"?"channels":step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step);
       button.setAttribute("aria-selected", String(active));
       button.tabIndex=active?0:-1;
     }
@@ -502,13 +531,13 @@
     }
     if(step==="lp")import("../js/marketing-lp-list.js?v=20261204files1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
     if (step==="channels" && marketingReady) {
-      import("../js/marketing-channels.mjs?v=20261211tabs")
+      import("../js/marketing-channels.mjs?v=20261211links")
         .then(m=>m.mountChannels(sources))
         .catch(()=>{el("ch-msg").textContent="会員・問い合わせを読み込めません。ページを再読み込みしてください。";});
     }
     if(step==="list") S.tab="production";
     if(updateUrl)setUrl(true);
-    const activeTab=el("mkt-tab-"+(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step));
+    const activeTab=el("mkt-tab-"+(step==="work"?"channels":step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step));
     if(updateUrl && activeTab) activeTab.scrollIntoView({block:"nearest",inline:"nearest"});
   }
   const primaryNav=el("marketing-primary-tabs");
@@ -624,10 +653,16 @@
   const workFiltered = () => (S.work?.items || []).filter((x) => {
     if (S.biz && x.biz !== S.biz) return false;
     const kind = el("fKind").value, owner = el("fOwner").value, st = el("fState").value;
+    if (workSource && x.source !== workSource) return false;
+    if (workWeek) {
+      const t=Date.parse(x.receivedAt)+32400000, start=Date.parse(workWeek);
+      if (!(t>=start&&t<start+7*86400000))return false;
+    }
     if (kind && x.kind !== kind) return false;
     if (owner === "unset" && x.owner) return false;
     if (owner && owner !== "unset" && x.owner?.id !== owner) return false;
     if (st === "open" && !x.status.open) return false;
+    if (st === "unread" && (!x.status.open||x.read!==false)) return false;
     if (st === "closed" && x.status.open) return false;
     return true;
   });
@@ -641,13 +676,19 @@
       return;
     }
     if (!S.work) return;
-    const src = S.work.sources.filter((s) => !S.biz || s.biz === S.biz);
+    const src = S.work.sources.filter((s) => (!S.biz || s.biz === S.biz)&&(!workSource||s.key===workSource));
     el("workSources").innerHTML = renderSources(src);
     const okSources = src.filter((s) => s.state === "ok");
     el("workN").textContent = S.work.openCount ? `${S.work.openCount}` : "";
     const unread = S.work.readsReady === false || S.work.unreadCount == null ? "未読は確認できません（既読の保存先が未準備）" : `未読 ${S.work.unreadCount}件`;
     el("workSum").textContent = `新着（24時間以内）${S.work.newCount}件・${unread}`;
     const rows = workFiltered();
+    el("work-drilldown").hidden=!(workSource||workWeek);
+    el("work-drilldown-label").textContent=[workSource?(src[0]?.label||"指定の受付元"):"",workWeek?workWeek+"から7日間（日本時間）":""].filter(Boolean).join(" ／ ");
+    if(el("fState").value==="unread"&&!S.work.readsReady){
+      el("workList").innerHTML='<div class="mk-state" data-role="not-connected">未読の取得状態を確認できません。0件という意味ではありません。</div>';return;
+    }
+    if(okSources.length)el("workSum").textContent+=" ／ 表示 "+rows.length+"件";
     if (S.biz && src.length && src.every((s) => s.state === "on_hold")) {
       el("workList").innerHTML = `<div class="mk-state" data-role="on-hold">${esc(BIZ_LABEL[S.biz])}の問い合わせ・注文は保留中です（今回の連携では後回し）。読んでいないので、0件という意味ではありません。</div>`;
       return;
@@ -1347,7 +1388,9 @@
     };
   }
   el("newPlan").onclick = () => planForm(null);
-  for (const id of ["fKind", "fOwner", "fState"]) el(id).onchange = () => renderWork();
+  for (const id of ["fKind", "fOwner", "fState"]) el(id).onchange = () => {renderWork();if(primaryStep==="work")setUrl();};
+  el("work-clear-drilldown").onclick=()=>{workSource="";workWeek="";renderWork();if(primaryStep==="work")setUrl();};
+  el("work-refresh").onclick=loadWork;
   for (const id of ["pMedium", "pState", "pOwner"]) el(id).onchange = () => { S.listPage=1; renderProd(); setUrl(); };
 
   // ---- YouTube（既存の動画を載せる。アップロード・YouTube の設定変更はしない） -----------------
@@ -1444,6 +1487,7 @@
       selectPrimaryStep(tab==="production"?"list":"pr");
       for (const id of ["fKind","fOwner","pMedium","pState","pOwner"]) el(id).value="";
       el("fState").value="open";
+      workSource="";workWeek="";
       setUrl();  renderBiz(); renderAll();
       el(`pane-${tab}`).scrollIntoView({behavior:"smooth",block:"start"});
     });
