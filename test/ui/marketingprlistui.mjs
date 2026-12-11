@@ -14,8 +14,8 @@ try{
   await page.goto(BASE+'/marketing/?step=dashboard&biz=mugen');
   await page.locator('#prodSiteTabs [role=tab]').first().waitFor({state:'attached'});
   const nav=page.locator('#marketing-primary-tabs');
-  check((await nav.locator('button:visible').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|効果分析','primary order '+width);
-  for(const step of ['list','analytics']){
+  check((await nav.locator('button:visible').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|効果分析|会員・問い合わせ','primary order '+width);
+  for(const step of ['list','analytics','channels']){
    const tab=page.locator('#mkt-tab-'+step);await tab.click();await tab.hover();
    check(await tab.evaluate(el=>getComputedStyle(el).backgroundColor)==='rgb(255, 255, 255)','white selected and hover '+step+' '+width);
    check(await page.locator('.mkt-primary-panel:visible').count()===1,'only one primary panel '+step+' '+width);
@@ -58,7 +58,7 @@ try{
   check(await page.getByRole('tab',{name:'2. 発表内容'}).getAttribute('aria-selected')==='true','composer tab survives navigation '+width);
   await page.getByRole('tab',{name:'1. 基本情報'}).click();check(await title.inputValue()==='戻る前の入力','unsaved draft survives navigation '+width);
   check(!(await page.locator('#mk-worklist').evaluate(el=>el.open)),'inquiry fold remains collapsed '+width);
-  await page.locator('#mkt-tab-list').press('End');check(await page.locator('#mkt-tab-analytics').getAttribute('aria-selected')==='true','primary keyboard End '+width);
+  await page.locator('#mkt-tab-list').press('End');check(await page.locator('#mkt-tab-channels').getAttribute('aria-selected')==='true','primary keyboard End '+width);
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document horizontal overflow '+width);
   await page.locator('#mkt-tab-list').click();await page.locator('#pr-site-all').click();
   await page.locator('#content-type-column').click();

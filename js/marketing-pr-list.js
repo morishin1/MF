@@ -12,7 +12,7 @@
     if (item.origin === "plan" && !item.sourceType && item.medium === "column") return "column";
     return "other";
   };
-  const steps = ["dashboard", "pr", "lp", "distribution", "list", "analytics"];
+  const steps = ["dashboard", "pr", "lp", "distribution", "list", "analytics", "channels"];
   const labels = {not_connected:"未接続",forbidden:"権限なし",not_ready:"未準備",failed:"取得失敗",on_hold:"保留"};
   const validSite = value => sites.some(([key]) => key === value) ? value : "";
   function fromUrl(query) {

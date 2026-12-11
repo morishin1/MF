@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="../css/marketing-pr-md.css?v=20261207modal1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
+  <link rel="stylesheet" href="../css/marketing-channels.css?v=20261211tabs">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -145,7 +146,7 @@
     @media(max-width:700px){.md-goals,.md-panels{grid-template-columns:1fr;}#marketing-outcomes{padding:12px;}}
   </style>
 <style>
-#lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;white-space:normal;padding:8px 4px}}
+#lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;min-height:44px;white-space:normal;padding:8px 2px;font-size:clamp(11px,3.2vw,13px)}}
 </style></head>
 <body>
 
@@ -157,7 +158,7 @@
       <h1 class="of-title">マーケティング</h1>
       
     </div>
-    <div class="mkt-step-links"><a class="of-btn sec" href="/marketing/channels.html">集客・問い合わせ管理</a><button type="button" class="of-btn sec" id="marketing-pr-md-open" aria-haspopup="dialog" aria-controls="marketing-pr-md-dialog" disabled>＋ 新規企画</button><button type="button" class="of-btn" id="marketing-upload-top" aria-haspopup="dialog" disabled>＋ アップロード</button></div>
+    <div class="mkt-step-links"><button type="button" class="of-btn sec" id="marketing-pr-md-open" aria-haspopup="dialog" aria-controls="marketing-pr-md-dialog" disabled>＋ 新規企画</button><button type="button" class="of-btn" id="marketing-upload-top" aria-haspopup="dialog" disabled>＋ アップロード</button></div>
   </div>
 
   <details class="mkcs-usage"><summary>連携状況・運用上の注意</summary><div id="marketing-connection-summary" class="mkcs" role="status" aria-live="polite">接続状態を確認しています…</div><p>下書き保存・社内本登録は実データに保存されます。社内本登録はPR TIMESやSNSへの公開ではありません。効果計測は別途接続が必要です。</p></details>
@@ -165,6 +166,7 @@
     <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="true" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
     <button hidden type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP一覧</button>
     <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果分析</button>
+    <button type="button" role="tab" id="mkt-tab-channels" aria-controls="mkt-panel-channels" aria-selected="false" tabindex="-1" data-marketing-step="channels">会員・問い合わせ</button>
     <button hidden type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="false" data-marketing-step="dashboard">制作・公開の集計</button>
     <button hidden type="button" role="tab" id="mkt-tab-pr" aria-controls="mkt-panel-pr" aria-selected="false" data-marketing-step="pr">企画作成</button>
     <button hidden type="button" role="tab" id="mkt-tab-distribution" aria-controls="mkt-panel-distribution" aria-selected="false" data-marketing-step="distribution">拡散・共有</button>
@@ -178,7 +180,7 @@
     <button type="button" class="of-btn" id="marketing-upload-lp" disabled>＋ HTMLをアップロード</button><a href="lp.html">企画からLPを作成</a></form>
     <p id="lp-list-status" role="status"></p><button type="button" id="lp-list-review" class="of-btn sec" hidden>選択した下書きを確認待ちにする</button><p id="lp-list-result" role="status"></p><div id="lp-list-rows"></div><button type="button" id="lp-list-prev" hidden>前へ</button><button type="button" id="lp-list-more" hidden>次へ</button>
   </section>
-  <section class="mkt-primary-panel" id="mkt-panel-dashboard" role="tabpanel" aria-labelledby="mkt-tab-dashboard">
+  <section class="mkt-primary-panel" id="mkt-panel-dashboard" role="tabpanel" aria-labelledby="mkt-tab-dashboard" hidden>
     <div class="mkh-p0-filterbar" role="group" aria-label="マーケティング絞り込み">
       <label>対象期間
         <select id="mkh-p0-period" aria-label="対象期間"><option value="7">過去7日</option><option value="30">過去30日</option><option value="90">過去90日</option></select>
@@ -236,6 +238,82 @@
       <summary>既存データの対応状況・制作進行の詳細を見る</summary>
       <section id="marketing-outcomes" aria-label="取得済み原本の状態" aria-live="polite"><h2>取得済み原本と対応状況</h2><p>認証と原本の取得を待っています。未計測値は0件として扱いません。</p></section>
     </details>
+  </section>
+
+  <section class="mkt-primary-panel" id="mkt-panel-channels" role="tabpanel" aria-labelledby="mkt-tab-channels" hidden>
+    <div class="ch-toolbar">
+      <div class="of-chips" id="ch-filters" role="group" aria-label="表示する窓口">
+        <button type="button" class="of-chip on" data-view="all" aria-pressed="true">すべて</button>
+        <button type="button" class="of-chip" data-view="member" aria-pressed="false">会員</button>
+        <button type="button" class="of-chip" data-view="inquiry" aria-pressed="false">問い合わせ</button>
+      </div>
+      <div class="ch-week">
+        <button type="button" class="of-btn sec" id="ch-prev">前週</button>
+        <input type="date" id="ch-week" aria-label="対象週">
+        <button type="button" class="of-btn sec" id="ch-next">翌週</button>
+        <button type="button" class="of-btn sec" id="ch-refresh">更新</button>
+      </div>
+    </div>
+    <div class="ch-range"><strong id="ch-period"></strong><small>日本時間・月曜始まり　初期表示は先週</small></div>
+
+    <section class="mkh-card" id="ch-inquiries">
+      <div class="ch-head">
+        <h2>今日の対応状況</h2>
+        <a class="of-btn sec" href="/marketing/inquiry-desk.html">受付・対応台帳を開く →</a>
+      </div>
+      <div id="ch-cards" aria-live="polite"></div>
+      <p id="ch-scope"></p>
+      <details open>
+        <summary>受付元別の対応待ちと週別の受付件数</summary>
+        <div class="ch-scroll">
+          <table aria-label="受付元別の対応状況">
+            <thead><tr><th>受付元</th><th>連携状態</th><th>現在の対応待ち</th><th>対象週</th><th>前週</th></tr></thead>
+            <tbody id="ch-live"></tbody>
+          </table>
+        </div>
+        <p>閲覧できる受付原本を自動集計します。予約やテストも含むため、下の有効件数とは別に確認してください。対応期限は台帳の次回対応期限です。</p>
+      </details>
+    </section>
+
+    <section class="mkh-card">
+      <div class="ch-head">
+        <h2 id="ch-heading">サービス別の集客・応募実績</h2>
+        <button type="button" class="of-btn" id="ch-copy" disabled>週報をコピー</button>
+      </div>
+      <p>対象週の実績を窓口ごとに入力します。未計測は空欄、実績なしは 0 を入力してください。週報には表示中の窓口の入力済みデータが入ります。</p>
+      <div role="status" id="ch-msg">読み込み中…</div>
+      <div class="ch-scroll">
+        <table aria-labelledby="ch-heading">
+          <thead><tr><th>サービス・窓口</th><th>入力</th><th>訪問</th><th>開始率</th><th>完了率</th><th>受付</th><th>前週差</th><th>有効</th><th>次の成果</th><th>未返信</th><th>通知漏れ</th></tr></thead>
+          <tbody id="ch-rows"></tbody>
+        </table>
+      </div>
+      <details><summary>集計方法と毎日の確認手順</summary>
+        <p>始業時と終業前に受付原本とSlack通知を照合。担当者・代行者を決め、原則1営業日以内の初回連絡を確認します。通知漏れや送信障害はすぐに共有してください。</p>
+        <p>訪問・入力開始・送信完了は同じ経路のセッション単位です。開始率は入力開始÷訪問、完了率は送信完了÷入力開始。受付は管理画面の件数、有効はテスト・重複・迷惑送信を除いた件数です。次の成果はその週の有効受付のうち、面談などに進んだ数を後から更新します。未返信は当該週の受付のうち初回連絡が済んでいない件数です。</p>
+        <p>申し込みと相談を分け、総合窓口からの転送は該当サービスで一度だけ集計してください。無限道場の法人相談は<a href="https://mugendojo.jp/mgn/admin/company-inquiries" target="_blank" rel="noopener">法人受付</a>と総合窓口を照合。ENGER SESは共通フォームに移動した後も流入元を確認します。</p></details>
+      <textarea id="ch-report" readonly rows="9" hidden aria-label="コピー用週報"></textarea>
+    </section>
+    <section class="mkh-card">
+      <h2>改善内容と担当者</h2>
+      <p>前週の結果を確認し、次に変える箇所と判定基準を一つ決めます。</p>
+      <div id="ch-tasks"></div>
+    </section>
+    <dialog id="ch-editor" aria-labelledby="ch-title">
+      <form id="ch-edit">
+        <fieldset id="ch-fields">
+          <h2 id="ch-title"></h2>
+          <p id="ch-editWeek"></p>
+          <p>集計値のみを入力してください。応募者の氏名・連絡先・相談内容は記入しないでください。</p>
+          <div id="ch-inputs"></div>
+          <p id="ch-error" role="alert"></p>
+          <div class="ch-head">
+            <button type="button" class="of-btn sec" id="ch-cancel">閉じる</button>
+            <button class="of-btn" type="submit">共有保存</button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-distribution" role="tabpanel" aria-labelledby="mkt-tab-distribution" hidden>
@@ -305,7 +383,7 @@
 <script src="../js/marketing-handoff-sites.js?v=20261114portal2"></script>
 <script src="../js/marketing-space-release-draft.js?v=20261114portal2"></script>
 <script src="../js/marketing-site-publication-ui.js?v=20261114portal2"></script>
-<script src="../js/marketing-status-ui.js?v=20261114portal2"></script>
+<script src="../js/marketing-status-ui.js?v=20261211tabs"></script>
 <script src="../js/marketing-word-import.js?v=20261203md1"></script>
 <script src="../js/marketing-word-import-ui.js?v=20261203md1"></script>
 <script src="../js/marketing-image-preview.js?v=20261114portal2"></script>
@@ -317,7 +395,7 @@
 <script src="../js/marketing-story.js?v=20261204story1"></script>
 <script src="../js/marketing-handoff-composer.js?v=20261207shared1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
-<script src="../js/marketing-pr-list.js?v=20261204story1"></script>
+<script src="../js/marketing-pr-list.js?v=20261211tabs"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
 <script>
 (function () {
@@ -388,8 +466,13 @@
   el("marketing-pr-md-close").addEventListener("click",()=>el("marketing-pr-md-dialog").close());
   window.addEventListener("popstate",()=>{
     const q=new URLSearchParams(location.search);
-    dashboardPeriod=["7","30","90"].includes(q.get("period"))?q.get("period"):"30";
     const restored = PRList.fromUrl(q);
+    // Back/Forward can leave the tab even while its modal is open.
+    if (el("ch-editor").open && restored.step!=="channels") {
+      el("ch-cancel").click();
+      if (el("ch-editor").open) { setUrl(true); return; }
+    }
+    dashboardPeriod=["7","30","90"].includes(q.get("period"))?q.get("period"):"30";
     S.biz=restored.biz; S.tab=restored.tab;
     S.listCategory=restored.category; S.listSite=restored.site; S.listPage=restored.page;
     const md=restored.step==="pr"&&q.get("editor")!=="legacy"&&q.get("tab")!=="work";
@@ -404,7 +487,8 @@
     if(md&&window.MarketingPRMD){setUrl(false);openMD();}
   });
 
-  function selectPrimaryStep(step, {updateUrl=true} = {}) {
+  let marketingReady = false;
+  function selectPrimaryStep(step, {updateUrl=true, sources} = {}) {
     if (!STEPS.includes(step)) return;
     primaryStep = step;
     if(step==="pr")el("marketing-legacy-editor").open=true;
@@ -417,6 +501,11 @@
       pane.hidden=pane.id!=='mkt-panel-'+step;
     }
     if(step==="lp")import("../js/marketing-lp-list.js?v=20261204files1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
+    if (step==="channels" && marketingReady) {
+      import("../js/marketing-channels.mjs?v=20261211tabs")
+        .then(m=>m.mountChannels(sources))
+        .catch(()=>{el("ch-msg").textContent="会員・問い合わせを読み込めません。ページを再読み込みしてください。";});
+    }
     if(step==="list") S.tab="production";
     if(updateUrl)setUrl(true);
     const activeTab=el("mkt-tab-"+(step==="dashboard"?"analytics":["pr","distribution"].includes(step)?"list":step));
@@ -522,6 +611,7 @@
     catch (e) { S.work = null; S.workErr = msgOf(e, "読み込めませんでした"); }
     fillOwners("fOwner", (S.work?.items || []).map((x) => x.owner).filter(Boolean).map((o) => [o.id, o.name]));
     renderBiz(); renderAll();
+    return S.work;
   }
   function fillOwners(id, pairs) {
     const sel = el(id);
@@ -1388,11 +1478,12 @@
       }).catch(()=>{});
     }
     window.MarketingStatusUI.render();
-    window.MarketingStatusUI.checkIntake();
-    selectPrimaryStep(primaryStep, {updateUrl:false});
+    marketingReady = true;
+    // 直接リンクから開いたときも受付原本・台帳の初回取得を共有する。
+    const sources = Promise.all([loadWork(), window.MarketingStatusUI.checkIntake()]);
+    selectPrimaryStep(primaryStep, {updateUrl:false, sources});
     if(initialMD&&window.MarketingPRMD){setUrl(false);openMD();}
-     renderBiz();
-    loadWork();
+    renderBiz();
     loadProd();
   });
 })();
