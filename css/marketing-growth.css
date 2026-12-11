@@ -1,0 +1,85 @@
+#growth-summary,.gr-head,.gr-nav,.gr-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#growth-summary,.gr-head {justify-content:space-between}
+#growth-summary {padding:9px 14px;margin-bottom:14px;font-size:13px;background:#e5efed;border-radius:10px;color:#23564f}
+#growth-summary[hidden],#mkt-panel-growth [hidden] {display:none!important}
+#mkt-panel-growth {font-size:14px;line-height:1.6;color:var(--mkh-ink);font-variant-numeric:tabular-nums}
+#mkt-panel-growth h2,#mkt-panel-growth h3 {margin:0;font-size:16px;color:var(--mkh-navy)}
+#mkt-panel-growth h2 {font-size:20px}
+#mkt-panel-growth p,.gr-head span,.gr-actions span,#gr-kpis small {margin:5px 0;font-size:12px;color:var(--of-sub)}
+#mkt-panel-growth .mkh-card {padding:17px 20px;margin:0 0 14px}
+#mkt-panel-growth fieldset {min-width:0;border:0;margin:0;padding:0}
+#mkt-panel-growth summary {cursor:pointer;font-weight:700}
+#mkt-panel-growth input,#mkt-panel-growth select,#mkt-panel-growth textarea {max-width:100%;min-width:0;font:inherit;margin:3px 0;padding:7px 9px;box-sizing:border-box;color:var(--mkh-ink);border:1px solid var(--mkh-line);border-radius:8px}
+#mkt-panel-growth input:read-only:not([type=checkbox]) {background:#f1f5f4}
+#mkt-panel-growth :is(input,textarea,select):focus-visible {outline:2px solid #327d71;outline-offset:1px}
+#mkt-panel-growth #gr-day {width:auto}
+#mkt-panel-growth .gr-error {color:#a43813;font-weight:700}
+#gr-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#gr-kpis section {background:white;border-radius:12px;border:1px solid var(--mkh-line);padding:12px 16px}
+#gr-kpis section:first-child {background:#1d3546;color:white;border-color:#1d3546}
+#gr-kpis section:first-child small {color:#d1e5e7}
+#gr-kpis strong {font-size:26px;line-height:1.5;margin-right:6px}
+#gr-kpis progress {width:100%;height:6px;display:block;margin:6px 0;accent-color:#398276}
+#gr-kpis section:first-child progress {accent-color:#79e3be}
+#mkt-panel-growth #gr-yesterday {margin:10px 0 14px;font-size:13px}
+.gr-grid {display:grid;grid-template-columns:1fr 1.1fr;gap:14px}
+#gr-quick {margin-top:10px}
+#gr-guide-msg:empty {display:none}
+#gr-checks label span {color:var(--of-ink);font-weight:500}
+#gr-checks label:has(:checked) span {color:#22655b}
+#gr-progress {color:#23665b;font-size:13px}
+#gr-checks label {display:flex;gap:10px;align-items:center;cursor:pointer;min-height:40px;border-bottom:1px solid #efefeb;font-size:13px;margin:0}
+#gr-checks label:has(:checked) {color:#29685f;background:#f4faf8}
+#gr-checks small {margin-left:auto;color:var(--of-sub);white-space:nowrap}
+#mkt-panel-growth #gr-checks input {width:18px;height:18px;flex:none;accent-color:#276c60}
+#gr-topics article {border-left:3px solid #479987;padding:1px 12px;margin:14px 0}
+#gr-topics article:nth-child(2){border-color:#657db7}
+#gr-topics article:nth-child(3){border-color:#c69255}
+#gr-topics strong {font-size:13px}
+#gr-topics b {margin-left:10px}
+#gr-topics small {display:block;color:var(--of-sub);margin-top:3px}
+#gr-topics+.gr-scroll,#gr-topics+details {font-size:13px}
+.gr-fields,#gr-inputs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:12px 0}
+.gr-fields label,#gr-inputs label {font-size:13px;display:block;min-width:0;margin:0;color:var(--of-sub)}
+.gr-fields :is(input,select,textarea),#gr-inputs input,#gr-url,#gr-text textarea {display:block;width:100%}
+.gr-wide {grid-column:span 2}
+#gr-inputs {align-items:start}
+#gr-inputs section {background:var(--mkh-subtle);border-radius:10px;padding:12px;min-width:0}
+#gr-inputs section>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+#gr-inputs label {font-size:12px}
+#gr-inputs .gr-member-row {grid-template-columns:repeat(auto-fit,minmax(min(100%,95px),1fr))}
+#gr-measure[open] summary {margin-bottom:12px}
+#gr-measure .gr-head {padding-top:12px;margin-top:12px;border-top:1px solid var(--mkh-line)}
+#gr-text {max-width:95vw;width:510px;border:none;border-radius:14px;padding:16px}
+#gr-text::backdrop {background:#11233d80}
+.gr-scroll {overflow-x:auto;max-width:100%;margin:10px 0}
+.gr-scroll table {width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+.gr-scroll :is(th,td) {text-align:right;padding:7px 10px;border-bottom:1px solid var(--mkh-line)}
+.gr-scroll th {font-size:12px;color:var(--of-sub);background:var(--mkh-subtle)}
+.gr-scroll tr>:first-child {text-align:left;position:sticky;left:0;background:#fff;border-right:1px solid var(--mkh-line)}
+.gr-scroll button {font:inherit;border:none;background:none;color:#265880;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.gr-scroll tr.gr-selected {background:#e7f4ef}
+#gr-trend progress {width:110px;max-width:22vw;height:9px;accent-color:#388379}
+#gr-calendar th,#gr-calendar td {text-align:left;padding:6px}
+@media(max-width:900px){
+ .gr-grid {grid-template-columns:minmax(0,1fr);gap:0}
+ #gr-inputs {grid-template-columns:minmax(0,1fr)}
+ .gr-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #gr-kpis {gap:6px}
+ #gr-kpis section {padding:10px}
+}
+@media(max-width:620px){
+ body.marketing-app #marketing-primary-tabs {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #mkt-panel-growth .mkh-card {padding:12px}
+ #gr-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #gr-kpis strong {font-size:22px}
+ #gr-kpis small {font-size:11px}
+ .gr-nav {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;width:100%;gap:4px}
+ .gr-nav .of-btn.sec {padding:8px 5px;font-size:11px}
+ #mkt-panel-growth #gr-day {padding:6px 2px;width:100%;font-size:13px}
+ .gr-fields {grid-template-columns:minmax(0,1fr)}
+ .gr-wide {grid-column:auto}
+ #mkt-panel-growth :is(input,textarea,select) {font-size:16px}
+ #gr-checks label {padding:5px 0}
+ .gr-scroll :is(th,td) {padding:7px 6px}
+}

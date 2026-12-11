@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="../css/marketing-pr-md.css?v=20261207modal1">
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
+  <link rel="stylesheet" href="../css/marketing-growth.css?v=20261211a">
   <link rel="stylesheet" href="../css/marketing-channels.css?v=20261211tabs">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -146,7 +147,7 @@
     @media(max-width:700px){.md-goals,.md-panels{grid-template-columns:1fr;}#marketing-outcomes{padding:12px;}}
   </style>
 <style>
-#lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;min-height:44px;white-space:normal;padding:8px 2px;font-size:clamp(11px,3.2vw,13px)}}
+#lp-list-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}#lp-list-form label{display:grid;gap:3px}#lp-list-form input,#lp-list-form select{max-width:100%;font:inherit}#lp-list-rows .mk-item{display:flex;align-items:center;flex-wrap:wrap;gap:12px}#lp-list-rows strong{flex:1;min-width:min(180px,100%);overflow-wrap:anywhere}.mpr-import textarea,.mpr-import-controls label{max-width:100%;box-sizing:border-box}.mpr-import textarea{width:100%}.mpr-import-controls label{display:grid}.mpr-import-controls input{min-width:0;max-width:100%}@media(max-width:900px){body.marketing-app #marketing-primary-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;overflow:visible}body.marketing-app #marketing-primary-tabs button{min-width:0;min-height:44px;white-space:normal;padding:8px 2px;font-size:clamp(11px,3.2vw,13px)}}
 </style></head>
 <body>
 
@@ -165,6 +166,7 @@
   <nav id="marketing-primary-tabs" class="mkt-primary-tabs" aria-label="マーケティングの操作" role="tablist">
     <button type="button" role="tab" id="mkt-tab-list" aria-controls="mkt-panel-list" aria-selected="true" data-marketing-step="list"><span class="mkt-tab-icon" aria-hidden="true">dashboard</span>ダッシュボード</button>
     <button hidden type="button" role="tab" id="mkt-tab-lp" aria-controls="mkt-panel-lp" aria-selected="false" data-marketing-step="lp"><span class="mkt-tab-icon" aria-hidden="true">web</span>LP一覧</button>
+    <button type="button" role="tab" id="mkt-tab-growth" aria-controls="mkt-panel-growth" aria-selected="false" tabindex="-1" data-marketing-step="growth">会員獲得</button>
     <button type="button" role="tab" id="mkt-tab-analytics" aria-controls="mkt-panel-analytics" aria-selected="false" data-marketing-step="analytics"><span class="mkt-tab-icon" aria-hidden="true">monitoring</span>効果分析</button>
     <button type="button" role="tab" id="mkt-tab-channels" aria-controls="mkt-panel-channels" aria-selected="false" tabindex="-1" data-marketing-step="channels">会員・問い合わせ</button>
     <button hidden type="button" role="tab" id="mkt-tab-dashboard" aria-controls="mkt-panel-dashboard" aria-selected="false" data-marketing-step="dashboard">制作・公開の集計</button>
@@ -206,6 +208,7 @@
 
   <section class="mkt-primary-panel" id="mkt-panel-list" role="tabpanel" aria-labelledby="mkt-tab-list" hidden>
     <div class="mkt-step-head"><div><h2 id="pr-list-heading" tabindex="-1">PR一覧</h2></div><div class="mkt-step-links"><button type="button" class="of-btn sec" id="mkt-resume-pr" data-marketing-step="pr" data-legacy-editor="true">既存原稿を編集</button></div></div>
+    <div id="growth-summary" hidden><span id="growth-snapshot"></span><button class="of-btn sec" type="button" data-marketing-step="growth">会員獲得を開く</button></div>
     <section id="savedPrList" aria-label="保存された社内PR原稿"></section>
   <details id="pr-original-details"><summary>過去の制作記録（参照）</summary>
     <div id="prodCategoryTabs" class="mkt-site-tabs" role="tablist" aria-label="コンテンツの種類"></div>
@@ -238,6 +241,87 @@
       <summary>既存データの対応状況・制作進行の詳細を見る</summary>
       <section id="marketing-outcomes" aria-label="取得済み原本の状態" aria-live="polite"><h2>取得済み原本と対応状況</h2><p>認証と原本の取得を待っています。未計測値は0件として扱いません。</p></section>
     </details>
+  </section>
+
+  <section class="mkt-primary-panel" id="mkt-panel-growth" role="tabpanel" aria-labelledby="mkt-tab-growth" hidden>
+    <div class="gr-head">
+      <div><h2>3サービスの会員獲得</h2><span id="gr-month"></span></div>
+      <div class="gr-nav">
+        <button class="of-btn sec" type="button" id="gr-prev" aria-label="前の日">前日</button>
+        <input type="date" id="gr-day" aria-label="記録日" min="2001-01-01">
+        <button class="of-btn sec" type="button" id="gr-next" aria-label="次の日">翌日</button>
+        <button class="of-btn sec" type="button" id="gr-today">今日</button>
+        <button class="of-btn sec" type="button" id="gr-refresh">更新</button>
+      </div>
+    </div>
+    <p id="gr-status" role="status">記録を読み込んでいます。</p>
+    <div id="gr-kpis"></div>
+    <p id="gr-yesterday"></p>
+    <div class="gr-grid">
+      <section class="mkh-card">
+        <div class="gr-head"><h3>日々のチェック</h3><strong id="gr-progress" aria-live="polite"></strong></div>
+        <p>3サービス合計で約2時間45分が目安です。</p>
+        <fieldset id="gr-checks" disabled></fieldset>
+        <div class="gr-actions" id="gr-quick"><button type="submit" form="gr-daily" class="of-btn sec" disabled>チェックと実績を保存</button><span id="gr-quick-msg" role="status"></span></div>
+      </section>
+      <section class="mkh-card">
+        <div class="gr-head"><h3 id="gr-weekday">発信テーマ</h3><button class="of-btn sec" type="button" id="gr-guide">メンバー向け案内をコピー</button></div>
+        <div id="gr-topics"></div>
+        <p id="gr-guide-msg" role="status"></p>
+        <details><summary>1週間のテーマを見る</summary><div class="gr-scroll" id="gr-calendar"></div></details>
+      </section>
+    </div>
+    <details class="mkh-card" id="gr-measure">
+      <summary>投稿用の計測リンクを作る・流入と登録を確認する</summary>
+      <p>公開ページのURLと投稿ごとに異なるIDを入力してください。個人情報は入れないでください。</p>
+      <form id="gr-link" class="gr-fields">
+        <label>サービス<select name="site"></select></label>
+        <label>投稿先<select name="source"></select></label>
+        <label class="gr-wide">誘導先URL<input type="url" name="destination" required maxlength="2048"></label>
+        <label>施策ID<input name="campaign" placeholder="ai_course" maxlength="64" required></label>
+        <label>投稿ID<input name="content" placeholder="1211_tips_01" maxlength="64" required></label>
+        <button class="of-btn" type="submit">計測リンクをコピー</button>
+      </form>
+      <p id="gr-link-msg" role="status"></p><input id="gr-url" aria-label="計測リンク" readonly hidden>
+      <div class="gr-head"><h3>直近7日間の投稿別実績</h3><button class="of-btn sec" type="button" id="gr-traffic">GA4と登録実績を照合</button></div>
+      <p id="gr-source-msg" role="status">昨日までが対象です。投稿先・施策ID・投稿IDで照合します。</p>
+      <div id="gr-sources" class="gr-scroll"></div>
+    </details>
+    <form class="mkh-card" id="gr-daily">
+      <div class="gr-head"><h3>日別実績</h3><span id="gr-auto"></span></div>
+      <p>選択日に公開した件数と新規登録を記録します。未確認は空欄、実績なしは0を入力してください。新規会員には受講・イベント参加・相談を加えません。</p>
+      <fieldset disabled>
+        <div id="gr-inputs"></div>
+        <div class="gr-fields">
+          <label>記録担当<input name="owner" maxlength="60"></label>
+          <label class="gr-wide">投稿・反応と明日の予定<textarea rows="2" name="memo" maxlength="480" placeholder="例　資格の勉強法を紹介した投稿から登録あり。明日は学習計画の例を追加する。"></textarea></label>
+        </div>
+        <div class="gr-actions"><button class="of-btn" type="submit">チェックと実績を共有保存</button><button class="of-btn sec" type="button" id="gr-copy">日報をコピー</button>
+          <span role="status" id="gr-daily-msg"></span></div>
+      </fieldset>
+    </form>
+    <section class="mkh-card">
+      <h3>新規会員の推移</h3>
+      <p>選択日までの7日間。日付を押すとその日の記録を開けます。合計は全サービスの数値が揃った日だけ表示します。</p>
+      <div class="gr-scroll" id="gr-trend"></div>
+    </section>
+    <form class="mkh-card" id="gr-weekly">
+      <div class="gr-head"><h3>月曜の振り返り・30分</h3><span id="gr-week"></span></div>
+      <div class="gr-scroll" id="gr-compare"></div>
+      <p>よく読まれた記事、登録につながったSNS、訪問後に登録されなかった理由、登録後の利用を確認し、今週試す改善を1つ決めます。</p>
+      <fieldset disabled>
+        <div class="gr-fields">
+          <label>今週の担当<input name="owner" maxlength="60"></label>
+          <label>期限<input type="date" name="due" min="2000-01-01" max="2099-12-31"></label>
+          <label>今週の目標<input name="goal" maxlength="120"></label>
+          <label>先週の気づき<textarea name="findings" rows="2" maxlength="480"></textarea></label>
+          <label class="gr-wide">今週試すこと<textarea name="plan" rows="2" maxlength="480"></textarea></label>
+        </div>
+        <div class="gr-actions"><button class="of-btn" type="submit">振り返りを共有保存</button>
+          <button class="of-btn sec" type="button" id="gr-copy-week">週報をコピー</button><span role="status" id="gr-weekly-msg"></span></div>
+      </fieldset>
+    </form>
+    <dialog id="gr-text"><h3>文章を選択してコピーしてください</h3><textarea rows="14" readonly aria-label="共有文"></textarea><form method="dialog"><button class="of-btn sec">閉じる</button></form></dialog>
   </section>
 
   <section class="mkt-primary-panel" id="mkt-panel-channels" role="tabpanel" aria-labelledby="mkt-tab-channels" hidden>
@@ -395,7 +479,7 @@
 <script src="../js/marketing-story.js?v=20261204story1"></script>
 <script src="../js/marketing-handoff-composer.js?v=20261207shared1"></script>
 <script src="../js/marketing-manual-share.js?v=20261203md1"></script>
-<script src="../js/marketing-pr-list.js?v=20261211tabs"></script>
+<script src="../js/marketing-pr-list.js?v=20261211growth"></script>
 <script src="../js/action-feedback.js?v=20261114portal2"></script>
 <script>
 (function () {
@@ -501,6 +585,11 @@
       pane.hidden=pane.id!=='mkt-panel-'+step;
     }
     if(step==="lp")import("../js/marketing-lp-list.js?v=20261204files1").then(m=>m.mountList(el("mkt-panel-lp"))).catch(()=>{el("lp-list-status").textContent="一覧を読み込めません。";});
+    if (marketingReady && (step==="growth" || step==="list")) {
+      import("../js/marketing-growth.mjs?v=20261211a")
+        .then(m=>m.mountGrowth(step))
+        .catch(()=>{el("gr-status").textContent="会員獲得を読み込めません。ページを再読み込みしてください。";});
+    }
     if (step==="channels" && marketingReady) {
       import("../js/marketing-channels.mjs?v=20261211tabs")
         .then(m=>m.mountChannels(sources))

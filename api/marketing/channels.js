@@ -1,6 +1,7 @@
 import { json, readJson } from '../../lib/http.js';
 import { requireUser } from '../../lib/auth.js';
 import { gwContext, canAccessMarketing } from '../../lib/gw.js';
+import { dayKeys,reviewKey,validRecord,weekOf,weekday,isDay,today,previousStart } from '../../js/marketing-growth-model.mjs';
 import { admin } from '../../lib/supabase.js';
 import { channels, validWeek, validMetrics, shift } from '../../js/marketing-channels-model.mjs';
 
@@ -18,16 +19,30 @@ export default async function handler(req,res) {
   const invalid = () => json(res,400,{error:'invalid_input'});
   try {
     if (req.method==='GET') {
-      const week = new URL(req.url,'https://localhost').searchParams.get('week');
+      const params=new URL(req.url,'https://localhost').searchParams;
+      if(params.has('day')){
+        // The growth log has one reserved row per weekday, and one per weekly review.
+        const day=params.get('day');
+        if(!isDay(day)||day>today())return invalid();
+        const {data,error}=await admin().from(TABLE).select(fields)
+          .eq('tenant_id',tenant).in('channel',[...dayKeys,reviewKey])
+          .gte('week_start',weekOf(previousStart(day))).lte('week_start',weekOf(day));
+        return error?fail():json(res,200,{rows:data});
+      }
+      const week=params.get('week');
       if (!validWeek(week)) return invalid();
       const {data,error} = await admin().from(TABLE).select(fields)
-        .eq('tenant_id',tenant).in('week_start',[week,shift(week,-7)]);
+        .eq('tenant_id',tenant).in('channel',channels.map(c=>c[0])).in('week_start',[week,shift(week,-7)]);
       return error ? fail() : json(res,200,{rows:data});
     }
     if (req.method!=='POST') return json(res,405,{error:'method_not_allowed'});
-    const {week,channel,metrics,version} = await readJson(req) || {};
-    if (!validWeek(week) || !channels.some(c=>c[0]===channel) ||
-        !Number.isSafeInteger(version) || version<0 || !validMetrics(metrics)) return invalid();
+    const {week,channel,metrics,version,day} = await readJson(req) || {};
+    if (!validWeek(week) || !Number.isSafeInteger(version) || version<0 || version>=2147483647) return invalid();
+    if(dayKeys.includes(channel)||channel===reviewKey){
+      if(!isDay(day)||day>today()||weekOf(day)!==week||
+          (channel!==reviewKey&&channel!==dayKeys[weekday(day)])||
+          !validRecord(metrics,channel===reviewKey))return invalid();
+    }else if(!channels.some(c=>c[0]===channel)||!validMetrics(metrics))return invalid();
     const patch = {metrics,version:version+1,updated_by:user.id,updated_at:new Date().toISOString()};
     const table = admin().from(TABLE);
     const query = version===0

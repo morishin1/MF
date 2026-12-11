@@ -32,7 +32,8 @@ for(const [request,expected,start,length] of [[1,1,0,20],[2,2,20,20],[3,3,40,5],
 check(M.paginate([],2).page===1&&M.paginate([],2).rows.length===0,'empty page clamps');
 check(M.items(prod,'site').map(x=>x.key).join()===rows.map(x=>x.key).join(),'source order and input preserved');
 check(M.sites.map(x=>x[0]).join(',')===',site,mugen,space,ec','only verified biz sites');
-check(M.steps.join(',')==='dashboard,pr,lp,distribution,list,analytics,channels','supported marketing routes');
+check(M.steps.join(',')==='dashboard,pr,lp,distribution,list,growth,analytics,channels','supported marketing routes');
+check(state('step=growth').step==='growth'&&page.includes('aria-controls="mkt-panel-growth"'),'growth deep link and tab');
 check(state('step=channels').step==='channels'&&page.includes('aria-controls="mkt-panel-channels"'),'channels deep link and tab');
 check(!page.includes('href="/marketing/channels.html"')&&read('marketing/channels.html').includes('url=/marketing/?step=channels'),'old channels URL goes straight to the tab');
 check(!/\bfetch\(|API\.|localStorage|sessionStorage|service_role/.test(code),'helper never reads or writes services');
