@@ -69,7 +69,7 @@ try {
     const week=await page.locator('#ch-week').inputValue();
     await page.locator('#ch-prev').click();
     await rows.first().waitFor();
-    await page.locator('#mkt-tab-analytics').click();
+    await page.locator('#mkt-tab-list').click();
     await page.goBack();
     await rows.first().waitFor();
     assert.equal(await page.locator('#ch-week').inputValue(),shift(week,-7));

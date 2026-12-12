@@ -21,7 +21,7 @@ window.rows=[];window.API={isLoggedIn:()=>true,api:async(path,opt={})=>{
  await ctx.route("**/js/marketing-layout.js*",r=>r.fulfill({contentType:"application/javascript",body:"window.MarketingLayout={init:async()=>{document.body.classList.add('marketing-app','of-app');return {};},esc:s=>String(s??''),fmt:s=>s||'',fmtDay:s=>s||'',pill:s=>String(s)};"}));
  await ctx.route("https://fixture.supabase.co/**",r=>r.fulfill({status:200,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"PUT,OPTIONS","access-control-allow-headers":"content-type,x-upsert"},body:""}));
  await ctx.route(/^https:\/\/fonts\./,r=>r.fulfill({contentType:"text/css",body:""}));
- const page=await ctx.newPage();await page.goto(BASE+"/marketing/");
+ const page=await ctx.newPage();await page.goto(BASE+"/marketing/?view=files");
  await page.locator("#marketing-upload-top").click();
  const modal=page.locator(".mf-file-dialog");
  await modal.getByLabel("Word・PDF・HTMLファイル").setInputFiles({name:"原稿.docx",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",buffer:Buffer.from("PK test")});

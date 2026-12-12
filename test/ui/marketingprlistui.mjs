@@ -11,7 +11,7 @@ try{
   await context.route('**/js/marketing-layout.js*',r=>r.fulfill({contentType:'application/javascript',body:`window.MarketingLayout={init:async()=>{document.body.classList.add('marketing-app','of-app');return {};},esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt:s=>s||'',fmtDay:s=>s||'',pill:s=>'<span>'+String(s)+'</span>'};`}));
   await context.route(/^https:\/\/fonts\./,r=>r.fulfill({contentType:'text/css',body:''}));
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto(BASE+'/marketing/?step=dashboard&biz=mugen');
+  await page.goto(BASE+'/marketing/?step=dashboard&biz=mugen&view=files');
   await page.locator('#prodSiteTabs [role=tab]').first().waitFor({state:'attached'});
   const nav=page.locator('#marketing-primary-tabs');
   check((await nav.locator('button:visible').allTextContents()).map(s=>s.replace(/dashboard|edit_note|web|campaign|list_alt|monitoring/g,'').trim()).join('|')==='ダッシュボード|効果分析|会員・問い合わせ','primary order '+width);

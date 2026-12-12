@@ -9,7 +9,7 @@ try{
  await ctx.route("https://fixture.supabase.co/**",async r=>{calls.push(r.request().method());await r.fulfill({status:200,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"PUT,OPTIONS","access-control-allow-headers":"content-type,x-upsert"},body:""});});
  await ctx.route(/^https:\/\/fonts\./,r=>r.fulfill({contentType:"text/css",body:""}));
  const page=await ctx.newPage();
- await page.goto(BASE+"/marketing/");
+ await page.goto(BASE+"/marketing/?view=files");
  await page.locator("#marketing-upload-top").waitFor();
  await page.locator("#savedPrList").getByText("社内の別担当PR",{exact:true}).waitFor();
  const teamRow=page.locator("#savedPrList tr").filter({hasText:"社内の別担当PR"});
