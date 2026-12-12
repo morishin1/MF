@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="../css/marketing-status-ui.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-p0-firstscreen.css?v=20261114portal2">
   <link rel="stylesheet" href="../css/marketing-channels.css?v=20261211tabs">
-  <link rel="stylesheet" href="../css/marketing-campaigns.css?v=20261212">
+  <link rel="stylesheet" href="../css/marketing-campaigns.css?v=20261212-trend">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -222,12 +222,23 @@
           <select id="campaign-filter" aria-label="表示する施策"><option value="public">公開URLあり</option><option value="pending">URL未登録</option><option value="hidden">非表示のPR</option></select>
         </div>
       </div>
-      <p class="mk-note">PR閲覧数は連携レポートの集計値、LP訪問・会員登録・問い合わせは直近30日間の実績です。PRとLPの両方がある施策は、PR経由と確認できた分を表示します。</p>
+      <p class="mk-note">タイトルを選ぶと日別グラフを確認できます。PR閲覧数は連携レポートの集計値、LP訪問・会員登録・問い合わせは直近30日間の実績です。PRとLPの両方がある施策は、PR経由と確認できた分を表示します。</p>
       <p id="campaign-list-status" role="status">施策を読み込み中…</p>
       <div id="campaign-results"></div>
       <dialog id="campaign-detail" aria-labelledby="campaign-detail-title">
         <form id="campaign-edit">
           <h2 id="campaign-detail-title">施策の詳細</h2>
+          <section class="campaign-trend" aria-labelledby="campaign-trend-title">
+            <div class="campaign-trend-heading">
+              <h3 id="campaign-trend-title">日別の推移</h3>
+              <div class="campaign-trend-controls">
+                <select id="campaign-trend-metric" aria-label="グラフの指標"></select>
+                <select id="campaign-trend-period" aria-label="グラフの期間"><option value="7">直近7日</option><option value="30" selected>直近30日</option></select>
+              </div>
+            </div>
+            <p id="campaign-trend-status" class="mk-note" role="status"></p>
+            <div id="campaign-trend-plot"></div>
+          </section>
           <label>PR TIMESの公開URL<input name="pressUrl" type="url" maxlength="1900"></label>
           <label>LPの公開URL<input name="lpUrl" type="url" maxlength="1900"></label>
           <label class="campaign-visibility"><input name="archived" type="checkbox">一覧で非表示にする</label>
@@ -542,7 +553,7 @@
     if(!legacy && (step==="dashboard" || step==="analytics")) step="list";
     primaryStep = step;
     if(!legacy && marketingReady && step==="list"){
-      campaigns ??= import("../js/marketing-campaigns.js?v=20261212").then(m=>m.mountCampaigns());
+      campaigns ??= import("../js/marketing-campaigns.js?v=20261212-trend").then(m=>m.mountCampaigns());
       campaigns.then(view=>view.refresh()).catch(()=>{campaigns=null;el("campaign-list-status").textContent="施策一覧を読み込めませんでした。";});
     }
     if(step==="pr")el("marketing-legacy-editor").open=true;
