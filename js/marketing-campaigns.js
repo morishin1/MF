@@ -1,5 +1,7 @@
 import { pressPage, pressKey, trackingLink } from "./marketing-campaign-links.js";
 
+import { mountDailyTrend } from "./marketing-campaign-trend.js";
+
 const endpoint = "/api/marketing/campaigns";
 const metricLabels = { prViews: "PR閲覧数", visits: "LP訪問数", registrations: "会員登録数", inquiries: "問い合わせ数" };
 const size = 10;
@@ -14,6 +16,7 @@ const hint = err => err?.body?.hint || err?.hint || "保存できませんでし
 export function mountCampaigns() {
   const create = $("create"), edit = $("edit"), dialog = $("detail");
   const api = (...args) => window.API.api(...args);
+  const trend = mountDailyTrend(metricLabels, id => api(endpoint + "?trend=" + encodeURIComponent(id)));
   let items = [], page = 0, canSave = false, loadedAt = 0, listGeneration = 0, editItem;
   let createRequest, saving = false, listPending;
   const cached = new Map(), pending = new Map();
@@ -62,6 +65,7 @@ export function mountCampaigns() {
     updateTracking();
     controls();
     dialog.showModal();
+    trend.open(item);
   }
   function updateTracking() {
     const { pressUrl, lpUrl } = readValues(edit);
