@@ -9,7 +9,7 @@ try{
   await context.route("**/js/marketing-layout.js*",r=>r.fulfill({contentType:"application/javascript",body:"window.MarketingLayout={init:async()=>{document.body.classList.add('marketing-app','of-app');return {};},esc:s=>String(s??''),fmt:s=>s||'',fmtDay:s=>s||'',pill:s=>String(s)};"}));
   await context.route(/^https:\/\/fonts\./,r=>r.fulfill({contentType:"text/css",body:""}));
   const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
-  await page.goto(BASE+"/marketing/");
+  await page.goto(BASE+"/marketing/?view=files");
   const form=page.locator("#marketing-pr-md"),dialog=page.locator("#marketing-pr-md-dialog");
   await page.locator("#savedPrList").waitFor();
   assert.equal(await page.locator("#mkt-panel-list").isVisible(),true);

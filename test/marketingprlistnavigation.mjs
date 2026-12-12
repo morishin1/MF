@@ -28,7 +28,7 @@ class Element{
 for(const m of html.matchAll(/<([a-z][a-z\d]*)\b([^>]*\bid="[^"]+"[^>]*)>/gi))new Element(m[1],m[2]);
 const primaryTabs=[...nodes.values()].filter(n=>n.id?.startsWith('mkt-tab-'));
 const primaryPanels=[...nodes.values()].filter(n=>n.id?.startsWith('mkt-panel-'));
-const location={pathname:'/marketing/',search:'?step=dashboard&biz=mugen'};
+const location={pathname:'/marketing/',search:'?step=dashboard&biz=mugen&view=files'};
 const urls=[location.pathname+location.search];let cursor=0;
 const setLocation=url=>{const u=new URL(url,'https://test.invalid');location.pathname=u.pathname;location.search=u.search;};
 const history={pushState(a,b,url){urls.splice(++cursor);urls.push(url);setLocation(url);},replaceState(a,b,url){urls[cursor]=url;setLocation(url);}};

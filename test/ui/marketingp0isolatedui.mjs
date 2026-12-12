@@ -34,7 +34,7 @@ try{
   await ctx.route(/^https:\/\/fonts\./,r=>r.fulfill({status:200,contentType:"text/css",body:""}));
   const page=await ctx.newPage();const errors=[];
   page.on("pageerror",e=>errors.push(String(e)));
-  await page.goto(BASE+"/marketing/?step=dashboard");
+  await page.goto(BASE+"/marketing/?step=dashboard&view=files");
   await page.locator("#marketing-dashboard-kpis .mkh-kpi").first().waitFor();
   await page.locator("#marketing-site-status .mkh-site-mini-row").first().waitFor();
   check(await page.locator("#marketing-dashboard-kpis .mkh-kpi").count()===6,"6 KPIs "+width);

@@ -13,7 +13,10 @@ const walk=e=>[e,...e.children.flatMap(x=>typeof x==="string"?[]:walk(x))];
 const copy=x=>JSON.parse(JSON.stringify(x));
 let count=0;
 function check(label,fn){fn();count++;console.log("ok",label);}
-check("composer cache key changes for the fixed bundle",()=>assert.match(read("marketing/index.html"),/marketing-handoff-composer\.js\?v=20261203md1/));
+check("composer uses a cache key from the concurrency fix or later",()=>{
+ const version=read("marketing/index.html").match(/marketing-handoff-composer\.js\?v=(\d{8})/);
+ assert.ok(version && version[1]>="20261203");
+});
 const calls=[],pending=[];
 const ctx={console,URL,document:{createElement:t=>new Element(t)},navigator:{}};
 ctx.window=ctx;
