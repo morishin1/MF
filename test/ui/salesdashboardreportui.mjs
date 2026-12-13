@@ -100,5 +100,40 @@ for(const width of [1280,390]){
  assert.deepEqual(errors,[]);
  await page.close();
 }
+
+// Exercise the staff decision with isolated applicants. No live registration is changed.
+for (const width of [1280,390]) {
+ const page=await browser.newPage({viewport:{width,height:900}});
+ const rows=[
+   {user_id:"new",application_id:"r1",company_name:"新規株式会社",contact_name:"確認担当",email:"new@example.invalid",submitted_at:"2026-12-14T02:00:00Z",companies:[],has_match:false},
+   {user_id:"existing",application_id:"r2",company_name:"既存株式会社",email:"existing@example.invalid",submitted_at:"2026-12-13T02:00:00Z",companies:[{id:"matched",name:"既存株式会社",company_no:"203",website:"https://example.invalid"}],has_match:true}
+ ];
+ await page.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.host!=="registrations.test") return route.abort();
+   const type=url.pathname.endsWith(".js")?"application/javascript":"text/html";
+   if(url.pathname==="/sales/company-segments.html"||url.pathname==="/js/sales-company-registrations.js")
+     return route.fulfill({contentType:type,body:readFileSync(resolve(root,"."+url.pathname))});
+   if(url.pathname==="/js/api-client.js") return route.fulfill({contentType:type,body:
+     'const records='+JSON.stringify(rows)+';window.calls=[];window.API={isLoggedIn:()=>true,api:async(url,options)=>{if(options){window.calls.push(options.body);records.splice(records.findIndex(r=>r.user_id===options.body.userId),1);return {approved:true}}return {total:records.length,items:records}}};'});
+   return route.fulfill({contentType:type,body:""});
+ });
+ await page.goto("https://registrations.test/sales/company-segments.html?view=registrations#registrations");
+ await page.getByText("承認待ち 2件",{exact:true}).waitFor();
+ const existing=page.getByRole("article").filter({hasText:"既存株式会社"});
+ assert.equal(await existing.getByRole("button",{name:"承認する"}).isDisabled(),true);
+ await existing.getByRole("combobox").selectOption("matched");
+ await existing.getByRole("button",{name:"承認する"}).click();
+ await page.getByText("承認待ち 1件",{exact:true}).waitFor();
+ const fresh=page.getByRole("article").filter({hasText:"新規株式会社"});
+ await fresh.getByRole("button",{name:"承認する"}).click();
+ await page.getByText("承認待ち 0件",{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.calls),[
+   {userId:"existing",applicationId:"r2",createCompany:false,companyId:"matched"},
+   {userId:"new",applicationId:"r1",createCompany:true,companyId:null}
+ ]);
+ assert.equal(await page.locator("#registration-list article").count(),0);
+ await page.close();
+}
 console.log("PASS Sales dashboard PC/mobile graphs, company table, compact queues, period control, overflow");
 } finally {await browser.close();}
