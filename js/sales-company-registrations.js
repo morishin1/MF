@@ -91,6 +91,7 @@ export function initRegistrations(onApproved) {
         busy = false;
       }
       offset = 0;
+      void window.SalesLayout?.refreshRegistrationAlerts?.(true);
       await load(row.company_name + " を承認しました。");
       onApproved?.();
     });

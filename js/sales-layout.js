@@ -217,7 +217,7 @@
         <span class="material-symbols-outlined">arrow_back</span>GWへ戻る</a>
       <nav class="sl-nav">
         ${NAV.map((n) => `<a class="${n.key === active ? "on" : ""}" href="${n.href}">
-          <span class="material-symbols-outlined">${n.icon}</span>${esc(n.label)}${["dashboard","proposals"].includes(n.key)?'<span class="sl-offer-count" data-sales-offer-count hidden aria-label="新着オファー"></span>':""}</a>`).join("")}
+          <span class="material-symbols-outlined">${n.icon}</span>${esc(n.label)}${["dashboard","proposals"].includes(n.key)?'<span class="sl-offer-count" data-sales-offer-count hidden aria-label="新着オファー"></span>':n.key==="companies"?'<span class="sl-offer-count" data-sales-registration-count hidden aria-label="承認待ち企業"></span>':""}</a>`).join("")}
       </nav>
       <div class="sl-actions">
         <button class="sl-iconbtn sl-help" onclick="SalesLayout.showGuide()" title="使い方（1分マニュアル）">
@@ -287,6 +287,56 @@
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshOfferAlerts();});
   }
 
+  // 企業の赤丸は ENGER の承認待ち登録数。閲覧だけでは消さない。
+  let registrationAlertStarted=false;
+  let registrationAlertLoading=false;
+  let registrationAlertGeneration=0;
+  async function refreshRegistrationAlerts(force=false){
+    if(!window.API || (registrationAlertLoading && !force))return;
+    registrationAlertLoading=true;
+    const generation=++registrationAlertGeneration;
+    const badge=document.querySelector("[data-sales-registration-count]");
+    const link=document.getElementById("sales-new-companies");
+    function render(count){
+      if(badge){
+        badge.hidden=count===0;
+        badge.textContent=count>99?"99+":String(count);
+        badge.setAttribute("aria-label","承認待ち企業 "+count+"件");
+        const navLink=badge.closest("a");
+        if(navLink)navLink.href=count>0?"/sales/company-segments.html?view=registrations#registrations":"/sales/company-segments.html";
+      }
+      if(link){
+        link.querySelector("strong").textContent="承認待ち "+count+"件";
+        link.hidden=false;
+      }
+    }
+    try{
+      const data=await API.api("/api/sales/company-registrations?countOnly=1");
+      if(generation!==registrationAlertGeneration)return;
+      if(!Number.isSafeInteger(data.total)||data.total<0)throw Error("invalid_registration_count");
+      render(data.total);
+    }catch(err){
+      if(generation!==registrationAlertGeneration)return;
+      if(err?.status===403||err?.code==="forbidden"){
+        render(0);
+        if(link)link.hidden=true;
+      }else if(link){
+        link.querySelector("strong").textContent="一覧を確認";
+        link.hidden=false;
+      }
+      // 一時的な取得失敗では、前回取得できた件数を消さない。
+    }finally{
+      if(generation===registrationAlertGeneration)registrationAlertLoading=false;
+    }
+  }
+  function startRegistrationAlerts(){
+    if(registrationAlertStarted)return;
+    registrationAlertStarted=true;
+    void refreshRegistrationAlerts();
+    window.setInterval(()=>{if(!document.hidden)void refreshRegistrationAlerts();},60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshRegistrationAlerts();});
+  }
+
   // テンプレート・キャンペーンは、ここ（設定）と各画面からだけ開く
   function toggleUserMenu() {
     let menu = document.getElementById("sl-user-menu");
@@ -315,7 +365,7 @@
 
 【リード】返信・問い合わせ・メールクリックなど、これから商談に育てる企業の営業リスト。企業から届いた正式なオファーとは別です。
 
-【企業】企業基本情報→AI分析→マッチング・提案。企業の詳細画面に「企業からのオファー・成果報酬」ボタンがあります。
+【企業】赤丸は承認待ちの企業登録件数です。企業タブから新着企業を確認・承認します。企業基本情報→AI分析→マッチング・提案。企業の詳細画面に「企業からのオファー・成果報酬」ボタンがあります。
 
 【分析】商談数・提案数・面談化率・成約率と課題を把握します。
 
@@ -349,6 +399,7 @@
     if (!got) return null;
     renderHeader(opts.active, got.me);
     startOfferAlerts();
+    startRegistrationAlerts();
     // 経営者のCSVボタンは既存企業ページにのみ追加する。
     if (opts.active === "companies" && !document.getElementById("enger-company-export-script")) {
       const script = document.createElement("script");
@@ -408,6 +459,6 @@
 
   window.SalesLayout = { announceAttackResult,
     init, allows, esc, busy: window.KPLayout ? window.KPLayout.busy : null, toggleUserMenu, showGuide,
-    statusPill, fmt, fmtDay, ago, refreshOfferAlerts,
+    statusPill, fmt, fmtDay, ago, refreshOfferAlerts, refreshRegistrationAlerts,
   };
 })();
