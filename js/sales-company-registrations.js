@@ -19,7 +19,7 @@ export async function showRegistrationCount() {
     link.querySelector("strong").textContent = countText(data.total);
     link.hidden = false;
   } catch (err) {
-    if (err?.status === 403 || err?.error === "forbidden") return;
+    if (err?.status === 403 || err?.code === "forbidden") return;
     link.querySelector("strong").textContent = "一覧を確認";
     link.hidden = false;
   }
@@ -121,7 +121,7 @@ export function initRegistrations(onApproved) {
       page.textContent = (offset + 1) + "〜" + Math.min(offset + pageSize,data.total) + "件";
     } catch (err) {
       if (current !== generation) return;
-      if (err?.status === 403 || err?.error === "forbidden") { panel.hidden = true; return; }
+      if (err?.status === 403 || err?.code === "forbidden") { panel.hidden = true; return; }
       panel.hidden = false;
       list.replaceChildren();
       counter.textContent = "件数を取得できません";

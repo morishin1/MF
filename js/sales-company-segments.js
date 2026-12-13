@@ -1,4 +1,3 @@
-import { initRegistrations } from "./sales-company-registrations.js?v=20261214";
 import {createCompanyHistory} from './sales-company-history.js?v=20261105history1';
 import {createEngerOutreach} from './sales-enger-outreach.js?v=20261112outreach1';
 import {createCompanyWorkbench} from './sales-company-workbench.js?v=20261109officialmix1';
@@ -238,7 +237,6 @@ import {createCompanyAIInfoToolbar} from './sales-company-ai-toolbar.js?v=202611
     document.querySelectorAll('[data-segment]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.segment===segment)));
   }
  SalesLayout.init({active:'companies'}).then(ctx=>{if(ctx){
-    initRegistrations(() => { void load(); });
     viewerName=ctx.me?.gw?.employee?.display_name||'';
     void API.api('/api/sales/company-ai-batch').then(r=>{
       aiBatchAllowed=Boolean(r.canRun);
