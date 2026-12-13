@@ -45,3 +45,19 @@
   .campaign-table td:nth-child(n+3) { text-align:left; }
   .campaign-table td[data-label]::before { content:attr(data-label); color:var(--of-mute); margin-right:6px; font-size:11px; }
 }
+
+.campaign-trend { min-width:0; padding:14px; border:1px solid var(--of-line); border-radius:8px; }
+.campaign-trend-heading, .campaign-trend-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.campaign-trend-heading { justify-content:space-between; gap:8px; }
+.campaign-trend-heading h3 { margin:0; font-size:15px; }
+#campaign-workspace .campaign-trend-controls select { width:auto; padding:5px 6px; font-size:13px; }
+#campaign-trend-status { margin:8px 0 0; }
+#campaign-trend-plot svg { width:100%; display:block; margin:8px 0; }
+#campaign-trend-plot svg text { fill:var(--of-sub); font:11px sans-serif; }
+#campaign-trend-plot .trend-grid { stroke:var(--of-line); }
+#campaign-trend-plot path { stroke:var(--of-blue); stroke-width:2; }
+#campaign-trend-plot circle { fill:var(--of-blue); }
+#campaign-trend-plot summary { cursor:pointer; font-size:13px; color:var(--of-blue); }
+#campaign-trend-plot table { width:100%; font-size:13px; font-variant-numeric:tabular-nums; border-collapse:collapse; }
+#campaign-trend-plot :is(td,th) { padding:5px 0; border-bottom:1px solid var(--of-line); text-align:right; }
+#campaign-trend-plot :is(td,th):first-child { text-align:left; }

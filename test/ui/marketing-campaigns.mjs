@@ -10,6 +10,12 @@ window.API = {
   api:async (url,options={}) => {
     if (!url.startsWith('/api/marketing/campaigns')) return {items:[],sources:[]};
     const store = JSON.parse(sessionStorage.getItem('campaign-fixture') || '[]');
+    if (url.includes('?trend=')) {
+      const row=store.find(r=>r.id===url.split('=')[1]);
+      return {id:row.id,version:row.version,sources:{press:'unconfigured',lp:row.lpUrl?'ok':'no_url'},
+        days:Array.from({length:30},(_,i)=>({date:'2026-11-'+String(i+1).padStart(2,'0'),
+          prViews:null,visits:i===29?0:i===27?6:null,registrations:null,inquiries:i===1?1:null}))};
+    }
     if (url.includes('?metrics=')) return {metrics:store.map(r=>({id:r.id,version:r.version,prViews:r.pressUrl?0:null,
       visits:r.lpUrl?17:null,registrations:null,inquiries:r.lpUrl?2:null}))};
     if (options.method==='POST') {
@@ -51,6 +57,7 @@ try {
     assert.equal(await row.locator('[data-metric=visits]').innerText(), "未計測");
     await row.getByRole("button", {name:"地域AI研修の発表"}).click();
     const detail = page.getByRole("dialog");
+    await detail.getByText("PR TIMESの日別レポートが未連携です。").waitFor();
     await detail.getByLabel("LPの公開URL").fill(lp);
     assert.match(await detail.getByLabel("PR本文用の計測リンク").inputValue(), /utm_campaign=prtimes-000000012.000000321/);
     await detail.getByRole("button", {name:"保存",exact:true}).click();
@@ -62,6 +69,20 @@ try {
     await row.first().waitFor();
     assert.equal(await page.locator("#mkt-tab-list").getAttribute("aria-selected"), "true");
     await row.getByRole("button").click();
+    await detail.getByRole("img", {name:/LP訪問数の日別推移/}).waitFor();
+    await detail.getByLabel("グラフの期間").selectOption("7");
+    await detail.getByText("日別の数値を見る").click();
+    const chartTable = detail.getByRole("table");
+    assert.equal(await chartTable.locator("tbody tr").count(), 7);
+    assert.equal(await chartTable.locator("tbody tr").first().innerText(), "2026-11-30\t0");
+    assert.equal(await chartTable.locator("tbody tr").nth(1).innerText(), "2026-11-29\t未計測");
+    assert.equal(await detail.locator("svg circle").count(), 2);
+    assert.equal((await detail.locator("svg path").getAttribute("d")).includes("L"), false);
+    await detail.getByLabel("グラフの指標").selectOption("inquiries");
+    await detail.getByText(/この期間に問い合わせの記録がありません/).waitFor();
+    await detail.getByLabel("グラフの期間").selectOption("30");
+    await detail.getByRole("img",{name:/問い合わせ数の日別推移/}).waitFor();
+    assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await detail.getByLabel("一覧で非表示にする").check();
     await detail.getByRole("button", {name:"保存",exact:true}).click();
     await detail.waitFor({state:"hidden"});

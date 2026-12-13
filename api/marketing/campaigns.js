@@ -5,8 +5,8 @@ import { admin } from "../../lib/supabase.js";
 import { LP_TABLE, UUID, publicConfig, publicUrl } from "../../lib/marketing-lp.js";
 import { sites } from "../../js/marketing-lp-sites.js";
 import { pressKey, pressPage } from "../../js/marketing-campaign-links.js";
-import { pageTitle, publicPage, readPressViews } from "../../lib/marketing-campaigns.js";
-import { fetchCampaignOutcomes } from "../../lib/ga4.js";
+import { pageTitle, publicPage, readPressDaily, readPressViews } from "../../lib/marketing-campaigns.js";
+import { fetchCampaignDaily, fetchCampaignOutcomes } from "../../lib/ga4.js";
 
 const TABLE = "gw_marketing_pr_drafts";
 const SUMMARY = "id,version,updated_at,press:payload->press_record,meta:payload->list_meta,draft_title:payload->draft->>title";
@@ -40,20 +40,53 @@ async function withLinkedLPs(sb, tenant, rows) {
   return { items: rows.map(row => summary(row, linked.get(row.id))), partial };
 }
 
-async function metrics(sb, tenant, items) {
+async function lpProperties(sb, tenant, items) {
   const hosts = [...new Set(items.filter(row => row.lpUrl).map(row => new URL(row.lpUrl).hostname))];
-  const [projects, pressViews] = await Promise.all([
-    hosts.length ? sb.from("gw_web_projects").select("domain,ga4_property_id").eq("tenant_id", tenant)
-      .eq("enabled", true).in("domain", hosts).not("ga4_property_id", "is", null) : { data: [] },
-    items.some(row => row.pressUrl) ? readPressViews(tenant) : new Map(),
-  ]);
   const properties = new Map();
+  if (!hosts.length) return properties;
+  const projects = await sb.from("gw_web_projects").select("domain,ga4_property_id").eq("tenant_id", tenant)
+    .eq("enabled", true).in("domain", hosts).not("ga4_property_id", "is", null);
+  if (projects.error) return null;
   for (const project of projects.data || []) {
     properties.set(project.domain, properties.has(project.domain) ? null : project.ga4_property_id);
   }
+  return properties;
+}
+
+async function dailyTrend(sb, tenant, item) {
+  const end = new Date(Date.now() + 9 * 3600_000);
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    date: new Date(end.getTime() - (29 - i) * 86400_000).toISOString().slice(0, 10),
+    prViews: null, visits: null, registrations: null, inquiries: null,
+  }));
+  const range = { startDate: days[0].date, endDate: days.at(-1).date };
+  const page = item.lpUrl && new URL(item.lpUrl);
+  async function lpReport() {
+    if (!page) return { state: "no_url" };
+    const properties = await lpProperties(sb, tenant, [item]);
+    if (!properties) return { state: "unavailable" };
+    return fetchCampaignDaily(properties.get(page.hostname), page, item.pressUrl, range);
+  }
+  const [lp, press] = await Promise.all([lpReport(), item.pressUrl
+    ? readPressDaily(tenant, item.pressUrl, range) : { state: "no_url" }]);
+  const byDate = new Map(days.map(day => [day.date, day]));
+  for (const source of [lp, press]) {
+    for (const { date, metric, value } of source.values || []) {
+      const day = byDate.get(date);
+      if (day) day[metric] = value;
+    }
+  }
+  return { days, sources: { lp: lp.state, press: press.state } };
+}
+
+async function metrics(sb, tenant, items) {
+  const [properties, pressViews] = await Promise.all([
+    lpProperties(sb, tenant, items),
+    items.some(row => row.pressUrl) ? readPressViews(tenant) : new Map(),
+  ]);
   return Promise.all(items.map(async row => {
     const page = row.lpUrl && new URL(row.lpUrl);
-    const property = page && properties.get(page.hostname);
+    const property = page && properties?.get(page.hostname);
     const counts = property ? await fetchCampaignOutcomes(property, page, row.pressUrl) : {};
     return { id: row.id, version: row.version, prViews: row.pressUrl ? pressViews.get(pressKey(row.pressUrl)) ?? null : null,
       visits: counts.visits ?? null, registrations: counts.registrations ?? null, inquiries: counts.inquiries ?? null };
@@ -75,6 +108,17 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     const q = new URL(req.url, "https://localhost").searchParams;
     const query = scoped(sb.from(TABLE).select(SUMMARY));
+    if (q.has("trend")) {
+      const id = q.get("trend");
+      if (!UUID.test(id)) return json(res, 400, { error: "invalid_id" });
+      const { data, error } = await query.eq("id", id);
+      if (error) return fail();
+      if (!data.length) return json(res, 404, { error: "not_found" });
+      const { items, partial } = await withLinkedLPs(sb, tenant, data);
+      const trend = await dailyTrend(sb, tenant, items[0]);
+      if (partial && !items[0].lpUrl) trend.sources.lp = "unavailable";
+      return json(res, 200, { id, version: items[0].version, ...trend });
+    }
     if (q.has("metrics")) {
       const ids = [...new Set(q.get("metrics").split(","))];
       if (ids.length > 10 || ids.some(id => !UUID.test(id))) return json(res, 400, { error: "invalid_ids" });
