@@ -19,7 +19,9 @@
 <body class="sales-page">
 
 <div class="wrap">
+  <style>#sales-new-companies{display:inline-flex;align-items:center;gap:9px;color:#145186;font-weight:700;text-decoration:none;padding:8px 12px;background:#eef7ff;border:1px solid #accce6;border-radius:8px}#sales-new-companies[hidden]{display:none}#sales-new-companies strong{font-size:.9em}</style>
   <header class="db-page-heading"><div><h1 class="sl-title">ダッシュボード</h1><p class="sl-sub">次の対応と営業成果を確認し、商談・提案を進めます。</p></div>
+   <a href="/sales/company-segments.html?view=registrations#registrations" id="sales-new-companies" hidden>新着企業 <strong>承認待ち</strong></a>
     <div class="db-page-actions"><a class="db-meeting-primary" href="https://enger.jp/business/agent"><span class="material-symbols-outlined" aria-hidden="true">groups</span>商談を始める</a><a href="/sales/company-submissions.html" class="db-meeting-review-link">企業からの案件・人材を確認</a></div></header>
   <section id="db-offer-alert" class="sl-offer-notice" aria-live="polite" hidden>
    <h2 data-offer-alert-title>未対応の企業オファー</h2>
@@ -274,6 +276,7 @@
   });
   SalesLayout.init({ active: "dashboard" }).then((ctx) => {
     if (ctx) {
+      void import("../js/sales-company-registrations.js?v=20261214").then(m => m.showRegistrationCount());
       SalesDashboardTabs.ready(); SalesDecisionBoard.ready(); SalesEngerFocus.ready();
       if(new URLSearchParams(location.search).get("companyAdd")==="1")
         window.SalesMeetingLauncher?.openCompanyAdd();
