@@ -16,7 +16,7 @@ for(const width of [1280,390]){
  const report={engerRevenue:{monthly_forecast:600000,monthly_confirmed:800000,referral_forecast:150000,referral_confirmed:1200000,excluded_count:1},period:{from:"2026-10-30",to:"2026-10-30"},previousPeriod:{from:"2026-10-29",to:"2026-10-29"},metrics:metric,previousMetrics:metric,insights:{issues:[],improvements:[],actions:[]}};
  const queue={total:6,rows:Array.from({length:6},(_,i)=>({id:"c"+i,name:"架空企業"+i,next:"確認",statusLabel:"未対応"}))};
  const decision={metrics:{openCases:5,proposalToVerify:2,contactToInspect:2,interviewToInspect:1},partial:false,note:"Salesに同期済み",updatedAt:"2026-11-03T02:00:00Z",priority:[{title:"架空の確認案件",companyName:"架空企業",statusLabel:"提案前の条件確認",sourceProposalId:null,hasRegisteredOwner:true}]};
- const apiFixture=`window.__analyticsQueries=[];window.API={api:async(url)=>{if(url.startsWith("/api/sales/decision-brief"))return (${JSON.stringify(decision)});if(url==="/api/sales/enger-focus")return ({source:"enger",complete:true,jobs:{count:1,rows:[{id:"11111111-1111-4111-8111-111111111111",no:123,title:"検証用の注力案件",role:"AI",skills:["Python"],decisionDue:null}]},talents:{count:1,rows:[{id:"22222222-2222-4222-8222-222222222222",no:456,initials:"AB",role:"エンジニア",skills:["React"],decisionDue:null}]}});window.__analyticsQueries.push(url);return (${JSON.stringify(report)});},salesDashboard:async()=>({sections:${JSON.stringify({click:queue,replied:queue,follow:queue,attack:queue})}}),listSalesApproaches:async()=>({approaches:[]}),warm(){},swr:async(k,f,cb)=>cb(await f()),morph:(el,html)=>el.innerHTML=html};`;
+ const apiFixture=`window.__analyticsQueries=[];window.API={api:async(url)=>{if(url==="/api/sales/company-registrations?countOnly=1")return {total:3};if(url.startsWith("/api/sales/decision-brief"))return (${JSON.stringify(decision)});if(url==="/api/sales/enger-focus")return ({source:"enger",complete:true,jobs:{count:1,rows:[{id:"11111111-1111-4111-8111-111111111111",no:123,title:"検証用の注力案件",role:"AI",skills:["Python"],decisionDue:null}]},talents:{count:1,rows:[{id:"22222222-2222-4222-8222-222222222222",no:456,initials:"AB",role:"エンジニア",skills:["React"],decisionDue:null}]}});window.__analyticsQueries.push(url);return (${JSON.stringify(report)});},salesDashboard:async()=>({sections:${JSON.stringify({click:queue,replied:queue,follow:queue,attack:queue})}}),listSalesApproaches:async()=>({approaches:[]}),warm(){},swr:async(k,f,cb)=>cb(await f()),morph:(el,html)=>el.innerHTML=html};`;
  new Script(apiFixture); // Fail immediately if the generated mock is not valid JavaScript.
  await page.route("**/*",async route=>{
   const u=new URL(route.request().url()),path=u.pathname;
@@ -25,7 +25,7 @@ for(const width of [1280,390]){
   if(path==="/js/api-client.js")return route.fulfill({contentType:"application/javascript",body:apiFixture});
   if(path==="/js/layout-marketing.js")return route.fulfill({contentType:"application/javascript",body:""});
   if(path==="/js/sales-layout.js")return route.fulfill({contentType:"application/javascript",body:'window.SalesLayout={esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"),fmt:v=>v||"",fmtDay:v=>v||"",ago:()=>"",allows:()=>true,init:async()=>({})};'});
-  if(!["/sales/index.html","/js/sales-dashboard-report.js","/js/sales-dashboard-tabs.js","/js/sales-decision-board.js","/js/sales-enger-focus.js","/js/sales-company-reference.js","/js/sales-visuals.js","/css/app.css","/css/sales-dashboard.css","/css/sales-design.css","/css/sales-dashboard-issue.css","/img/logo.svg"].includes(path))return route.abort();
+  if(!["/sales/index.html","/js/sales-company-registrations.js","/js/sales-dashboard-report.js","/js/sales-dashboard-tabs.js","/js/sales-decision-board.js","/js/sales-enger-focus.js","/js/sales-company-reference.js","/js/sales-visuals.js","/css/app.css","/css/sales-dashboard.css","/css/sales-design.css","/css/sales-dashboard-issue.css","/img/logo.svg"].includes(path))return route.abort();
   return route.fulfill({body:readFileSync(resolve(root,"."+path)),contentType:path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":"text/html"});
  });
  await page.goto("https://dashboard.test/sales/index.html");
@@ -42,6 +42,8 @@ for(const width of [1280,390]){
  await page.getByRole("button",{name:"今日",exact:true}).click();
  assert.match(page.url(),/period=today/);
  assert.match(await page.locator("#db-global-period-summary").innerText(),/今日/);
+ await page.getByRole("link",{name:"新着企業 承認待ち 3件"}).waitFor();
+ assert.match(await page.locator("#sales-new-companies").getAttribute("href"),/view=registrations#registrations$/);
  await page.locator('#db-overview-content .db-overview-kpi').first().waitFor();
  assert.match(await page.locator('#db-overview-content').innerText(),/提案送信/);
  const revenue = page.getByRole("region", { name: "ENGERの売上見込み・成約確定" });
@@ -96,6 +98,41 @@ for(const width of [1280,390]){
  assert.equal(await page.locator("#sec-attack").isVisible(),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  assert.deepEqual(errors,[]);
+ await page.close();
+}
+
+// Exercise the staff decision with isolated applicants. No live registration is changed.
+for (const width of [1280,390]) {
+ const page=await browser.newPage({viewport:{width,height:900}});
+ const rows=[
+   {user_id:"new",application_id:"r1",company_name:"新規株式会社",contact_name:"確認担当",email:"new@example.invalid",submitted_at:"2026-12-14T02:00:00Z",companies:[],has_match:false},
+   {user_id:"existing",application_id:"r2",company_name:"既存株式会社",email:"existing@example.invalid",submitted_at:"2026-12-13T02:00:00Z",companies:[{id:"matched",name:"既存株式会社",company_no:"203",website:"https://example.invalid"}],has_match:true}
+ ];
+ await page.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.host!=="registrations.test") return route.abort();
+   const type=url.pathname.endsWith(".js")?"application/javascript":"text/html";
+   if(url.pathname==="/sales/company-segments.html"||url.pathname==="/js/sales-company-registrations.js")
+     return route.fulfill({contentType:type,body:readFileSync(resolve(root,"."+url.pathname))});
+   if(url.pathname==="/js/api-client.js") return route.fulfill({contentType:type,body:
+     'const records='+JSON.stringify(rows)+';window.calls=[];window.API={isLoggedIn:()=>true,api:async(url,options)=>{if(options){window.calls.push(options.body);records.splice(records.findIndex(r=>r.user_id===options.body.userId),1);return {approved:true}}return {total:records.length,items:records}}};'});
+   return route.fulfill({contentType:type,body:""});
+ });
+ await page.goto("https://registrations.test/sales/company-segments.html?view=registrations#registrations");
+ await page.getByText("承認待ち 2件",{exact:true}).waitFor();
+ const existing=page.getByRole("article").filter({hasText:"既存株式会社"});
+ assert.equal(await existing.getByRole("button",{name:"承認する"}).isDisabled(),true);
+ await existing.getByRole("combobox").selectOption("matched");
+ await existing.getByRole("button",{name:"承認する"}).click();
+ await page.getByText("承認待ち 1件",{exact:true}).waitFor();
+ const fresh=page.getByRole("article").filter({hasText:"新規株式会社"});
+ await fresh.getByRole("button",{name:"承認する"}).click();
+ await page.getByText("承認待ち 0件",{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.calls),[
+   {userId:"existing",applicationId:"r2",createCompany:false,companyId:"matched"},
+   {userId:"new",applicationId:"r1",createCompany:true,companyId:null}
+ ]);
+ assert.equal(await page.locator("#registration-list article").count(),0);
  await page.close();
 }
 console.log("PASS Sales dashboard PC/mobile graphs, company table, compact queues, period control, overflow");

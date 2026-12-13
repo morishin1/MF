@@ -15,6 +15,16 @@
   .lc-add-primary:hover{background:#125f9d}
   .lc-add-primary .material-symbols-outlined{font-size:18px}
   @media(max-width:640px){.lc-add-actions{justify-content:flex-start}}
+ 
+  #registrations{margin:12px 0 18px;padding:14px 18px;border:1px solid #a9cce7;background:#f5faff;border-radius:12px}
+  #registrations summary{cursor:pointer;font-weight:700;color:#17456b}
+  #registration-count{display:inline-block;margin-left:8px;border-radius:20px;background:#d9eafd;color:#123e70;padding:2px 9px;font-size:13px}
+  .registration-card{padding:14px;margin:10px 0;background:white;border:1px solid #d6e1ea;border-radius:8px;overflow-wrap:anywhere}
+  .registration-card h3{margin:0 0 3px}.registration-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+  .registration-card dd{margin:0}.registration-card dt,.registration-card small{color:#465e73}
+  .registration-action,#registration-pages{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #registrations [hidden]{display:none}#registrations button,#registrations select{padding:7px 12px;border:1px solid #93acc0;border-radius:6px;background:white}
+  #registrations select{max-width:100%}#registrations .registration-approve{background:#145f9c;border-color:#145f9c;color:white;font-weight:bold}#registrations button:disabled{opacity:.55}
  </style><style>
  .lc-ai-classification{display:inline-block;margin:4px 5px 0 0;padding:3px 7px;border-radius:6px;background:#f0f5f9;color:#38596f;font-size:10px}
  .lc-ai-classification[data-review="true"]{background:#fff3df;color:#81501c}
@@ -45,6 +55,13 @@
     <a href="/sales/company-tools.html" class="lc-back">CSV・一括取込</a>
   </div></div>
  <div class="lc-preview"><strong>営業ワークスペース</strong><span>メールはこの画面で作成・送信し、結果を履歴に保存します。電話・フォームの対応結果と次回予定も保存できます。雛形はメンバー共通です。</span></div>
+ <details id="registrations" hidden>
+   <summary>新着企業 <span id="registration-count" aria-live="polite"></span></summary>
+   <p>エンジャーの登録申請です。担当者とメールを確認し、登録先を選んで承認してください。</p>
+   <button type="button" id="registration-refresh">一覧を更新</button>
+   <p id="registration-status" role="status"></p><div id="registration-list"></div>
+   <div id="registration-pages" hidden><button type="button" id="registration-prev">前へ</button><span id="registration-page"></span><button type="button" id="registration-next">次へ</button></div>
+ </details>
  <section class="lc-card-groups" aria-label="営業先の分類">
   <div class="lc-card-group">
    <h2>接点から探す</h2>
@@ -140,4 +157,8 @@
 <script src="../js/layout-marketing.js"></script>
 <script src="../js/sales-layout.js?v=20261118attack1"></script>
 <script type="module" src="../js/sales-company-segments.js?v=20261114portal2"></script>
+<script type="module">
+ import { initRegistrations } from "../js/sales-company-registrations.js?v=20261214";
+ if (window.API?.isLoggedIn()) initRegistrations(() => document.getElementById("lc-refresh").click());
+</script>
 </body></html>
