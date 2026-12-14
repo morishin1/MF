@@ -101,38 +101,67 @@ for(const width of [1280,390]){
  await page.close();
 }
 
-// Exercise the staff decision with isolated applicants. No live registration is changed.
+// Exercise individual and bulk approvals with isolated applicants. No live registration is changed.
 for (const width of [1280,390]) {
  const page=await browser.newPage({viewport:{width,height:900}});
  const rows=[
    {user_id:"new",application_id:"r1",company_name:"新規株式会社",contact_name:"確認担当",email:"new@example.invalid",submitted_at:"2026-12-14T02:00:00Z",companies:[],has_match:false},
-   {user_id:"existing",application_id:"r2",company_name:"既存株式会社",email:"existing@example.invalid",submitted_at:"2026-12-13T02:00:00Z",companies:[{id:"matched",name:"既存株式会社",company_no:"203",website:"https://example.invalid"}],has_match:true}
+   {user_id:"existing",application_id:"r2",company_name:"既存株式会社",email:"existing@example.invalid",submitted_at:"2026-12-13T02:00:00Z",companies:[{id:"matched",name:"既存株式会社",company_no:"203",website:"https://example.invalid"}],has_match:true},
+   {user_id:"new2",application_id:"r3",company_name:"新規二株式会社",email:"new2@example.invalid",submitted_at:"2026-12-12T02:00:00Z",companies:[],has_match:false},
+   {user_id:"blocked",application_id:"r4",company_name:"要確認株式会社",email:"blocked@example.invalid",submitted_at:"2026-12-11T02:00:00Z",companies:[],has_match:true},
+   {user_id:"retry",application_id:"r5",company_name:"再試行株式会社",email:"retry@example.invalid",submitted_at:"2026-12-10T02:00:00Z",companies:[],has_match:false}
  ];
  await page.route("**/*",async route=>{
    const url=new URL(route.request().url());
    if(url.host!=="registrations.test") return route.abort();
-   const type=url.pathname.endsWith(".js")?"application/javascript":"text/html";
+   const type=url.pathname.endsWith(".js")?"application/javascript":url.pathname.endsWith(".css")?"text/css":"text/html";
    if(url.pathname==="/sales/company-segments.html"||url.pathname==="/js/sales-company-registrations.js")
      return route.fulfill({contentType:type,body:readFileSync(resolve(root,"."+url.pathname))});
    if(url.pathname==="/js/api-client.js") return route.fulfill({contentType:type,body:
-     'const records='+JSON.stringify(rows)+';window.calls=[];window.API={isLoggedIn:()=>true,api:async(url,options)=>{if(options){window.calls.push(options.body);records.splice(records.findIndex(r=>r.user_id===options.body.userId),1);return {approved:true}}return {total:records.length,items:records}}};'});
+     'const records='+JSON.stringify(rows)+';let failOnce=true;window.calls=[];window.API={isLoggedIn:()=>true,api:async(url,options)=>{if(options){window.calls.push(options.body);if(options.body.userId==="retry"&&failOnce){failOnce=false;throw {hint:"照合を再確認"}}records.splice(records.findIndex(r=>r.user_id===options.body.userId),1);return {approved:true}}return {total:records.length,items:records}}};'});
    return route.fulfill({contentType:type,body:""});
  });
  await page.goto("https://registrations.test/sales/company-segments.html?view=registrations#registrations");
- await page.getByText("承認待ち 2件",{exact:true}).waitFor();
- const existing=page.getByRole("article").filter({hasText:"既存株式会社"});
+ await page.getByText("承認待ち 5件",{exact:true}).waitFor();
+ const existing=page.getByRole("row").filter({hasText:"既存株式会社"});
+ const blocked=page.getByRole("row").filter({hasText:"要確認株式会社"});
+ const all=page.getByRole("checkbox",{name:"このページの承認可能な企業をすべて選択"});
+ const bulk=page.getByRole("button",{name:"選択した企業を承認"});
+ assert.equal(await bulk.isDisabled(),true);
  assert.equal(await existing.getByRole("button",{name:"承認する"}).isDisabled(),true);
+ assert.equal(await existing.getByRole("checkbox").isDisabled(),true);
+ assert.equal(await blocked.getByRole("checkbox").isDisabled(),true);
+ await all.check();
+ assert.equal(await page.locator("#registration-selected").textContent(),"3件選択中");
+ await all.uncheck();
+ await existing.getByRole("combobox").selectOption("matched");
+ await existing.getByRole("checkbox").check();
+ await existing.getByRole("combobox").selectOption("");
+ assert.equal(await existing.getByRole("checkbox").isChecked(),false);
  await existing.getByRole("combobox").selectOption("matched");
  await existing.getByRole("button",{name:"承認する"}).click();
+ await page.getByText("承認待ち 4件",{exact:true}).waitFor();
+ await all.check();
+ page.once("dialog",dialog=>dialog.dismiss());
+ await bulk.click();
+ assert.equal(await page.evaluate(()=>window.calls.length),1);
+ page.once("dialog",dialog=>dialog.accept());
+ await bulk.click();
+ await page.getByText("承認待ち 2件",{exact:true}).waitFor();
+ await page.getByText(/2件を承認しました。 1件未完了/).waitFor();
+ assert.equal(await bulk.isDisabled(),true);
+ assert.equal(await blocked.getByRole("button",{name:"承認する"}).isDisabled(),true);
+ const retry=page.getByRole("row").filter({hasText:"再試行株式会社"});
+ await retry.getByRole("button",{name:"承認する"}).click();
  await page.getByText("承認待ち 1件",{exact:true}).waitFor();
- const fresh=page.getByRole("article").filter({hasText:"新規株式会社"});
- await fresh.getByRole("button",{name:"承認する"}).click();
- await page.getByText("承認待ち 0件",{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>window.calls),[
    {userId:"existing",applicationId:"r2",createCompany:false,companyId:"matched"},
-   {userId:"new",applicationId:"r1",createCompany:true,companyId:null}
+   {userId:"new",applicationId:"r1",createCompany:true,companyId:null},
+   {userId:"new2",applicationId:"r3",createCompany:true,companyId:null},
+   {userId:"retry",applicationId:"r5",createCompany:true,companyId:null},
+   {userId:"retry",applicationId:"r5",createCompany:true,companyId:null}
  ]);
- assert.equal(await page.locator("#registration-list article").count(),0);
+ assert.equal(await page.locator("#registration-list tbody tr").count(),1);
  await page.close();
 }
 console.log("PASS Sales dashboard PC/mobile graphs, company table, compact queues, period control, overflow");

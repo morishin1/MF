@@ -19,12 +19,35 @@
   #registrations{margin:12px 0 18px;padding:14px 18px;border:1px solid #a9cce7;background:#f5faff;border-radius:12px}
   #registrations summary{cursor:pointer;font-weight:700;color:#17456b}
   #registration-count{display:inline-block;margin-left:8px;border-radius:20px;background:#d9eafd;color:#123e70;padding:2px 9px;font-size:13px}
-  .registration-card{padding:14px;margin:10px 0;background:white;border:1px solid #d6e1ea;border-radius:8px;overflow-wrap:anywhere}
-  .registration-card h3{margin:0 0 3px}.registration-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
-  .registration-card dd{margin:0}.registration-card dt,.registration-card small{color:#465e73}
-  .registration-action,#registration-pages{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  #registrations [hidden]{display:none}#registrations button,#registrations select{padding:7px 12px;border:1px solid #93acc0;border-radius:6px;background:white}
-  #registrations select{max-width:100%}#registrations .registration-approve{background:#145f9c;border-color:#145f9c;color:white;font-weight:bold}#registrations button:disabled{opacity:.55}
+  #registrations{min-width:0}
+  #registrations .registration-intro{margin:10px 0 12px;font-size:13px;color:#465e73}
+  .registration-toolbar,#registration-pages{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .registration-toolbar{margin-bottom:9px}
+  #registration-selected{font-size:13px;color:#465e73}
+  #registration-status{font-size:13px;margin:8px 0;overflow-wrap:anywhere}
+  #registration-status:empty{display:none}
+  #registration-list{max-width:100%;overflow-x:auto;background:#fff;border-radius:8px}
+  #registration-list:empty{display:none}
+  .registration-table{width:100%;min-width:880px;border-collapse:separate;border-spacing:0;border:1px solid #d6e1ea;border-radius:8px;table-layout:fixed;font-size:13px;color:#25384a}
+  .registration-table th,.registration-table td{padding:9px 10px;text-align:left;vertical-align:middle;overflow-wrap:anywhere;border-bottom:1px solid #e1e8ee}
+  .registration-table th{background:#eaf2f9;color:#34536b;font-size:12px;font-weight:700}
+  .registration-table th:first-child{width:42px}.registration-table th:nth-child(2){width:19%}.registration-table th:nth-child(3){width:11%}.registration-table th:nth-child(4){width:20%}.registration-table th:nth-child(5){width:13%}.registration-table th:nth-child(6){width:21%}.registration-table th:last-child{width:94px}
+  .registration-table th:first-child,.registration-table td:first-child{text-align:center}
+  .registration-table tbody tr:last-child td{border-bottom:0}
+  .registration-table tbody tr:hover,.registration-table tr.registration-selected-row{background:#f0f7fd}
+  .registration-table small{display:block;color:#52687a;font-size:11px;margin-top:3px}
+  .registration-company strong{color:#1b2440}
+  .registration-new{color:#355e50;font-size:12px;font-weight:700}
+  #registrations input[type=checkbox]{width:17px;height:17px;accent-color:#145f9c;cursor:pointer;vertical-align:middle}
+  #registrations input[type=checkbox]:disabled{cursor:not-allowed}
+  #registration-pages{margin-top:10px}
+  #registrations [hidden]{display:none}
+  #registrations button,#registrations select{padding:7px 11px;border:1px solid #93acc0;border-radius:6px;background:white;font:inherit;font-size:12px}
+  #registrations select{width:100%;min-width:0;max-width:100%}
+  #registrations .registration-approve,#registrations #registration-bulk{background:#145f9c;border-color:#145f9c;color:white;font-weight:bold;white-space:nowrap}
+  #registrations button:disabled{opacity:.5;cursor:not-allowed}
+  @media(max-width:640px){#registrations{padding:12px}.registration-table{min-width:880px}.registration-table td,.registration-table th{padding:8px}.registration-toolbar{gap:8px}}
+
  </style><style>
  .lc-ai-classification{display:inline-block;margin:4px 5px 0 0;padding:3px 7px;border-radius:6px;background:#f0f5f9;color:#38596f;font-size:10px}
  .lc-ai-classification[data-review="true"]{background:#fff3df;color:#81501c}
@@ -57,9 +80,9 @@
  <div class="lc-preview"><strong>営業ワークスペース</strong><span>メールはこの画面で作成・送信し、結果を履歴に保存します。電話・フォームの対応結果と次回予定も保存できます。雛形はメンバー共通です。</span></div>
  <details id="registrations" hidden>
    <summary>新着企業 <span id="registration-count" aria-live="polite"></span></summary>
-   <p>エンジャーの登録申請です。担当者とメールを確認し、登録先を選んで承認してください。</p>
-   <button type="button" id="registration-refresh">一覧を更新</button>
-   <p id="registration-status" role="status"></p><div id="registration-list"></div>
+   <p class="registration-intro">担当者・メール・登録先を確認して承認してください。チェックで複数選択できます（現在のページのみ）。</p>
+   <div class="registration-toolbar"><button type="button" id="registration-bulk" disabled>選択した企業を承認</button><span id="registration-selected" aria-live="polite">0件選択中</span><button type="button" id="registration-refresh">一覧を更新</button></div>
+   <p id="registration-status" role="status"></p><div id="registration-list" role="region" aria-label="新着企業一覧" tabindex="0"></div>
    <div id="registration-pages" hidden><button type="button" id="registration-prev">前へ</button><span id="registration-page"></span><button type="button" id="registration-next">次へ</button></div>
  </details>
  <section class="lc-card-groups" aria-label="営業先の分類">
@@ -158,7 +181,7 @@
 <script src="../js/sales-layout.js?v=20261118attack1"></script>
 <script type="module" src="../js/sales-company-segments.js?v=20261114portal2"></script>
 <script type="module">
- import { initRegistrations } from "../js/sales-company-registrations.js?v=20261214";
+ import { initRegistrations } from "../js/sales-company-registrations.js?v=20261214list1";
  if (window.API?.isLoggedIn()) initRegistrations(() => document.getElementById("lc-refresh").click());
 </script>
 </body></html>
