@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { json, readJson, methodNotAllowed } from "../../lib/http.js";
+import { requireUser } from "../../lib/auth.js";
+import { gwContext } from "../../lib/gw.js";
+import { admin, userClient } from "../../lib/supabase.js";
+import { isBillingMonth } from "../../lib/billing-progress.js";
+import { previewUsesLiveCalendar } from "../../lib/calendar-handoff-guard.js";
+import { UUID } from "../../lib/calendar-work.js";
+import { allowed, taskId, monthSheet, validDate } from "../../lib/invoice-plan.js";
+import { monthData } from "./index.js";
+
+const condition="Boardで作成・送付し、月次業務に両方の記録を残す";
+export default async function handler(req,res) {
+  res.setHeader("Cache-Control","private, no-store");
+  const u=await requireUser(req,res);
+  if(!u) return;
+  const c=await gwContext(u.id);
+  if(!allowed(c)) return json(res,403,{error:"forbidden"});
+  if(!["GET","POST"].includes(req.method)) return methodNotAllowed(res,["GET","POST"]);
+  const month=new URL(req.url,"http://localhost").searchParams.get("month");
+  if(!isBillingMonth(month)) return json(res,400,{error:"invalid_month"});
+  const fail=(hint,status=503)=>json(res,status,{error:"invoice_plan",hint});
+  const tenant=c.tenantId, me=c.employee.id, sb=admin();
+  const out=await monthData(req,c,month);
+  if(out.status!==200||out.body.notReady||out.body.accessNotReady) return fail("月次業務を読み込めません。");
+  const rows=out.body.rows;
+  const readOnly=previewUsesLiveCalendar() || process.env.VERCEL_ENV==="preview";
+  if(req.method==="POST"){
+    if(readOnly) return fail("プレビューは閲覧専用です。",403);
+    const b=await readJson(req);
+    const row=rows.find(r=>r.siteContractId===b?.contract);
+    if(!row?.progressId||row.marks.board_created||row.marks.sent) return fail("月次進捗の登録・作成状況を確認してください。",409);
+    try {
+      const source=await monthSheet(tenant,month,rows);
+      const candidate=source?.items[rows.indexOf(row)];
+      if(candidate && [candidate.created,candidate.sent].includes("済"))
+        return fail("月初シートに作成・送付の記録があります。月次業務で確認してください。",409);
+    } catch { return fail("管理シートを確認できないため登録を保留しました。"); }
+    const id=taskId(tenant,month,row.siteContractId);
+    if(b.action==="create"&&validDate(b.due)){
+      const {error}=await userClient(req).from("gw_tasks").insert({
+        id,tenant_id:tenant,created_by:u.id,assignee_id:me,category:"月次請求",
+        title:month+" 請求書発行 "+id.slice(0,8),due_on:b.due,done_condition:condition,
+        body:"invoice-plan:"+month+":"+row.siteContractId+"\n/library.html?month="+month+"#office-plan"
+      });
+      if(error) return fail(error.code==="23505"?"登録済みです。再読み込みしてください。":"タスクを登録できません。",409);
+      return json(res,200,{id});
+    }
+    if(b.action!=="request"||!UUID.test(b.recipient)||b.recipient===me||b.confirm!==true||!UUID.test(b.op))
+      return fail("引継ぎ先と同意を確認してください。",400);
+    const {data:person}=await sb.from("gw_employees").select("user_id").eq("tenant_id",tenant).eq("id",b.recipient).maybeSingle();
+    const target=person?.user_id?await gwContext(person.user_id):null;
+    if(!target||!allowed(target)||target.employee.id!==b.recipient||target.tenantId!==tenant)
+      return fail("経理・月次業務の両方を利用できる担当者を選択してください。",403);
+    const {data:t}=await sb.from("gw_tasks").select("updated_at,due_on,title").eq("tenant_id",tenant)
+      .eq("id",id).eq("assignee_id",me).in("status",["todo","doing"]).maybeSingle();
+    if(!t?.due_on||t.updated_at!==b.version) return fail("期限または担当が変わりました。更新してください。",409);
+    const {error}=await sb.rpc("gw_calendar_handoff",{p_tenant:tenant,p_user:u.id,p_action:"request",
+      p_id:randomUUID(),p_op:b.op,p_data:{task:id,expected:t.updated_at,recipient:b.recipient,kind:"handoff",
+        title:t.title,due:t.due_on,note:condition+"。確認者："+c.employee.display_name}});
+    if(error) return fail("依頼を保存できません。カレンダーの引継ぎ状況を確認してください。",409);
+    return json(res,200,{id});
+  }
+  let dates=null, sheet="管理シート未接続";
+  try {
+    dates=await monthSheet(tenant,month,rows);
+    if(dates) sheet="月初シート"+dates.suffix+" 参照中（氏名・区分による候補）";
+  } catch {
+    console.error("invoice_plan_sheet_read_failed");
+    sheet="管理シートの取得に失敗。権限・対象月・列を確認してください。";
+  }
+  const tasks=new Map(),waiting=new Set();
+  for(let i=0;i<rows.length;i+=60){
+    const ids=rows.slice(i,i+60).map(r=>taskId(tenant,month,r.siteContractId));
+    const [ts,hs]=await Promise.all([
+      sb.from("gw_tasks").select("id,assignee_id,due_on,status,updated_at,assignee:gw_employees!gw_tasks_assignee_id_fkey(display_name)").eq("tenant_id",tenant).in("id",ids),
+      sb.from("gw_task_handoffs").select("task_id").eq("tenant_id",tenant).in("task_id",ids).in("state",["pending","countered"])
+    ]);
+    if(ts.error||hs.error) return fail("タスク・引継ぎ状況を取得できません。");
+    for(const t of ts.data) tasks.set(t.id,t);
+    for(const h of hs.data) waiting.add(h.task_id);
+  }
+  return json(res,200,{sheet,sheetUrl:dates?.url,readOnly,today:out.body.today,rows:rows.map((r,i)=>{
+    const id=taskId(tenant,month,r.siteContractId),t=tasks.get(id);
+    return {contract:r.siteContractId,ref:id.slice(0,8),company:r.primeCompany||r.siteCompany||"未設定",
+      item:r.employeeName,amount:r.settle?.status==="calculated"?r.settle.amount:null,
+      status:r.marks.sent?"送付済み":r.marks.board_created?"作成済み":r.marks.work_confirmed?"稼働確認済み":"確認中",
+      due:t?.due_on,candidate:dates?.items[i],
+      owner:t?.assignee?.display_name,waiting:waiting.has(id),progress:!!r.progressId,
+      task:t?{mine:t.assignee_id===me,status:t.status,version:t.updated_at}:null};
+  })});
+}
