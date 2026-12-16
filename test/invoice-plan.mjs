@@ -45,10 +45,29 @@ assert.equal(workflow({task:{status:"doing"}}),"対応中");
 assert.equal(workflow({task:{status:"done"}}),"確認待ち");
 for(const board of ["取得失敗","回収不能","要照合","未照合"])assert.equal(workflow({board}),"確認待ち");
 for(const board of ["一部入金済","請求済","入金済"]){
-  assert.equal(classify({status:workflow({board}),due:"2026-12-12"},"2026-12-17"),5);
+  assert.equal(classify({status:workflow({board}),due:"2026-12-12"},"2026-12-17"),0);
 }
 assert.equal(workflow({sent:true,board:"未請求"}),"確認待ち");
 assert.equal(classify({due:"2026-12-17"},"2026-12-17"),1);
 assert.equal(classify({due:"2026-12-20"},"2026-12-17"),2);
 const broken=await boardStatus("t","2026-12",config,async()=>({ok:false}));
 assert.equal(broken.get("a"),"取得失敗");
+
+import { inspectInvoice } from "../lib/invoice-checks.js";
+const record={siteContractId:"c",progressId:"p",employeeId:"e",marks:{timesheet_received:true,work_confirmed:true,board_created:true,sent:true}};
+const done={status:"done",due_on:"2026-12-16",assignee_id:"emp"};
+const inspect=(r=record,t=done,wait=false,b="請求済",fail=false)=>inspectInvoice(r,t,wait,b,null,fail,"2026-12-17");
+assert.deepEqual(inspect().missing,[]);
+assert.equal(inspect().priority,0);
+assert.equal(classify({verified:true,due:done.due_on},"2026-12-17"),5);
+assert.ok(inspect({...record,marks:{...record.marks,sent:false}}).missing.includes("送付履歴を確認"));
+assert.ok(inspect({...record,usesVendor:true}).missing.includes("BP請求書を受領"));
+assert.ok(inspect(record,done,true).missing.length);
+assert.ok(inspect(record,done,false,"取得失敗").missing.length);
+assert.ok(inspect(record,done,false,"請求済",true).missing.length);
+assert.ok(inspect(record,{...done,status:"doing"}).missing.length);
+assert.notEqual(inspect().version,inspect(record,{...done,assignee_id:"other"}).version);
+assert.notEqual(inspect().version,inspect(record,done,false,"入金済").version);
+const open=inspect({...record,marks:{}},null,false,null);
+assert.ok(open.missing.includes("担当者を設定"));
+assert.ok(open.missing.includes("対応期限を設定"));
