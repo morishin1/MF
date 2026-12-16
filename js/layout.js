@@ -117,9 +117,8 @@
       match: ["schedule", "tasks", "booking"] },
     { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
     { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
-    { key: "notices",  href: "notices.html",  label: "社内情報", icon: "menu_book", ready: true,
+    { key: "library",  href: "library.html",  label: "社内文書", icon: "menu_book", ready: true,
       tabs: [
-        { key: "notices",   href: "notices.html",   label: "お知らせ" },
         { key: "library",   href: "library.html",   label: "社内文書" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
         { key: "company_phones", href: "company-phones.html", label: "社内携帯" },
@@ -1458,9 +1457,8 @@
      */
     infoTabs(active) {
       const tabs = [
-        // 社内文書を先頭に。お知らせはホームで読むものなので、ここでは控えに回す
+
         { key: "library",   href: "library.html",   label: "社内文書・様式" },
-        { key: "notices",   href: "notices.html",   label: "お知らせ" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
         { key: "company_phones", href: "company-phones.html", label: "社内携帯" },
       ];
