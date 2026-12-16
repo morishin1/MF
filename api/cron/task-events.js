@@ -55,6 +55,12 @@ export default async function handler(req, res) {
   const out = { today, deviceMissing: 0, contractExpiry: 0, siteContractExpiry: 0,
                 monthStartBp: 0, billingProgressMade: 0, made: 0, skipped: 0, notes: [] };
 
+  if (secret && process.env.VERCEL_ENV === "production" && process.env.INVOICE_PLAN_REMINDERS === "1") {
+    try {
+      const { remind } = await import("../../lib/invoice-plan.js");
+      out.invoiceReminders = await remind(sb, today);
+    } catch { out.notes.push("請求書の期限通知を確認できませんでした"); }
+  }
   const rows = [];
 
   const dm = await deviceMissingEvents(sb, today);

@@ -189,6 +189,7 @@
 
   <section class="oh-sec" aria-labelledby="todoH">
     <h2 class="of-sec-h" id="todoH">今日やること</h2>
+    <div id="invoice-review" hidden aria-live="polite" style="margin:10px 0"></div>
     <p class="of-muted">申請・Office業務・本人のタスクを表示します（人に頼んだタスク・AI提案は元画面で確認）。読むだけでは完了になりません。処理は元の画面で行います。担当は役割・本人の区別を表示します。</p>
     <div class="inline-controls" style="margin-bottom:12px;">
       <label>種別 <select id="actionType" disabled onchange="renderActions()"><option value="">すべて</option><option value="request">申請</option><option value="task">自分のタスク</option><option value="deadline">資料・期限・Office業務</option></select></label>
@@ -363,6 +364,26 @@
       fin: KPLayout.hasAccess(me, "officeFinance"),
       app: O.allows(me),
     };
+    const reviewBox=el("invoice-review");
+    reviewBox.replaceChildren();
+    reviewBox.hidden=!(can.fin && can.app && me.access?.office);
+    if(!reviewBox.hidden){
+      for(const month of [todayJst().slice(0,7),prevMonth()]){
+        const link=document.createElement("a");
+        link.className="btn btn-secondary btn-sm";
+        link.style.margin="0 8px 6px 0";
+        link.href="/library.html?month="+month+"#office-plan";
+        const label=month+" 請求確認　";
+        link.textContent=label+"集計中…";
+        reviewBox.append(link);
+        API.api("/api/office/invoice-plan?summary=1&month="+month).then(result=>{
+          if(run!==loadGeneration)return;
+          link.textContent=label+(result.total===0?"対象データなし":
+            "未確認 "+result.open+"件"+(result.overdue?"（期限超過 "+result.overdue+"件）":""));
+          if(result.overdue)link.style.color="#ad1834";
+        }).catch(()=>{if(run===loadGeneration)link.textContent=label+"取得失敗・確認する";});
+      }
+    }
     el("office-contract-entries").hidden = !(can.hr || can.app);
     el("office-review-link").hidden = !can.hr;
     if (can.hr) refreshContractAlert(run);
@@ -452,7 +473,7 @@
       add(1, "月次業務", "勤務表の提出期限超過", od.deadline ? `期限 ${O.fmtDay(od.deadline)}` : "", overdue, mq("overdue"), "勤務表を確認");
       const sheetLeft = (t.timesheet?.count || 0) - overdue;
       add(od.deadline && od.deadline === today ? 2 : 3, "月次業務", "勤務表の回収", od.deadline ? `期限 ${O.fmtDay(od.deadline)}` : "", sheetLeft, mq("timesheet"), "勤務表を回収");
-      add(3, "請求・支払", "売上請求の作成・送付", "", t.invoice?.count || 0, mq("invoice"), "請求書を作成");
+      add(3, "請求・支払", "売上請求の作成・送付", "", t.invoice?.count || 0, mq("invoice"), "月次記録を確認");
       add(3, "請求・支払", "BP請求書の受領・確認", "", t.vendor?.count || 0, mq("vendor"), "請求書を確認");
       add(3, "請求・支払", "支払の登録・確認", "", t.payment?.count || 0, mq("payment"), "支払を登録");
       const exp = expiring || [];

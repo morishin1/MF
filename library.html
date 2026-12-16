@@ -61,6 +61,12 @@
   <p class="kp-greet-sub">就業規則・賃金規定・マニュアル・申請様式をここにまとめています。</p>
 
   <div id="info-tabs"></div>
+  <div class="inline-controls" style="margin-bottom:16px">
+    <a href="notices.html">お知らせ履歴</a>
+    <a hidden id="finance-link" href="#finance">経理関係</a>
+  </div>
+  <div id="finance-view"></div>
+  <div id="general-docs">
 
   <details id="books" class="card">
     <summary>貸出可能な書籍</summary>
@@ -86,11 +92,11 @@
     </div>
     <div id="list"><div class="empty">読み込み中…</div></div>
   </div>
-</div>
+</div></div>
 
 <script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261204dash"></script>
+<script src="js/layout.js?v=20261217docs"></script>
 <script>
   const el = (id) => document.getElementById(id);
   const esc = KPLayout.esc;
@@ -104,6 +110,15 @@
   KPLayout.init({ active: "library", roles: ["member", "admin", "owner"] })
     .then((ctx) => {
       if (!ctx) return;
+      if (ctx.me?.access?.officeFinance) {
+        el("finance-link").hidden = false;
+        if (ctx.me.access.office) {
+          el("finance-link").href = "#office-plan";
+          el("finance-link").textContent = "経理関係・請求対応";
+        }
+        import("./js/invoice-plan.js?v=4").then(m => m.mount(ctx.me.access.office))
+          .catch(() => { el("finance-view").textContent = "経理画面を読み込めません。再読み込みしてください。"; });
+      }
       load();
       const panel = el("books");
       const showBooks = () => {
