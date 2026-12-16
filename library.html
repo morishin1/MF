@@ -112,7 +112,7 @@
       if (!ctx) return;
       if (ctx.me.access?.officeFinance) {
         el("finance-link").hidden = false;
-        import("./js/invoice-plan.js").then(m => m.mount())
+        import("./js/invoice-plan.js?v=2").then(m => m.mount(ctx.me.access.office))
           .catch(() => { el("finance-view").textContent = "経理画面を読み込めません。再読み込みしてください。"; });
       }
       load();
