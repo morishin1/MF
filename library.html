@@ -116,7 +116,7 @@
           el("finance-link").href = "#office-plan";
           el("finance-link").textContent = "経理関係・請求対応";
         }
-        import("./js/invoice-plan.js?v=3").then(m => m.mount(ctx.me.access.office))
+        import("./js/invoice-plan.js?v=4").then(m => m.mount(ctx.me.access.office))
           .catch(() => { el("finance-view").textContent = "経理画面を読み込めません。再読み込みしてください。"; });
       }
       load();
