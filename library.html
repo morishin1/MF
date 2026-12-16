@@ -96,7 +96,7 @@
 
 <script src="js/api-client.js?v=20261114portal2"></script>
 <script src="js/device.js?v=20261114portal2"></script>
-<script src="js/layout.js?v=20261216docs"></script>
+<script src="js/layout.js?v=20261217docs"></script>
 <script>
   const el = (id) => document.getElementById(id);
   const esc = KPLayout.esc;
@@ -110,7 +110,7 @@
   KPLayout.init({ active: "library", roles: ["member", "admin", "owner"] })
     .then((ctx) => {
       if (!ctx) return;
-      if (ctx.me.access?.officeFinance) {
+      if (ctx.me?.access?.officeFinance) {
         el("finance-link").hidden = false;
         if (ctx.me.access.office) {
           el("finance-link").href = "#office-plan";

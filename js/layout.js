@@ -117,8 +117,9 @@
       match: ["schedule", "tasks", "booking"] },
     { key: "nippo", href: "nippo.html", label: "日報", icon: "edit_note", ready: true },
     { key: "messages", href: "messages.html", label: "Q&A", icon: "quiz", ready: true },
-    { key: "library",  href: "library.html",  label: "社内文書", icon: "menu_book", ready: true,
+    { key: "notices",  href: "library.html",  label: "社内情報", icon: "menu_book", ready: true,
       tabs: [
+        { key: "notices",   href: "notices.html",   label: "お知らせ履歴", historyOnly: true },
         { key: "library",   href: "library.html",   label: "社内文書" },
         { key: "directory", href: "directory.html", label: "社員名簿" },
         { key: "company_phones", href: "company-phones.html", label: "社内携帯" },
@@ -778,7 +779,7 @@
    * 項目の行き先は、その人に見える先頭のタブ（月次業務のように、中のタブを担当で出し分ける項目）
    */
   function renderOfficeNav(active, shows = {}) {
-    const vis = (n) => !n.when || Boolean(shows[n.when]);
+    const vis = (n) => !n.historyOnly && (!n.when || Boolean(shows[n.when]));
     const first = (n) => {
       const t = (n.tabs || []).find(vis);
       return t && t.href !== n.href ? { ...n, href: t.href } : n;
@@ -830,7 +831,7 @@
   function renderSubnav(active, navs, shows = {}) {
     const owner = navs.find((n) => (n.tabs || []).some((t) => t.key === active));
     // when が付いたタブは、その権限（shows）のある人にだけ出す
-    const tabs = owner ? owner.tabs.filter((t) => !t.when || shows[t.when]) : [];
+    const tabs = owner ? owner.tabs.filter((t) => !t.historyOnly && (!t.when || shows[t.when])) : [];
     if (!owner || tabs.length < 2) return;
 
     const wrap = document.querySelector(".wrap");
