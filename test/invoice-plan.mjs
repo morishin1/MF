@@ -20,3 +20,35 @@ for(const kind of ["PP","BP"]){
   assert.deepEqual(candidates([r],parseMonthTab(kind,[...source,line])),[null]);
   assert.throws(()=>parseMonthTab(kind,[[]]));
 }
+
+
+import { boardStatus, workflow } from "../lib/board-status.js";
+import { classify } from "../js/invoice-plan.js";
+const config={BOARD_TENANT_ID:"t",BOARD_API_KEY:"test",BOARD_API_TOKEN:"test",
+  BOARD_MONTH_OFFSET:"1",BOARD_PROJECT_MAP:JSON.stringify({a:41,b:42,c:43})};
+const records=[41,42,42,43].map((project_id,i)=>({project_id,invoice_status:[2,1,3,5][i],invoice_date:"2027-01-01",total:999}));
+let calls=0;
+const read=async (url,options)=>{
+  calls++;
+  assert.equal(options.method,"GET");
+  assert.equal(new URL(url).searchParams.get("invoice_date_gteq"),"2027-01-01");
+  assert.equal(new URL(url).searchParams.get("invoice_date_lteq"),"2027-01-31");
+  return {ok:true,json:async()=>records};
+};
+assert.equal((await boardStatus("another","2026-12",config,read)).get("a"),null);
+assert.equal(calls,0);
+const info=await boardStatus("t","2026-12",config,read);
+assert.deepEqual(["a","b","c","d"].map(info.get),["請求済","要照合","一部入金済","未照合"]);
+assert.equal(workflow({}),"未対応");
+assert.equal(workflow({waiting:true}),"受諾待ち");
+assert.equal(workflow({task:{status:"doing"}}),"対応中");
+assert.equal(workflow({task:{status:"done"}}),"確認待ち");
+for(const board of ["取得失敗","回収不能","要照合","未照合"])assert.equal(workflow({board}),"確認待ち");
+for(const board of ["一部入金済","請求済","入金済"]){
+  assert.equal(classify({status:workflow({board}),due:"2026-12-12"},"2026-12-17"),5);
+}
+assert.equal(workflow({sent:true,board:"未請求"}),"確認待ち");
+assert.equal(classify({due:"2026-12-17"},"2026-12-17"),1);
+assert.equal(classify({due:"2026-12-20"},"2026-12-17"),2);
+const broken=await boardStatus("t","2026-12",config,async()=>({ok:false}));
+assert.equal(broken.get("a"),"取得失敗");
