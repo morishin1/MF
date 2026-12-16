@@ -28,7 +28,7 @@ export function classify(row, base, horizon=3) {
   return days<0 ? 0 : days===0 ? 1 : days<=horizon ? 2 : 3;
 }
 
-export function mount() {
+export function mount(live = false) {
   const root = document.getElementById('finance-view');
   const get = id => root.querySelector('#'+id);
   root.innerHTML = `
@@ -57,8 +57,9 @@ export function mount() {
     <section class="card">
       <a href="#documents">← 社内文書に戻る</a>
       <div class="strip"><a class="btn btn-secondary" href="#finance">経理業務の全体図</a>
-        <a class="btn btn-secondary" href="#schedule">請求書発行予定表</a></div>
-      <p class="muted">試作版・仮データ ｜ 管理シート未接続。発行・送付・通知は行いません。</p>
+        ${live?'<a class="btn btn-primary" href="#office-plan">請求書発行予定表</a>':''}
+        <a class="btn btn-secondary" href="#schedule">仮データで試す</a></div>
+      <section id="real" hidden></section><p id="sample-note" class="muted">操作例は仮データです。仮データからの発行・送付・通知は行いません。</p>
       <div id="flow">
         <h2>請求書発行業務チャート</h2>
         <p>登録 → 期限管理 → 発行・送付 → 入金確認</p>
@@ -66,7 +67,7 @@ export function mount() {
         ${steps.map(([title,owner,time,task],i)=>`<details>
           <summary><small>${owner}</small>${String(i+1).padStart(2,'0')}　${title}</summary>
           <p>${time} ｜ ${task}。</p>
-          <a href="#schedule">予定表で確認</a>　${i<3?'管理シート（未接続）':i===4?'<a href="index.html">GWホーム</a>':i>=6&&i<=7?'発行システム（未接続）':''}
+          <a href="${live?"#office-plan":"#schedule"}">予定表で確認</a>　${i<3?'管理シート（接続状況は予定表で確認）':i===4?'<a href="index.html">GWホーム</a>':i>=6&&i<=7?'Board（直接発行は未接続）':''}
         </details>`).join('')}
       </div>
       <div id="plan">
@@ -126,14 +127,142 @@ export function mount() {
     get('manual').onclick=()=>get('detail').close();
     get('detail').showModal();
   };
+  const openLive = live ? officePlan(get('real')) : null;
   function navigate() {
+    const real = live && location.hash==='#office-plan';
+    get('real').hidden=!real;
+    get('sample-note').hidden=real;
+    if (real) openLive();
     const plan = location.hash==='#schedule';
-    root.hidden = !plan && location.hash!=='#finance';
+    root.hidden = !real && !plan && location.hash!=='#finance';
     document.getElementById('general-docs').hidden=!root.hidden;
-    get('flow').hidden=plan;
+    get('flow').hidden=plan||real;
     get('plan').hidden=!plan;
     if (plan) render();
   }
   window.addEventListener('hashchange',navigate);
   navigate();
+}
+
+function officePlan(root) {
+  const esc=x=>KPLayout.esc(String(x??''));
+  const month=new URLSearchParams(location.search).get('month');
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+  root.innerHTML=`<h2>請求書発行予定表 ｜ GW月次業務</h2>
+    <div class="strip"><label>対象月<input type="month"></label><button class="btn btn-secondary">更新</button>
+      <a data-month>月次業務で作成・送付を記録</a><a href="/calendar.html">カレンダー・引継ぎ</a></div>
+    <p>現場契約ごとの進捗です。金額は精算計算値です。請求書の発行・送付はBoardで行ってください。</p>
+    <p role="status"></p><a data-sheet hidden target="_blank" rel="noopener noreferrer">月初シートを開く</a><div class="strip"><label>取引先・要員・担当者・管理番号<input type="search"></label>
+    <label>発行期限<input type="date"></label><label>進捗<select><option value="">すべて</option>
+    ${['確認中','稼働確認済み','作成済み','送付済み'].map(s=>'<option>'+s+'</option>').join('')}</select></label></div>
+    <div class="strip" data-counts></div><div style="overflow:auto" data-table></div>
+    <dialog><button class="btn btn-secondary" style="float:right">閉じる</button><div></div></dialog>`;
+  const q=s=>root.querySelector(s);
+  const period=q('[type=month]'), search=q('[type=search]'), due=q('[type=date]'), status=q('select');
+  const message=q('[role=status]'), box=q('dialog'), detail=q('dialog div');
+  period.value=month||today.slice(0,7);
+  if(!period.value) period.value=today.slice(0,7);
+  let data,filter=-1,seq=0;
+  const endpoint=()=>'/api/office/invoice-plan?month='+encodeURIComponent(period.value);
+  const money=r=>r.amount==null?'未確定':Number(r.amount).toLocaleString('ja-JP')+'円';
+  const bucket=r=>['作成済み','送付済み'].includes(r.status)?5:classify(r,data.today);
+  const titles=labels.slice(0,5).concat('作成・送付済み');
+  async function refresh(){
+    const n=++seq;
+    data=null;
+    q("[data-sheet]").hidden=true;
+    box.close();
+    q('[data-counts]').replaceChildren();
+    q('[data-table]').replaceChildren();
+    q('[data-month]').href='/office/monthly.html?month='+period.value+'&tag=invoice';
+    if(!period.value){message.textContent='対象月を選択してください。';return;}
+    message.textContent='月次業務を確認中…';
+    try {
+      const result=await API.api(endpoint());
+      if(n!==seq) return;
+      data=result;
+      if(result.sheetUrl){
+        q("[data-sheet]").href=result.sheetUrl;
+        q("[data-sheet]").hidden=false;
+      }
+      message.textContent=data.sheet+(data.readOnly?' ｜ 閲覧専用':'');
+      render();
+    } catch(e){if(n===seq) message.textContent=e.hint||'月次業務を取得できません。権限と接続を確認してください。';}
+  }
+  function render(){
+    if(!data)return;
+    const matches=data.rows.filter(r=>[r.company,r.item,r.owner,r.ref].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
+      &&(!due.value||due.value===r.due)&&(!status.value||status.value===r.status))
+      .sort((a,b)=>(a.due||'Z').localeCompare(b.due||'Z'));
+    const rows=matches.filter(r=>filter<0||bucket(r)===filter);
+    q('[data-counts]').innerHTML=titles.map((s,i)=>`<button class="btn metric d${i}" data-i="${i}" aria-pressed="${filter===i}">${s}<strong>${matches.filter(r=>bucket(r)===i).length}</strong></button>`).join('');
+    q('[data-table]').innerHTML=`<p>${filter<0?'すべて':titles[filter]}　${rows.length}件</p><table>
+      <thead><tr>${['上位先・現場','要員','精算額','発行期限','期限区分','Board進捗','担当者','シート提出期限（参考）'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead>
+      <tbody>${rows.map((r,i)=>`<tr><td><button class="btn btn-secondary btn-sm" data-row="${i}">${esc(r.company)}</button></td>
+      <td>${esc(r.item)}</td><td class="money">${money(r)}</td><td>${esc(r.due||'未設定')}</td>
+      <td><span class="tag d${bucket(r)}">${titles[bucket(r)]}</span></td><td>${esc(r.status)}</td>
+      <td>${esc(r.owner||'未設定')}${r.waiting?'（受諾待ち）':''}</td><td>${esc(r.candidate?.rule||'照合なし')}</td></tr>`).join('')}</tbody></table>`;
+    q('[data-table]').onclick=e=>{
+      const b=e.target.closest('button');
+      if(b) show(rows[+b.dataset.row]);
+    };
+  }
+  async function show(r){
+    const n=seq;
+    detail.innerHTML=`<h2>${esc(r.company)}</h2><p>${esc(r.item)} ｜ ${money(r)} ｜ ${esc(r.status)}</p>
+      <p>${r.candidate?esc(r.candidate.kind+' '+r.candidate.line+'行目（候補） 提出期限 '+r.candidate.rule+' ／ 作成 '+r.candidate.created+' ／ 送付 '+r.candidate.sent):'月初シートの照合候補なし'}</p>
+      <p>管理番号 ${esc(r.ref)} ｜ 担当 ${esc(r.owner||'未設定')}</p>
+      <p>完了条件　Boardで作成・送付し、月次業務に両方の記録を残す</p>
+      <p>${r.task?.status==='done'&&r.status!=='送付済み'?'タスク完了済み・送付記録を確認してください。':''}</p>
+      <div data-action></div><p role="alert"></p>`;
+    box.showModal();
+    const action=q('[data-action]'),alert=q('[role=alert]');
+    if(data.readOnly||bucket(r)===5)return;
+    if(!r.progress){alert.textContent='先に月次業務で進捗を登録してください。';return;}
+    const op=crypto.randomUUID();
+    if(r.candidate && [r.candidate.created,r.candidate.sent].includes('済')){
+      alert.textContent='月初シートに作成・送付の記録があります。二重作業を防ぐため、月次業務で確認してください。';return;
+    }
+    if(!r.task){
+      action.innerHTML=`<label>発行期限<input type="date" required value="${esc(r.due)}"></label>
+        <button class="btn btn-primary">自分のタスクに登録</button>`;
+    }else{
+      if(r.waiting||!r.task.mine||!['todo','doing'].includes(r.task.status)){
+        alert.textContent=r.waiting?'受諾待ちです。カレンダーで確認できます。':'担当者がカレンダーで管理します。';return;
+      }
+      action.innerHTML='<a href="/calendar.html?date='+encodeURIComponent(r.due||today)+'">予定を調整</a>';
+      try{
+        const people=[];
+        for(let offset=0;;offset+=100){
+          const page=await API.api('/api/tasks/handoffs?view=people&offset='+offset);
+          if(n!==seq||!action.isConnected)return;
+          people.push(...page.rows);
+          if(!page.more)break;
+        }
+        action.insertAdjacentHTML('beforeend',`<label>引継ぎ先（経理・月次業務権限が必要）<select><option value="">選択してください</option>
+          ${people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.display_name)+'</option>').join('')}</select></label>
+          <label><input type="checkbox"> 期限と作業内容を共有し、依頼者が最終確認します</label>
+          <button class="btn btn-primary">引継ぎを依頼</button>`);
+      }catch{alert.textContent='担当者を取得できません。';return;}
+    }
+    const btn=action.querySelector('button');
+    btn.onclick=async()=>{
+      const body=r.task?{action:'request',recipient:action.querySelector('select').value,confirm:action.querySelector('input').checked,op,version:r.task.version}
+        :{action:'create',due:action.querySelector('input').value};
+      if(r.task?(!body.confirm||!body.recipient):!body.due){alert.textContent='必要な項目を入力してください。';return;}
+      btn.disabled=true;
+      try{
+        await API.api(endpoint(),{method:'POST',body:{...body,contract:r.contract}});
+        if(n===seq) await refresh();
+      }catch(e){alert.textContent=e.hint||'登録できません。権限と最新の進捗を確認してください。';btn.disabled=false;}
+    };
+  }
+  q('dialog button').onclick=()=>box.close();
+  q('button').onclick=period.onchange=refresh;
+  search.oninput=due.oninput=status.onchange=render;
+  q('[data-counts]').onclick=e=>{
+    const b=e.target.closest('button');
+    if(b){filter=filter===+b.dataset.i?-1:+b.dataset.i;render();}
+  };
+  return refresh;
 }
