@@ -1,3 +1,4 @@
+import { inspectInvoice } from "../../lib/invoice-checks.js";
 import { randomUUID } from "node:crypto";
 import { json, readJson, methodNotAllowed } from "../../lib/http.js";
 import { requireUser } from "../../lib/auth.js";
@@ -27,9 +28,9 @@ export default async function handler(req,res) {
   const rows=out.body.rows;
   const board=await boardStatus(tenant,month);
   const readOnly=previewUsesLiveCalendar() || process.env.VERCEL_ENV==="preview";
-  if(req.method==="POST"){
-    if(readOnly) return fail("プレビューは閲覧専用です。",403);
-    const b=await readJson(req);
+  const b=req.method==="POST"?await readJson(req):null;
+  if(req.method==="POST" && readOnly) return fail("プレビューは閲覧専用です。",403);
+  if(req.method==="POST" && b?.action!=="verify"){
     const row=rows.find(r=>r.siteContractId===b?.contract);
     if(!row?.progressId||row.marks.board_created||row.marks.sent) return fail("月次進捗の登録・作成状況を確認してください。",409);
     const state=board.get(row.siteContractId);
@@ -66,26 +67,36 @@ export default async function handler(req,res) {
     if(error) return fail("依頼を保存できません。カレンダーの引継ぎ状況を確認してください。",409);
     return json(res,200,{id});
   }
-  let dates=null, sheet="管理シート未接続";
+  let sheetFailed=false, dates=null, sheet="管理シート未接続";
   try {
     dates=await monthSheet(tenant,month,rows);
     if(dates) sheet="月初シート"+dates.suffix+" 参照中（氏名・区分による候補）";
   } catch {
+    sheetFailed=true;
     console.error("invoice_plan_sheet_read_failed");
     sheet="管理シートの取得に失敗。権限・対象月・列を確認してください。";
   }
-  const tasks=new Map(),waiting=new Set();
+  const tasks=new Map(),waiting=new Set(),checks=new Map();
+  const action="office.invoice_verified";
+  const target=id=>"invoice:"+month+":"+id;
   for(let i=0;i<rows.length;i+=60){
     const ids=rows.slice(i,i+60).map(r=>taskId(tenant,month,r.siteContractId));
-    const [ts,hs]=await Promise.all([
+    const [logs,ts,hs]=await Promise.all([
+      sb.from("gw_activity_log").select("target,detail").eq("tenant_id",tenant).eq("action",action)
+        .in("target",rows.slice(i,i+60).map(r=>target(r.siteContractId))),
       sb.from("gw_tasks").select("id,assignee_id,due_on,status,updated_at,assignee:gw_employees!gw_tasks_assignee_id_fkey(display_name)").eq("tenant_id",tenant).in("id",ids),
       sb.from("gw_task_handoffs").select("task_id").eq("tenant_id",tenant).in("task_id",ids).in("state",["pending","countered"])
     ]);
+    if(logs.error) return fail("確認履歴を読み込めません。再読み込みしてください。");
+    for(const log of logs.data){
+      const d=log.detail;
+      if(d?.version && d.at && (!checks.has(log.target)||checks.get(log.target).at<d.at))checks.set(log.target,d);
+    }
     if(ts.error||hs.error) return fail("タスク・引継ぎ状況を取得できません。");
     for(const t of ts.data) tasks.set(t.id,t);
     for(const h of hs.data) waiting.add(h.task_id);
   }
-  return json(res,200,{boardNote:board.note,sheet,sheetUrl:dates?.url,readOnly,today:out.body.today,rows:rows.map((r,i)=>{
+  const items=rows.map((r,i)=>{
     const id=taskId(tenant,month,r.siteContractId),t=tasks.get(id);
     const item={contract:r.siteContractId,ref:id.slice(0,8),company:r.primeCompany||r.siteCompany||"未設定",
       item:r.employeeName,board:board.get(r.siteContractId),
@@ -93,6 +104,26 @@ export default async function handler(req,res) {
       due:t?.due_on,candidate:dates?.items[i],
       owner:t?.assignee?.display_name,waiting:waiting.has(id),progress:!!r.progressId,
       task:t?{mine:t.assignee_id===me,status:t.status,version:t.updated_at}:null};
-    return {...item,status:workflow(item)};
-  })});
+    const check=inspectInvoice(r,t,item.waiting,item.board,item.candidate,sheetFailed,out.body.today);
+    const last=checks.get(target(r.siteContractId));
+    const verified=!check.missing.length && last?.version===check.version;
+    return {...item,...check,verified,review:verified?{name:last.name,at:last.at}:null,
+      status:verified?"確認済み":item.waiting?"受諾待ち":(!check.missing.length||item.sent||t?.status==="done"||last)?"確認待ち":workflow(item)};
+  });
+  if(b?.action==="verify"){
+    const item=items.find(x=>x.contract===b.contract);
+    if(!item||item.version!==b.version||item.missing.length||b.checked!==true)
+      return fail("未確認の工程があるか、情報が更新されました。再読み込みしてください。",409);
+    if(!item.verified){
+      const {error}=await sb.from("gw_activity_log").insert({tenant_id:tenant,actor_id:u.id,action,target:target(item.contract),
+        detail:{version:item.version,at:new Date().toISOString(),name:c.employee.display_name}});
+      if(error)return fail("最終確認を保存できませんでした。");
+    }
+    return json(res,200,{verified:true});
+  }
+  if(req.method==="GET" && new URL(req.url,"http://localhost").searchParams.get("summary")==="1"){
+    const open=items.filter(x=>!x.verified);
+    return json(res,200,{total:items.length,open:open.length,overdue:open.filter(x=>x.priority===0).length});
+  }
+  return json(res,200,{boardNote:board.note,sheet,sheetUrl:dates?.url,readOnly,today:out.body.today,rows:items});
 }
