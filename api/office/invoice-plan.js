@@ -9,7 +9,8 @@ import { UUID } from "../../lib/calendar-work.js";
 import { allowed, taskId, monthSheet, validDate } from "../../lib/invoice-plan.js";
 import { monthData } from "./index.js";
 
-const condition="Boardで作成・送付し、月次業務に両方の記録を残す";
+import { boardStatus, workflow } from "../../lib/board-status.js";
+const condition="Boardで請求・送付状況を確認し、依頼者へ結果を報告する";
 export default async function handler(req,res) {
   res.setHeader("Cache-Control","private, no-store");
   const u=await requireUser(req,res);
@@ -24,12 +25,16 @@ export default async function handler(req,res) {
   const out=await monthData(req,c,month);
   if(out.status!==200||out.body.notReady||out.body.accessNotReady) return fail("月次業務を読み込めません。");
   const rows=out.body.rows;
+  const board=await boardStatus(tenant,month);
   const readOnly=previewUsesLiveCalendar() || process.env.VERCEL_ENV==="preview";
   if(req.method==="POST"){
     if(readOnly) return fail("プレビューは閲覧専用です。",403);
     const b=await readJson(req);
     const row=rows.find(r=>r.siteContractId===b?.contract);
     if(!row?.progressId||row.marks.board_created||row.marks.sent) return fail("月次進捗の登録・作成状況を確認してください。",409);
+    const state=board.get(row.siteContractId);
+    if(state && !["未請求","請求OK"].includes(state))
+      return fail("Boardの請求状況を確認してください。",409);
     try {
       const source=await monthSheet(tenant,month,rows);
       const candidate=source?.items[rows.indexOf(row)];
@@ -40,7 +45,7 @@ export default async function handler(req,res) {
     if(b.action==="create"&&validDate(b.due)){
       const {error}=await userClient(req).from("gw_tasks").insert({
         id,tenant_id:tenant,created_by:u.id,assignee_id:me,category:"月次請求",
-        title:month+" 請求書発行 "+id.slice(0,8),due_on:b.due,done_condition:condition,
+        title:month+" 請求対応 "+id.slice(0,8),due_on:b.due,done_condition:condition,
         body:"invoice-plan:"+month+":"+row.siteContractId+"\n/library.html?month="+month+"#office-plan"
       });
       if(error) return fail(error.code==="23505"?"登録済みです。再読み込みしてください。":"タスクを登録できません。",409);
@@ -80,13 +85,14 @@ export default async function handler(req,res) {
     for(const t of ts.data) tasks.set(t.id,t);
     for(const h of hs.data) waiting.add(h.task_id);
   }
-  return json(res,200,{sheet,sheetUrl:dates?.url,readOnly,today:out.body.today,rows:rows.map((r,i)=>{
+  return json(res,200,{boardNote:board.note,sheet,sheetUrl:dates?.url,readOnly,today:out.body.today,rows:rows.map((r,i)=>{
     const id=taskId(tenant,month,r.siteContractId),t=tasks.get(id);
-    return {contract:r.siteContractId,ref:id.slice(0,8),company:r.primeCompany||r.siteCompany||"未設定",
-      item:r.employeeName,amount:r.settle?.status==="calculated"?r.settle.amount:null,
-      status:r.marks.sent?"送付済み":r.marks.board_created?"作成済み":r.marks.work_confirmed?"稼働確認済み":"確認中",
+    const item={contract:r.siteContractId,ref:id.slice(0,8),company:r.primeCompany||r.siteCompany||"未設定",
+      item:r.employeeName,board:board.get(r.siteContractId),
+      sent:r.marks.sent,created:r.marks.board_created,
       due:t?.due_on,candidate:dates?.items[i],
       owner:t?.assignee?.display_name,waiting:waiting.has(id),progress:!!r.progressId,
       task:t?{mine:t.assignee_id===me,status:t.status,version:t.updated_at}:null};
+    return {...item,status:workflow(item)};
   })});
 }
