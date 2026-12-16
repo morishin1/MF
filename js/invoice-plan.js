@@ -1,8 +1,8 @@
 const boardLink='<a class="btn btn-primary" href="https://the-board.jp/" target="_blank" rel="noopener noreferrer">Boardを開く ↗</a>';
-const workStates=['未対応','受諾待ち','対応中','確認待ち','請求済','送付記録あり'];
-const labels=['期限超過','本日期限','期限間近','対応予定','期限未設定','請求済・送付記録あり'];
+const workStates=['未対応','受諾待ち','対応中','確認待ち','請求済','送付記録あり','確認済み'];
+const labels=['期限超過','本日期限','期限間近','対応予定','期限未設定','確認済み'];
 export function classify(row,base) {
-  if (['請求済','送付記録あり'].includes(row.status))return 5;
+  if (row.verified)return 5;
   if (!row.due)return 4;
   const days=(Date.parse(row.due)-Date.parse(base))/86400000;
   return days<0?0:days===0?1:days<=3?2:3;
@@ -64,10 +64,13 @@ function officePlan(root) {
   const esc=x=>KPLayout.esc(String(x??''));
   const month=new URLSearchParams(location.search).get('month');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
-  root.innerHTML=`<h2>請求対応</h2>
+  root.innerHTML=`<h2>請求対応・未確認一覧</h2>
     <div class="strip"><label>対象月<input type="month"></label><button class="btn btn-secondary">更新</button>
       <a data-month>月次業務を確認</a><a href="/calendar.html">カレンダー・引継ぎ</a></div>
-    <p>担当と期限はGWで管理します。請求書の作成・送付・入金確認はBoardで行ってください。</p>
+    <div class="strip"><strong data-summary aria-live="polite"></strong>
+      <button class="btn btn-secondary btn-sm" data-prev hidden></button></div>
+    <div class="strip" data-scopes></div>
+    <p class="muted">請求済みでも、送付記録と最終確認がそろうまで未確認に残ります。入金管理はBoardで行います。</p>
     <p role="status"></p><a data-sheet hidden target="_blank" rel="noopener noreferrer">月初シートを開く</a><div class="strip"><label>取引先・要員・担当者・管理番号<input type="search"></label>
     <label>対応期限<input type="date"></label><label>進捗<select><option value="">すべて</option>
     ${workStates.map(s=>'<option>'+s+'</option>').join('')}</select></label></div>
@@ -78,24 +81,51 @@ function officePlan(root) {
   const message=q('[role=status]'), box=q('dialog'), detail=q('dialog div');
   period.value=month||today.slice(0,7);
   if(!period.value) period.value=today.slice(0,7);
-  let data,filter=-1,seq=0;
+  let data,filter=-1,seq=0,scope=0;
+  const scopes=[
+    ['未確認',r=>!r.verified],['自分の未確認',r=>!r.verified&&r.task?.mine],
+    ['担当・期限未設定',r=>!r.verified&&(!r.owner||!r.due)],
+    ['受諾待ち',r=>r.waiting],['送付記録なし',r=>!r.sent],
+    ['最終確認待ち',r=>!r.verified&&!r.missing.length],['確認済み',r=>r.verified],['すべて',()=>true]
+  ];
+  function reset(){
+    filter=-1;scope=0;
+    search.value=due.value=status.value='';
+  }
+  async function previous(n){
+    const date=new Date(period.value+'-01T00:00:00Z');
+    date.setUTCMonth(date.getUTCMonth()-1);
+    const prev=date.toISOString().slice(0,7);
+    const button=q('[data-prev]');
+    button.hidden=false;
+    button.textContent=prev+' を確認中…';
+    button.onclick=()=>{period.value=prev;reset();refresh();};
+    try{
+      const result=await API.api('/api/office/invoice-plan?month='+prev);
+      if(n===seq)button.textContent=prev+' 未確認 '+result.rows.filter(r=>!r.verified).length+'件 →';
+    } catch {if(n===seq)button.textContent=prev+' 取得失敗・確認する →';}
+  }
   const endpoint=()=>'/api/office/invoice-plan?month='+encodeURIComponent(period.value);
   const bucket=r=>classify(r,data.today);
   const titles=labels;
   async function refresh(){
     const n=++seq;
     data=null;
+    q('[data-summary]').textContent='';
+    q('[data-prev]').hidden=true;
+    q('[data-scopes]').replaceChildren();
     q("[data-sheet]").hidden=true;
     box.close();
     q('[data-counts]').replaceChildren();
     q('[data-table]').replaceChildren();
-    q('[data-month]').href='/office/monthly.html?month='+period.value+'&tag=invoice';
+    q('[data-month]').href='/office/monthly.html?month='+period.value;
     if(!period.value){message.textContent='対象月を選択してください。';return;}
     message.textContent='月次業務を確認中…';
     try {
       const result=await API.api(endpoint());
       if(n!==seq) return;
       data=result;
+      previous(n);
       if(result.sheetUrl){
         q("[data-sheet]").href=result.sheetUrl;
         q("[data-sheet]").hidden=false;
@@ -106,17 +136,22 @@ function officePlan(root) {
   }
   function render(){
     if(!data)return;
-    const matches=data.rows.filter(r=>[r.company,r.item,r.owner,r.ref].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
+    const count=data.rows.filter(r=>!r.verified).length;
+    q('[data-summary]').textContent=data.rows.length?'未確認 '+count+'件 ／ 対象 '+data.rows.length+'件':'対象データなし。月次業務を確認してください。';
+    q('[data-scopes]').innerHTML=scopes.map(([label,test],i)=>`<button data-s="${i}" class="btn btn-sm ${scope===i?'btn-primary':'btn-secondary'}" aria-pressed="${scope===i}">${label} ${data.rows.filter(test).length}</button>`).join('');
+    const matches=data.rows.filter(scopes[scope][1]).filter(r=>[r.company,r.item,r.owner,r.ref].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
       &&(!due.value||due.value===r.due)&&(!status.value||status.value===r.status))
-      .sort((a,b)=>bucket(a)-bucket(b)||(a.due||'Z').localeCompare(b.due||'Z'));
+      .sort((a,b)=>Number(a.verified)-Number(b.verified)||a.priority-b.priority||(a.due||'Z').localeCompare(b.due||'Z'));
     const rows=matches.filter(r=>filter<0||bucket(r)===filter);
-    q('[data-counts]').innerHTML=titles.map((s,i)=>`<button class="btn metric d${i}" data-i="${i}" aria-pressed="${filter===i}">${s}<strong>${matches.filter(r=>bucket(r)===i).length}</strong></button>`).join('');
-    q('[data-table]').innerHTML=`<p>${filter<0?'すべて':titles[filter]}　${rows.length}件</p><table>
-      <thead><tr>${['上位先・現場','要員','対応期限','期限区分','対応状況','担当者','Board（参照）','シート提出期限（参考）'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead>
+    q('[data-counts]').innerHTML=titles.slice(0,5).map((s,i)=>`<button class="btn metric d${i}" data-i="${i}" aria-pressed="${filter===i}">${s}<strong>${matches.filter(r=>bucket(r)===i).length}</strong></button>`).join('');
+    q('[data-counts]').hidden=scope===6;
+    q('[data-table]').innerHTML=`<p>${filter<0?scopes[scope][0]:titles[filter]}　${rows.length}件</p><table>
+      <thead><tr>${['上位先・現場','要員','次の確認','担当者','対応期限','期限区分','対応状況','Board（参照）','シート提出期限（参考）'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead>
       <tbody>${rows.map((r,i)=>`<tr><td><button class="btn btn-secondary btn-sm" data-row="${i}">${esc(r.company)}</button></td>
-      <td>${esc(r.item)}</td><td>${esc(r.due||'未設定')}</td>
+      <td>${esc(r.item)}</td><td>${r.verified?'確認済み':esc(r.missing[0]||'最終確認')}${r.missing.length>1?' ほか'+(r.missing.length-1)+'件':''}</td>
+      <td>${esc(r.owner||'未設定')}</td><td>${esc(r.due||'未設定')}</td>
       <td><span class="tag d${bucket(r)}">${titles[bucket(r)]}</span></td><td>${esc(r.status)}</td>
-      <td>${esc(r.owner||'未設定')}</td><td>${esc(r.board||'未接続')}</td><td>${esc(r.candidate?.rule||'照合なし')}</td></tr>`).join('')}</tbody></table>`;
+      <td>${esc(r.board||'未接続')}</td><td>${esc(r.candidate?.rule||'照合なし')}</td></tr>`).join('')}</tbody></table>`;
     if(!rows.length) q('[data-table]').insertAdjacentHTML('beforeend','<p>該当する業務はありません。</p>');
     q('[data-table]').onclick=e=>{
       const b=e.target.closest('button');
@@ -126,15 +161,32 @@ function officePlan(root) {
   async function show(r){
     const n=seq;
     detail.innerHTML=`<h2>${esc(r.company)}</h2><p>${esc(r.item)} ｜ ${esc(r.status)}</p>
+      <ul>${r.missing.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
+      ${r.review?'<p>最終確認　'+esc(r.review.name)+'　'+esc(new Date(r.review.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}))+'</p>':''}
+      <div class="strip"><a href="${esc(q('[data-month]').href)}">月次業務を確認</a><a href="/calendar.html">タスク・引継ぎ</a></div>
       <p>${r.candidate?esc(r.candidate.kind+' '+r.candidate.line+'行目（候補） 提出期限 '+r.candidate.rule+' ／ 作成 '+r.candidate.created+' ／ 送付 '+r.candidate.sent):'月初シートの照合候補なし'}</p>
       <p>管理番号 ${esc(r.ref)} ｜ 担当 ${esc(r.owner||'未設定')}</p>
       <p>Board（参照）　${esc(r.board||"未接続")}</p><p>Boardで請求・送付状況を確認し、依頼者へ結果を報告してください。</p>${boardLink}
-      <p>${r.task?.status==='done'&&bucket(r)!==5?'タスク完了済み・送付記録を確認してください。':''}</p>
+      <p>${r.task?.status==='done'&&!r.sent?'タスク完了済み・送付記録を確認してください。':''}</p>
       <div data-action></div><p role="alert"></p>`;
     box.showModal();
     const action=q('[data-action]'),alert=q('[role=alert]');
     if(data.readOnly||bucket(r)===5)return;
-    if(r.status==='確認待ち'){
+    if(!r.missing.length){
+      action.innerHTML='<label><input type="checkbox"> Boardの送付履歴と対象・宛先を確認しました</label><button class="btn btn-primary" disabled>最終確認を記録</button>';
+      const check=action.querySelector('input'),save=action.querySelector('button');
+      check.onchange=()=>{save.disabled=!check.checked;};
+      save.onclick=async()=>{
+        if(!check.checked)return;
+        save.disabled=check.disabled=true;
+        try{
+          await API.api(endpoint(),{method:'POST',body:{action:'verify',contract:r.contract,version:r.version,checked:true}});
+          if(n===seq)await refresh();
+        }catch(e){alert.textContent=e.hint||'確認を保存できません。再読み込みしてください。';check.disabled=false;check.checked=false;}
+      };
+      return;
+    }
+    if(r.status==='確認待ち'||r.created||r.sent||r.status==='請求済'){
       alert.textContent='Boardの履歴とGWの進捗を確認してください。';return;
     }
     if(!r.progress){alert.textContent='先に月次業務で進捗を登録してください。';return;}
@@ -174,7 +226,12 @@ function officePlan(root) {
     };
   }
   q('dialog button').onclick=()=>box.close();
-  q('button').onclick=period.onchange=refresh;
+  q('button').onclick=refresh;
+  period.onchange=()=>{reset();refresh();};
+  q('[data-scopes]').onclick=e=>{
+    const b=e.target.closest('button');
+    if(b){reset();scope=+b.dataset.s;render();}
+  };
   search.oninput=due.oninput=status.onchange=render;
   q('[data-counts]').onclick=e=>{
     const b=e.target.closest('button');
