@@ -1,6 +1,7 @@
+import {readKpi} from '../lib/ai-staff-kpi.js';
 import {json,readJson} from '../lib/http.js';
 import {requireUser} from '../lib/auth.js';
-import {gwContext} from '../lib/gw.js';
+import {gwContext,canAccessSales} from '../lib/gw.js';
 import {admin} from '../lib/supabase.js';
 import {generateText} from 'ai';
 import {createAnthropic} from '@ai-sdk/anthropic';
@@ -28,7 +29,7 @@ export default async function handler(req,res){
     const ctx=await gwContext(user.id);
     const ids=(process.env.AI_STAFF_EMPLOYEE_IDS||'').split(',').map(s=>s.trim()).filter(Boolean);
     check(eligible(ctx,ids),'試験運用の参加者のみ利用できます。',403);
-    const actor={id:ctx.employee.id,owner:ctx.roles.includes('owner')};
+    const actor={sales:canAccessSales(ctx),id:ctx.employee.id,owner:ctx.roles.includes('owner')};
     const tenant=ctx.tenantId, db=admin();
     const roster=await db.from('gw_employees').select('id,display_name,user_id')
       .eq('tenant_id',tenant).eq('status','active').in('id',ids);
@@ -36,7 +37,7 @@ export default async function handler(req,res){
     const people=(await Promise.all(roster.data.filter(e=>e.user_id).map(async e=>{
       const c=await gwContext(e.user_id);
       return eligible(c,ids)&&c.tenantId===tenant&&c.employee.id===e.id?
-        {id:e.id,name:e.display_name}:null;
+        {id:e.id,name:e.display_name,sales:canAccessSales(c)}:null;
     }))).filter(Boolean);
     check(people.some(p=>p.id===actor.id),'在籍情報を確認できません。',403);
     const table=()=>db.from('gw_ai_pilot');
@@ -55,11 +56,30 @@ export default async function handler(req,res){
     const n=Number(process.env.AI_STAFF_MONTHLY_CALLS);
     const limit=configured()&&Number.isSafeInteger(n)&&n>0?Math.min(1000,n):0;
     const {revision,payload}=await load();
-    if(req.method==='GET')return json(res,200,{revision,actor,people,units,limit,...view(payload,actor)});
+    if(req.method==='GET')return json(res,200,{revision,actor,people,units,limit,
+      used:payload.usage[new Date(Date.now()+32400000).toISOString().slice(0,7)]||0,...view(payload,actor)});
     const b=await readJson(req);
     check(b?.revision===revision,'更新があります。再読み込みしてください。',409);
+    if(b.action==='import'){
+      check(actor.owner,'経営者のみ取得できます。',403);
+      return json(res,200,await readKpi());
+    }
     const {s,job}=change(payload,b,actor,people,undefined,limit);
     check(await save(s,revision),'更新があります。再読み込みしてください。',409);
+    if(['request','resubmit','match','accepted','returned','rejected','decision'].includes(b.action)){
+      const t=['request','match'].includes(b.action)?s.tasks[0]:s.tasks.find(x=>x.id===b.task);
+      const recipient=t.by===actor.id?t.reviewer:t.by;
+      const slack=(process.env.AI_STAFF_SLACK_LINKS||'').split(',').find(x=>x.split(':')[1]===recipient)?.split(':')[0];
+      if(slack&&/^U[A-Z0-9]+$/.test(slack)&&process.env.AI_STAFF_SLACK_BOT_TOKEN&&people.some(p=>p.id===recipient)){
+        try{
+          const response=await fetch('https://slack.com/api/chat.postMessage',{method:'POST',
+            headers:{Authorization:'Bearer '+process.env.AI_STAFF_SLACK_BOT_TOKEN,'Content-Type':'application/json'},
+            body:JSON.stringify({channel:slack,text:'AI社員の依頼 '+t.id.slice(0,8)+' を更新しました。 https://mf.8grp.co.jp/ai-staff.html',unfurl_links:false}),
+            signal:AbortSignal.timeout(3000)});
+          if(!(await response.json()).ok)console.warn('ai_staff_notification_failed');
+        }catch{console.warn('ai_staff_notification_failed');}
+      }
+    }
     if(job){
       let result=null;
       try{result=await summarize(job.report);}catch{ /* record failure without provider data */ }

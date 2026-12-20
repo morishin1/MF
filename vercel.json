@@ -306,6 +306,7 @@
     }
   ],
   "crons": [
+    { "path": "/api/cron/ai-staff", "schedule": "0 23 * * 0-4" },
     { "path": "/api/cron/slack-work", "schedule": "17 * * * *" },
     {
       "path": "/api/cron/escalate",
