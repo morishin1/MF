@@ -104,6 +104,7 @@
    *   使わない人に見えていると、押してよいのか毎回考えることになる。
    */
   const MEMBER_SIDE_NAV = [
+    { key: "ai_staff", href: "ai-staff.html", label: "AI社員", icon: "smart_toy", ready: true, when: "aiStaff" },
     { key: "home", href: "home.html", label: "ダッシュボード", icon: "dashboard", ready: true },
     { key: "timecard", href: "timecard.html", label: "勤怠・申請", icon: "schedule",  ready: true,
       tabs: [
@@ -1181,6 +1182,7 @@
     const officeHr = flag("officeHr");
     const officeFinance = flag("officeFinance");
     return {
+      aiStaff: me?.aiStaff === true,
       booking: staff || gwRoles.includes("booking"),
       adminApp,
       // 採用HR（/hr）・Sales（/sales）の入口。

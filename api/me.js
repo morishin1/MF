@@ -51,6 +51,8 @@ export default async function handler(req, res) {
     roles,
     memberships,
     gw,
+    aiStaff: gw.employee?.status === "active" && gw.roles.some(r => ["owner","manager"].includes(r))
+      && (process.env.AI_STAFF_EMPLOYEE_IDS || "").split(",").some(id => id.trim() === gw.employee.id),
     candidateDocuments: {count:candidate.documents.length,ready:candidate.ready},
     appRole: resolveAppRole({ isAdmin, gwRoles: gw.roles }),
     // 採用HR（/hr）・Sales（/sales）に入れるか。サーバの canRecruit / canSell そのもの。

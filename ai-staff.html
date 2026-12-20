@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI社員管理 | EIGHT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=block">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/layout.css">
+<style>
+#pilot{color:#17333b;max-width:1050px;margin:auto;padding:16px}
+#pilot section,#pilot details{border:1px solid #dae5e6;background:white;border-radius:14px;padding:18px;margin:14px 0}
+#pilot h2{font-size:18px;margin:0 0 12px}
+#pilot .line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#pilot .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#pilot .stats div{background:#e5f5f2;padding:14px;border-radius:12px;font-size:13px}
+#pilot strong{display:block;font-size:26px;color:#086759}
+#pilot input,#pilot select,#pilot button{max-width:100%;box-sizing:border-box;border:1px solid #c7d7da;border-radius:8px;padding:10px;font:inherit;background:white;color:inherit}
+#pilot button, #pilot summary{cursor:pointer}
+#pilot button[type=submit],#pilot .yes{background:#056b60;color:white}
+#pilot table{width:100%;font-size:14px;margin:14px 0}
+#pilot td,#pilot th{text-align:right;padding:6px 2px;border-bottom:1px solid #edf1f2}
+#pilot td:first-child,#pilot th:first-child{text-align:left}
+#pilot td input{width:100%;min-width:0}
+#pilot .scroll{overflow:auto}
+#pilot p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.7}
+#pilot small{color:#486572}
+#pilot [role=alert]{color:#ab3623}
+#pilot [disabled]{opacity:.55}
+@media(max-width:580px){#pilot{padding:6px}#pilot section,#pilot details{padding:10px}#pilot table{font-size:12px}#pilot .stats div{padding:8px}}
+</style>
+</head>
+<body>
+<div class="wrap"><main id="pilot">
+<div class="line"><h1 class="kp-greet">AI社員</h1><button id="reload">更新</button></div>
+<p>社長秘書　／　朝報の作成と承認</p>
+<p id="msg" role="alert"></p><div id="work" aria-live="polite">読み込み中…</div>
+</main></div>
+<script src="js/api-client.js"></script><script src="js/device.js"></script>
+<script src="js/layout.js?v=aiStaff1"></script><script src="js/ai-staff.js"></script>
+</body></html>
