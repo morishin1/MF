@@ -6,6 +6,8 @@
   "outputDirectory": ".",
   "trailingSlash": false,
   "functions": {
+    "api/ai-staff.js": { "maxDuration": 60 },
+    "api/cron/ai-staff.js": { "maxDuration": 60 },
     "api/career/plan.js": {
       "maxDuration": 30
     },
