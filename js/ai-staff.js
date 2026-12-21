@@ -6,6 +6,62 @@
   const date=x=>new Date(x).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
   const button=(action,label,id)=>'<button type="button" data-action="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
   let data,busy=false;
+  const pane=$('chat'),drafts=new Map();
+  let selected,refreshTimer;
+  function drawChat(){
+    clearTimeout(refreshTimer);
+    if(!data.agents.length){pane.replaceChildren();return;}
+    const a=data.agents.find(a=>a.id===selected)||data.agents[0];
+    selected=a.id;
+    const d=data.dialogs?.find(d=>d.agent===a.id)||{messages:[],rules:[]};
+    const matching=a.name.includes('マッチ');
+    const modes=[['inbox','承認待ちと再対応','承認待ちを確認して']];
+    if(data.actor.sales)modes.push(['sales','保留中の候補','保留候補を確認して']);
+    if(data.actor.owner)modes.push(['kpi','前日までの朝報','朝報を作って']);
+    const disabled=!a.active||d.waiting;
+    const welcome=matching?'案件の条件整理や候補の照合をお手伝いします。候補抽出では、匿名IDと条件を入力してください。':'朝報や承認待ちを確認できます。仕事の進め方や文案も相談してください。';
+    pane.innerHTML='<nav aria-label="会話するAI社員">'+data.agents.map(x=>
+      '<button type="button" data-person="'+esc(x.id)+'" aria-pressed="'+(x.id===selected)+'"><span class="avatar">'+esc(x.name.replace(/^AI/,'').slice(0,1)||'AI')+'</span><span>'+esc(x.name)+'<br><small>'+(x.active?'稼働中':'停止中')+'</small></span></button>').join('')+
+      '</nav><div class="desk"><header><b>'+esc(a.name)+'</b><small>本人専用 ｜ 最新40件</small></header>'+
+      '<div class="history" role="log" aria-label="会話履歴">'+(d.messages.length?d.messages.map(m=>
+        '<small>'+esc(date(m.at))+'　'+(m.error?'失敗':m.dialog?'AI回答':m.question?'処理結果':'自動報告・設定')+'</small>'+
+        (m.question?'<p class="mine">'+esc(m.question)+'</p>':'')+'<p>'+esc(m.reply)+'</p>').join(''):'<p>'+esc(welcome)+'</p>')+'</div>'+
+      (disabled?'<p>'+(d.waiting?'処理中です…':'停止中です。経営者が稼働を再開できます。')+'</p>':
+        '<div class="chips">'+modes.map(([k,label,q])=>'<button type="button" data-quick="'+q+'">'+label+'</button>').join('')+
+        (data.actor.sales?'<button type="button" data-template>候補抽出</button>':'')+'</div>'+
+        '<form><textarea aria-label="メッセージ" required maxlength="1800" rows="2" placeholder="例　今週の営業会議の議題を考えて">'+esc(drafts.get(selected))+'</textarea>'+
+        '<footer><span>自由相談は入力文・直近6往復の相談・AI社員名を外部AIに送ります。個人情報・機密情報は入力しないでください。</span><button type="submit">送信</button></footer></form>')+
+      '<details><summary>定期報告　'+d.rules.length+'件（平日 8:00）</summary><small>日本時間の月〜金に、この会話内で自動集計します。承認依頼は作りません。24時間以上の承認待ち・再対応は設定にかかわらず平日朝に1回お知らせします。</small>'+
+      modes.map(([k,label])=>'<label><input type="checkbox" data-mode="'+k+'" '+(d.rules.includes(k)?'checked ':'')+(disabled?'disabled':'')+'> '+label+'</label>').join('')+'</details></div>';
+    const history=pane.querySelector('.history');
+    history.scrollTop=history.scrollHeight;
+    if(d.waiting)refreshTimer=setTimeout(()=>sync(),4000);
+  }
+  pane.oninput=e=>{if(e.target.tagName==='TEXTAREA')drafts.set(selected,e.target.value);};
+  pane.onchange=e=>{
+    const mode=e.target.dataset.mode;
+    if(mode)sync({action:'chatRule',agent:selected,mode,enabled:e.target.checked});
+  };
+  function ask(text,consent){
+    if(!text.trim()||busy)return;
+    sync({action:'chat',agent:selected,id:crypto.randomUUID(),text,consent});
+  }
+  pane.onsubmit=e=>{e.preventDefault();ask(e.target.querySelector('textarea').value,true);};
+  pane.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b||busy)return;
+    if(b.dataset.person){selected=b.dataset.person;drawChat();return;}
+    if(b.dataset.quick)ask(b.dataset.quick,false);
+    if(b.hasAttribute('data-template')){
+      const area=pane.querySelector('textarea');
+      if(area.value&&!confirm('入力中の内容を候補抽出用に変更しますか？'))return;
+      area.value='候補抽出\n';
+      area.placeholder='候補ID,可,○,○,?,○,2,2026-12-20';
+      drafts.set(selected,area.value);
+      $('msg').textContent='2行目から1名ずつ入力。匿名ID,可／不可／提案済,スキル,単価,開始日,勤務,歓迎一致数,更新日。例　T001,可,○,○,?,○,2,2026-12-20';
+      area.focus();
+    }
+  };
   function schedule(){
     if(!data.actor.owner)return '';
     const last=data.lastRun;
@@ -53,6 +109,7 @@
       (v.review?'<p>'+labels[v.review.decision]+'　'+esc(v.review.reason)+'</p>':'');
   }
   function render(){
+    drawChat();
     const {agents,tasks,actor,people}=data;
     const name=id=>esc(people.find(p=>p.id===id)?.name||'利用対象外');
     const pending=t=>t.status==='pending'&&t.reviewer===actor.id;
@@ -72,14 +129,21 @@
   }
   async function sync(b){
     if(busy)return;
-    busy=true;$('msg').textContent='';root.inert=true;
+    busy=true;$('msg').textContent='';root.inert=true;pane.inert=true;
+    if(b?.action==='chat'){
+      const log=pane.querySelector('.history');
+      const text=document.createElement('p');text.textContent=b.text;text.className='mine';log.append(text);
+      const wait=document.createElement('p');wait.textContent='確認しています…';log.append(wait);log.scrollTop=log.scrollHeight;
+    }
     try{
       if(b)await API.api('/api/ai-staff',{method:'POST',body:{...b,revision:data.revision}});
+      if(b?.action==='chat')drafts.delete(b.agent);
       data=await API.api('/api/ai-staff');render();
     }catch(e){
-      if(!b||!data||e.status===403)root.replaceChildren();
+      if(!b||!data||[401,403].includes(e.status)){root.replaceChildren();pane.replaceChildren();drafts.clear();}
+      else if(b.action==='chat'||b.action==='chatRule')drawChat();
       $('msg').textContent=e.hint||e.message;
-    }finally{busy=false;root.inert=false;}
+    }finally{busy=false;root.inert=false;pane.inert=false;}
   }
   root.onsubmit=e=>{
     e.preventDefault();

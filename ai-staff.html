@@ -28,14 +28,37 @@
 #pilot [role=alert]{color:#ab3623}
 #pilot [disabled]{opacity:.55}
 @media(max-width:580px){#pilot{padding:6px}#pilot section,#pilot details{padding:10px}#pilot table{font-size:12px}#pilot .stats div{padding:8px}}
+
+#chat{margin:16px 0;display:grid;grid-template-columns:214px minmax(0,1fr);border:1px solid #d4e4e3;border-radius:18px;overflow:hidden;background:white}
+#chat:empty{display:none}
+#chat nav{background:#f0f7f6;padding:12px;display:flex;gap:8px;flex-direction:column}
+#chat nav button{display:flex;align-items:center;gap:9px;text-align:left;background:transparent;border:1px solid transparent;overflow-wrap:anywhere}
+#chat nav [aria-pressed=true]{background:white;border-color:#b7dcd5;box-shadow:0 2px 4px #1232}
+#chat .avatar{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;flex:none;background:#006e60;color:white}
+#chat .desk{padding:16px;min-width:0}
+#chat header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#chat header b{overflow-wrap:anywhere}
+#chat .history{height:clamp(200px,32vh,410px);overflow:auto;padding:8px 0;margin:12px 0;border-block:1px solid #edf2f2}
+#chat .history p{font-size:14px;line-height:1.65;margin:6px 0;padding:10px 14px;background:#eff5f6;width:fit-content;max-width:90%;border-radius:14px 14px 14px 3px}
+#chat .history .mine{margin-left:auto;background:#07685d;color:white;border-radius:14px 14px 3px 14px}
+#chat .history small{display:block;text-align:center;font-size:11px;margin-top:10px}
+#chat .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#chat .chips button{padding:6px 10px;border-radius:16px;font-size:13px;color:#07685d}
+#chat textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px;border-radius:10px;border:1px solid #bad2ce;padding:10px;color:inherit;font:inherit;font-size:16px}
+#chat form footer{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;color:#466264}
+#chat form footer button{flex:none;font-size:15px}
+#chat details{margin:8px 0 0;padding:10px;font-size:13px}
+#chat label{display:block;padding:6px 0}
+#chat button:hover{border-color:#148477}
+@media(max-width:720px){#chat{display:block}#chat nav{flex-direction:row;overflow:auto;padding:6px}#chat nav button{white-space:nowrap;flex-shrink:0;padding:7px}#chat .desk{padding:12px}#chat .avatar{height:27px;width:27px}}
 </style>
 </head>
 <body>
 <div class="wrap"><main id="pilot">
 <div class="line"><h1 class="kp-greet">AI社員</h1><button id="reload">更新</button></div>
-<p>朝報の作成・承認と人材マッチング</p>
-<p id="msg" role="alert"></p><div id="work" aria-live="polite">読み込み中…</div>
+<p>担当を選んで相談したり、毎朝の確認を任せたりできます。</p>
+<p id="msg" role="alert"></p><div id="chat"></div><div id="work" aria-live="polite">読み込み中…</div>
 </main></div>
 <script src="js/api-client.js"></script><script src="js/device.js"></script>
-<script src="js/layout.js?v=aiStaff1"></script><script src="js/ai-staff.js"></script>
+<script src="js/layout.js?v=aiStaff1"></script><script src="js/ai-staff.js?v=chat1"></script>
 </body></html>

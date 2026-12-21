@@ -1,3 +1,5 @@
+import {chats,begin,execute,complete} from '../lib/ai-staff-chat.js';
+import {consult} from '../lib/ai-staff-consult.js';
 import {readKpi} from '../lib/ai-staff-kpi.js';
 import {json,readJson} from '../lib/http.js';
 import {requireUser} from '../lib/auth.js';
@@ -56,10 +58,26 @@ export default async function handler(req,res){
     const n=Number(process.env.AI_STAFF_MONTHLY_CALLS);
     const limit=configured()&&Number.isSafeInteger(n)&&n>0?Math.min(1000,n):0;
     const {revision,payload}=await load();
-    if(req.method==='GET')return json(res,200,{revision,actor,people,units,limit,
+    if(req.method==='GET')return json(res,200,{revision,actor,people,units,limit,dialogs:chats(payload,actor),
       used:payload.usage[new Date(Date.now()+32400000).toISOString().slice(0,7)]||0,...view(payload,actor)});
     const b=await readJson(req);
     check(b?.revision===revision,'更新があります。再読み込みしてください。',409);
+    if(b.action==='chat'||b.action==='chatRule'){
+      const job=begin(payload,b,actor,limit);
+      check(await save(payload,revision),'状態が変わりました。更新してください。',409);
+      if(!job)return json(res,200,{ok:true});
+      await execute(payload,job,actor,readKpi,consult);
+      const currentCtx=await gwContext(user.id);
+      check(eligible(currentCtx,ids)&&currentCtx.employee.id===actor.id&&currentCtx.tenantId===tenant,
+        '権限が変更されました。',403);
+      const currentActor={id:actor.id,owner:currentCtx.roles.includes('owner'),sales:canAccessSales(currentCtx)};
+      for(let i=0;i<5;i++){
+        const current=await load();
+        check(complete(current.payload,job,currentActor),'依頼は停止または更新されました。',409);
+        if(await save(current.payload,current.revision))return json(res,200,{ok:true});
+      }
+      check(false,'保存が競合しました。再読み込みしてください。',409);
+    }
     if(b.action==='import'){
       check(actor.owner,'経営者のみ取得できます。',403);
       return json(res,200,await readKpi());
