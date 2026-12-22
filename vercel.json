@@ -26,6 +26,7 @@
     "api/employees/retire-cert.js": {
       "includeFiles": "assets/fonts/**"
     },
+    "api/office/receipt-check.js": { "maxDuration": 60 },
     "api/office/timesheet.js": {
       "maxDuration": 60
     },
