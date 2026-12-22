@@ -155,6 +155,9 @@
     </div>
   </div>
 
+  <div id="receipt-link-wrap" class="bl-actions" hidden style="display:none">
+    <a id="receipt-link" class="of-btn sec" href="/office/receipt-check.html">受取請求書チェック</a>
+  </div>
   <div class="bl-tabs" role="tablist" aria-label="請求・支払の表示">
     <button type="button" class="bl-tab" role="tab" id="tab-pay" data-tab="pay" aria-selected="true" aria-controls="pane-pay">支払管理</button>
     <button type="button" class="bl-tab" role="tab" id="tab-cases" data-tab="cases" aria-selected="false" aria-controls="pane-cases">案件別</button>
@@ -224,7 +227,15 @@
   if (state.tab === "cases") API.warm(officeKey(state.month), fetchOffice(state.month), O.allows);
   else if (state.month) API.warm(invKey(state.month), fetchInv(state.month), O.allows);
 
-  O.init({ active: "billing" }).then((ctx) => { if (ctx) { state.me = ctx.me; wire(); if (!state.month) state.month = jstMonth(); showTab(state.tab, true); } });
+  O.init({ active: "billing" }).then((ctx) => { if (ctx) { state.me = ctx.me;
+    if (KPLayout.hasAccess(ctx.me, "officeFinance")) {
+      el("receipt-link-wrap").hidden = false;
+      el("receipt-link-wrap").style.display = "flex";
+      el("receipt-link").addEventListener("click", e => {
+        e.currentTarget.href = "/office/receipt-check.html?month=" + encodeURIComponent(state.month);
+      });
+    }
+    wire(); if (!state.month) state.month = jstMonth(); showTab(state.tab, true); } });
 
   function setMonth(m) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m || "")) return;
