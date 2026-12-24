@@ -5,8 +5,8 @@ import handler from '../api/enger/proposal-notice.js';
 const tenant='4c19bc4d-ad43-4e6a-9d93-9e6091d0dbac',company='27cb6934-570c-494e-b10d-64795fc1f25f';
 const secret=randomBytes(32).toString('hex');
 const hook=['https://hooks.slack.com','services','TA778EJ4Q','BTEST','stub'].join('/');
-async function call(body, invalid=false, method='POST') {
-  const sig=createHmac('sha256',secret).update(['enger-proposal-v1',body.issued,body.tenant,body.company,body.id].join(':')).digest('hex');
+async function call(body, invalid=false, method='POST',version='enger-proposal-v1') {
+  const sig=createHmac('sha256',secret).update([version,body.issued,body.tenant,body.company,body.id].join(':')).digest('hex');
   const res={setHeader(){},status(n){this.code=n;return this},json(value){this.result=value.receipt;}};
   await handler({method,body,headers:{'x-enger-signature':invalid?'0'.repeat(64):sig}},res);
   return [res.code,res.result];
@@ -37,6 +37,17 @@ test('Only Eight signed production deliveries, fixed Slack destination, no suppl
   assert.equal(request.redirect,'error');
   assert.ok(request.body.includes('companyId='+company+'&proposal='+ok.id));
   assert.doesNotMatch(request.body,/secret-name|different|invalid.example|channel/);
+  const qa={...ok,tenant:'23b8ff9f-1547-4573-9bc6-c4a279c96c7b',company:'a8add86f-a01a-47e1-9a2c-052f4a21c219'};
+  const simulated=body=>call(body,false,'POST','enger-proposal-qa-v1');
+  assert.deepEqual(await call(qa),[403,'invalid']);
+  for(const bad of [ok,{...qa,company},{...qa,tenant},{...qa,company:'55df3dbd-174f-485d-8cb4-e374b6bc5aee'}])
+    assert.deepEqual(await simulated(bad),[403,'invalid']);
+  assert.equal(sent.mock.callCount(),1);
+  assert.deepEqual(await simulated(qa),[200,'accepted']);
+  const testBody=sent.mock.calls[1].arguments[1].body;
+  assert.match(testBody,/【テスト・対応不要】/);
+  assert.ok(testBody.includes(qa.id));
+  assert.doesNotMatch(testBody,/https:|secret-name|channel|エイト宛て/);
   sent.mock.mockImplementation(async()=>new Response('',{status:429}));
   assert.deepEqual(await call(ok),[429,'rate_limited']);
   sent.mock.mockImplementation(async()=>{throw Error('network')});
